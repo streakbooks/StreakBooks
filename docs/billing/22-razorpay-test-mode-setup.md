@@ -85,9 +85,11 @@ Local development: expose `http://localhost:8080` with a tunnel (ngrok / Cloudfl
 
 Use Razorpay’s official Test Mode payment methods from their docs (Dashboard → Test Mode). Do not use live instruments.
 
-**UPI Autopay authorisation:** `/api/billing/razorpay/hosted` **302-redirects** the same tab to Razorpay’s subscription `short_url` (Stripe Checkout / ChatGPT-style leave-and-pay). Webhooks update StreakBooks while the customer is on Razorpay; returning to Settings (browser back or reopen) shows the new plan. No custom waiting room.
+**UPI Autopay authorisation (industry return):** `/api/billing/razorpay/hosted` opens Razorpay Standard Checkout with **`redirect: true`** and **`callback_url`** → `/api/billing/razorpay/hosted/return` → **303 to Settings**. Same leave-and-auto-return pattern as Stripe Checkout / ChatGPT. Webhooks still grant entitlements; the browser redirect is UX only.
 
-If `short_url` is missing, fallback is Checkout.js with `redirect: true` and `callback_url` → `/api/billing/razorpay/hosted/return` → Settings. Force that fallback with `?checkout=js` (debug). Modal Checkout.js QR often sticks on **Refresh QR** — do not use it for Autopay.
+Do **not** use subscription `short_url` for Authorise — Razorpay’s hosted subscription page has **no merchant return URL** (customer stays on `api.razorpay.com` after pay). Escape hatch only: `?checkout=short`.
+
+Allowlist the app origin (and localhost for Test Mode) under Razorpay Dashboard → Settings → Checkout / Website URL so `callback_url` is accepted.
 
 In **Test Mode**, on Razorpay use **UPI → Enter UPI ID** (not a live-app QR scan):
 

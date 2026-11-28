@@ -85,17 +85,17 @@ Local development: expose `http://localhost:8080` with a tunnel (ngrok / Cloudfl
 
 Use Razorpay’s official Test Mode payment methods from their docs (Dashboard → Test Mode). Do not use live instruments.
 
-**UPI Autopay authorisation:** StreakBooks `/api/billing/razorpay/hosted` is a **StreakBooks-branded waiting page**. It opens Razorpay’s subscription **`short_url` in a new tab** (never navigates the StreakBooks tab away), polls `/hosted/status`, and redirects back to Settings on success or via Cancel. Standard Checkout.js QR often sticks on **Refresh QR**; short_url is the supported path.
+**UPI Autopay authorisation:** `/api/billing/razorpay/hosted` **302-redirects** the same tab to Razorpay’s subscription `short_url` (Stripe Checkout / ChatGPT-style leave-and-pay). Webhooks update StreakBooks while the customer is on Razorpay; returning to Settings (browser back or reopen) shows the new plan. No custom waiting room.
 
-In **Test Mode**, on that Razorpay page use **UPI → Enter UPI ID** (not a live-app QR scan):
+If `short_url` is missing, fallback is Checkout.js with `redirect: true` and `callback_url` → `/api/billing/razorpay/hosted/return` → Settings. Force that fallback with `?checkout=js` (debug). Modal Checkout.js QR often sticks on **Refresh QR** — do not use it for Autopay.
+
+In **Test Mode**, on Razorpay use **UPI → Enter UPI ID** (not a live-app QR scan):
 
 | Test VPA           | Result                          |
 | ------------------ | ------------------------------- |
 | `success@razorpay` | Authorisation succeeds          |
 | `failure@razorpay` | Authorisation fails             |
 | `pending@razorpay` | Stays pending (webhook testing) |
-
-Force the legacy Checkout.js modal only with `?checkout=js` (debug).
 
 ## 5. npm scripts
 

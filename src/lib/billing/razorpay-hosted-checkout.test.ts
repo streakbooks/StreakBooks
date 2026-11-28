@@ -45,7 +45,7 @@ describe("razorpay hosted checkout urls", () => {
     );
   });
 
-  it("keeps Authorise on the hosted bridge (short_url opened by the bridge)", () => {
+  it("routes Authorise through hosted checkout (302 to Razorpay short_url)", () => {
     const url = new URL(
       razorpayHostedCheckoutUrl({
         origin: "https://app.streakbooks.com",

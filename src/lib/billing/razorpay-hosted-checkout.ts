@@ -8,6 +8,8 @@ export function razorpayHostedCheckoutUrl(input: {
   cancelUrl: string;
   planName: string;
   email?: string;
+  /** Digits-only or E.164; used as Razorpay Checkout prefill.contact */
+  contact?: string;
 }): string {
   const url = new URL(`${input.origin}/api/billing/razorpay/hosted`);
   url.searchParams.set("subscription_id", input.subscriptionId);
@@ -16,6 +18,8 @@ export function razorpayHostedCheckoutUrl(input: {
   url.searchParams.set("cancel_url", input.cancelUrl);
   url.searchParams.set("plan_name", input.planName);
   if (input.email) url.searchParams.set("email", input.email);
+  const contact = input.contact?.replace(/\D/g, "") ?? "";
+  if (contact.length >= 10) url.searchParams.set("contact", contact);
   return url.toString();
 }
 

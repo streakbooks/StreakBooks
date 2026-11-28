@@ -49,18 +49,18 @@ Local development: expose `http://localhost:8080` with a tunnel (ngrok / Cloudfl
 5. **Alert Email**: your ops email.
 6. Enable at least these events (Subscriptions):
 
-| Event | Why StreakBooks needs it |
-| --- | --- |
-| `subscription.authenticated` | Mandate authorised; may start trial (`start_at`) |
-| `subscription.activated` | Authoritative activation → entitlements |
-| `subscription.charged` | Recurring payment + invoice row |
-| `subscription.pending` | Failed charge / recovery window → past_due path |
-| `subscription.halted` | Retries exhausted |
-| `subscription.paused` / `subscription.resumed` | Pause/resume state |
-| `subscription.updated` | Scheduled plan change applied at cycle end |
-| `subscription.cancelled` | Cancellation |
-| `subscription.completed` | Cycle count exhausted |
-| `subscription.expired` | Expired mandate / subscription |
+| Event                                          | Why StreakBooks needs it                         |
+| ---------------------------------------------- | ------------------------------------------------ |
+| `subscription.authenticated`                   | Mandate authorised; may start trial (`start_at`) |
+| `subscription.activated`                       | Authoritative activation → entitlements          |
+| `subscription.charged`                         | Recurring payment + invoice row                  |
+| `subscription.pending`                         | Failed charge / recovery window → past_due path  |
+| `subscription.halted`                          | Retries exhausted                                |
+| `subscription.paused` / `subscription.resumed` | Pause/resume state                               |
+| `subscription.updated`                         | Scheduled plan change applied at cycle end       |
+| `subscription.cancelled`                       | Cancellation                                     |
+| `subscription.completed`                       | Cycle count exhausted                            |
+| `subscription.expired`                         | Expired mandate / subscription                   |
 
 7. Save. Razorpay signs with `X-Razorpay-Signature` (HMAC SHA256 of raw body). StreakBooks also requires `X-Razorpay-Event-Id` for durable inbox dedupe.
 
@@ -84,6 +84,16 @@ Local development: expose `http://localhost:8080` with a tunnel (ngrok / Cloudfl
 ## 4. Test cards / UPI
 
 Use Razorpay’s official Test Mode payment methods from their docs (Dashboard → Test Mode). Do not use live instruments.
+
+**UPI Autopay / subscription QR in Test Mode:** scanning the desktop QR with a real PhonePe/GPay/Paytm app will **not** complete. Prefer **UPI → Enter UPI ID** and use:
+
+| Test VPA           | Result                          |
+| ------------------ | ------------------------------- |
+| `success@razorpay` | Authorisation succeeds          |
+| `failure@razorpay` | Authorisation fails             |
+| `pending@razorpay` | Stays pending (webhook testing) |
+
+The **Refresh QR** control is Razorpay’s Checkout UI; it does not enable live-app scanning in Test Mode. Our hosted bridge shows this tip when `RAZORPAY_KEY_ID` is `rzp_test_…`.
 
 ## 5. npm scripts
 

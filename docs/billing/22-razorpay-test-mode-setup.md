@@ -85,7 +85,7 @@ Local development: expose `http://localhost:8080` with a tunnel (ngrok / Cloudfl
 
 Use Razorpay’s official Test Mode payment methods from their docs (Dashboard → Test Mode). Do not use live instruments.
 
-**UPI Autopay authorisation:** StreakBooks `/api/billing/razorpay/hosted` opens Razorpay’s subscription **`short_url`** (same as Dashboard → Subscriptions → Subscription link). Standard Checkout.js QR often sticks on **Refresh QR** for UPI Autopay; short_url is the supported path. The bridge polls subscription status and returns to Settings when the mandate is authorised.
+**UPI Autopay authorisation:** StreakBooks `/api/billing/razorpay/hosted` is a **StreakBooks-branded waiting page**. It opens Razorpay’s subscription **`short_url` in a new tab** (never navigates the StreakBooks tab away), polls `/hosted/status`, and redirects back to Settings on success or via Cancel. Standard Checkout.js QR often sticks on **Refresh QR**; short_url is the supported path.
 
 In **Test Mode**, on that Razorpay page use **UPI → Enter UPI ID** (not a live-app QR scan):
 

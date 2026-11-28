@@ -196,6 +196,52 @@ export type StartUpiMigrationInput = {
  * Does **not** cancel the old subscription.
  */
 
+/** Checkout insert shape required by billing.guard_legacy_checkout (price book). */
+export function buildUpiMigrationCheckoutInsert(input: {
+  companyId: string;
+  planCode: string;
+  interval: "month" | "year";
+  currency: string;
+  unitAmountMinor: number;
+  planPriceId: string;
+  countryCode: string;
+  providerPriceId: string;
+  mode: string;
+  userId: string;
+}) {
+  const country = input.countryCode.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(country)) {
+    throw new Error("Billing country must be a two-letter country code.");
+  }
+  return {
+    company_id: input.companyId,
+    plan_code: input.planCode,
+    billing_interval: input.interval,
+    provider: "razorpay" as const,
+    currency: input.currency,
+    unit_amount_minor: input.unitAmountMinor,
+    plan_price_id: input.planPriceId,
+    country_code: country,
+    provider_price_id: input.providerPriceId,
+    mode: input.mode,
+    created_by: input.userId,
+    status: "open" as const,
+  };
+}
+
+async function resolveCompanyBillingCountryCode(companyId: string): Promise<string | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("company_subscriptions" as never)
+    .select("country_code" as never)
+    .eq("company_id" as never, companyId as never)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const row = data as { country_code?: string | null } | null;
+  const code = row?.country_code?.trim().toUpperCase();
+  return code && /^[A-Z]{2}$/.test(code) ? code : null;
+}
+
 /**
  * Fail a pre-confirm migration, cancel any unused new Razorpay subscription, and
  * release the one-open-per-company lock so the customer can retry safely.
@@ -467,25 +513,17 @@ export async function startUpiSubscriptionMigration(
     };
   }
 
-  const { data: checkout, error: checkoutError } = await client
-    .from("billing_checkouts" as never)
-    .insert({
-      company_id: input.companyId,
-      plan_code: input.planCode,
-      billing_interval: input.interval,
-      provider: "razorpay",
-      currency: input.currency,
-      unit_amount_minor: input.toAmountMinor,
-      plan_price_id: input.planPriceId,
-      created_by: input.userId,
-      status: "open",
-    } as never)
-    .select("id" as never)
-    .single();
-  if (checkoutError) throw new Error(checkoutError.message);
-  const checkoutId = (checkout as { id: string }).id;
+  const countryCode = await resolveCompanyBillingCountryCode(input.companyId);
+  if (!countryCode) {
+    throw new Error(
+      "This organisation has no billing country on its subscription. Update company country and try again.",
+    );
+  }
 
   const { ensureProviderPrice } = await import("@/lib/billing/providers/price-mapping.server");
+  const { createRazorpayClient, razorpayUpiMigrationSubscriptionRequest } =
+    await import("@/lib/billing/providers/razorpay.server");
+  const razorpay = createRazorpayClient();
   const providerPriceId = await ensureProviderPrice("razorpay", {
     planPriceId: input.planPriceId,
     planName: input.planName,
@@ -494,9 +532,27 @@ export async function startUpiSubscriptionMigration(
     interval: input.interval,
   });
 
-  const { createRazorpayClient, razorpayUpiMigrationSubscriptionRequest } =
-    await import("@/lib/billing/providers/razorpay.server");
-  const razorpay = createRazorpayClient();
+  // Must match billing.guard_legacy_checkout (published price + enabled country).
+  const { data: checkout, error: checkoutError } = await client
+    .from("billing_checkouts" as never)
+    .insert(
+      buildUpiMigrationCheckoutInsert({
+        companyId: input.companyId,
+        planCode: input.planCode,
+        interval: input.interval,
+        currency: input.currency,
+        unitAmountMinor: input.toAmountMinor,
+        planPriceId: input.planPriceId,
+        countryCode,
+        providerPriceId,
+        mode: razorpay.mode,
+        userId: input.userId,
+      }) as never,
+    )
+    .select("id" as never)
+    .single();
+  if (checkoutError) throw new Error(checkoutError.message);
+  const checkoutId = (checkout as { id: string }).id;
 
   // Align first recurring debit with the old cycle when Razorpay provides charge_at;
   // otherwise start after authorisation (immediate entitlement via webhook).

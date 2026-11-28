@@ -189,6 +189,9 @@ export type StartUpiMigrationInput = {
   periodEndIso: string | null;
   chargeAtUnix: number | null;
   origin: string;
+  /** Prefill for Razorpay Checkout (helps UPI Collect). */
+  customerEmail?: string | null;
+  customerContact?: string | null;
 };
 
 /**
@@ -319,7 +322,10 @@ export async function failAbandonedUpiMigration(
  */
 async function resumeOrReleaseOpenMigration(
   open: UpiMigrationRow,
-  input: Pick<StartUpiMigrationInput, "origin" | "planName" | "planCode" | "interval">,
+  input: Pick<
+    StartUpiMigrationInput,
+    "origin" | "planName" | "planCode" | "interval" | "customerEmail" | "customerContact"
+  >,
 ): Promise<{ migration: UpiMigrationRow; checkoutUrl: string } | null> {
   if (!isUpiMigrationPreConfirm(open.status)) {
     throw new Error(
@@ -376,6 +382,8 @@ async function resumeOrReleaseOpenMigration(
           successUrl: razorpaySubscriptionReturnUrl(input.origin),
           cancelUrl: `${input.origin}/settings?section=subscription&checkout=cancel`,
           planName: input.planName,
+          ...(input.customerEmail ? { email: input.customerEmail } : {}),
+          ...(input.customerContact ? { contact: input.customerContact } : {}),
         }),
       };
     }
@@ -509,6 +517,8 @@ export async function startUpiSubscriptionMigration(
         successUrl,
         cancelUrl: `${input.origin}/settings?section=subscription&checkout=cancel`,
         planName: input.planName,
+        ...(input.customerEmail ? { email: input.customerEmail } : {}),
+        ...(input.customerContact ? { contact: input.customerContact } : {}),
       }),
     };
   }
@@ -613,6 +623,8 @@ export async function startUpiSubscriptionMigration(
       successUrl,
       cancelUrl: `${input.origin}/settings?section=subscription&checkout=cancel`,
       planName: input.planName,
+      ...(input.customerEmail ? { email: input.customerEmail } : {}),
+      ...(input.customerContact ? { contact: input.customerContact } : {}),
     }),
   };
 }

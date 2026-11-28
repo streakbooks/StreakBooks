@@ -57,6 +57,11 @@ export default {
           await import("./lib/billing/razorpay-hosted-checkout.server");
         return handleRazorpayHostedCheckoutStatus(request);
       }
+      if (pathname === "/api/billing/razorpay/hosted/return") {
+        const { handleRazorpayHostedCheckoutReturn } =
+          await import("./lib/billing/razorpay-hosted-checkout.server");
+        return handleRazorpayHostedCheckoutReturn(request);
+      }
       if (pathname === "/api/billing/razorpay/hosted") {
         const { handleRazorpayHostedCheckout } =
           await import("./lib/billing/razorpay-hosted-checkout.server");

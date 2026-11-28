@@ -37,4 +37,22 @@ DO $$ BEGIN
     RAISE EXCEPTION 'expected only the two successful setup changes to be audited';
   END IF;
 END $$;
+-- A failure in the required audit insert must undo the setup change.
+ALTER TABLE public.audit_events ADD CONSTRAINT fixture_reject_new_setup_audit
+  CHECK (action <> 'nonprofit.settings.updated') NOT VALID;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001"}',true);
+DO $$ DECLARE c uuid := '20000000-0000-4000-8000-000000000001'; BEGIN
+  BEGIN
+    PERFORM public.nonprofit_save_ledger_setup(c,3,false,'configurable','NZ','{}');
+    RAISE EXCEPTION 'setup accepted when audit failed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM public.test_assert((SELECT version=3 AND country_code='AU' FROM public.nonprofit_settings WHERE company_id=c),
+    'failed audit rolls back the setup change');
+END $$;
+SELECT set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003"}',true);
+DO $$ BEGIN
+  PERFORM public.nonprofit_save_ledger_setup('20000000-0000-4000-8000-000000000001',3,false,'configurable','US','{}');
+  RAISE EXCEPTION 'member without nonprofit.admin changed setup';
+EXCEPTION WHEN OTHERS THEN IF SQLERRM NOT LIKE 'Missing permission%' THEN RAISE; END IF; END $$;
 ROLLBACK;

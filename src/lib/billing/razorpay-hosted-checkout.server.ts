@@ -57,7 +57,6 @@ function isAuthorisedSubscriptionStatus(status: string): boolean {
 
 /**
  * Status probe for the hosted bridge — confirms checkout ownership then reads Razorpay.
- * Used so Authorise → short_url can return to StreakBooks after mandate auth.
  */
 export async function handleRazorpayHostedCheckoutStatus(request: Request): Promise<Response> {
   if (request.method !== "GET") {
@@ -100,13 +99,359 @@ export async function handleRazorpayHostedCheckoutStatus(request: Request): Prom
   }
 }
 
+function bridgeShell(input: {
+  title: string;
+  planName: string;
+  successUrl: string;
+  cancelUrl: string;
+  shortUrl: string | null;
+  statusPath: string;
+  isTestMode: boolean;
+  keyId: string;
+  subscriptionId: string;
+  checkoutId: string;
+  email: string;
+  contact: string;
+  useCheckoutJs: boolean;
+}): string {
+  const testTip = input.isTestMode
+    ? `<aside class="callout" role="note">
+        <div class="callout-label">Test mode</div>
+        <p>On Razorpay choose <strong>UPI → Enter UPI ID</strong> and use <code>success@razorpay</code>. Scanning with PhonePe or GPay will not complete in test mode.</p>
+      </aside>`
+    : "";
+
+  const paySection = input.shortUrl
+    ? `<div class="actions">
+        <a class="btn-primary" id="pay" href=${escapeJs(input.shortUrl)} target="_blank" rel="noopener noreferrer">Continue to Razorpay</a>
+        <button type="button" class="btn-secondary" id="recheck">I've finished on Razorpay</button>
+      </div>
+      <p class="hint">Razorpay opens in a <strong>new tab</strong>. Keep this StreakBooks page open — we return you here when the mandate is confirmed.</p>`
+    : `<div class="actions">
+        <button type="button" class="btn-primary" id="pay-js">Continue to Razorpay</button>
+        <button type="button" class="btn-secondary" id="recheck">I've finished on Razorpay</button>
+      </div>
+      <p class="hint">Complete authorisation in the Razorpay window. This StreakBooks page stays open and brings you back.</p>`;
+
+  const checkoutJs =
+    input.useCheckoutJs || !input.shortUrl
+      ? `<script src="https://checkout.razorpay.com/v1/checkout.js"></script>`
+      : "";
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${escapeHtml(input.title)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Match StreakBooks default tokens (src/styles.css) */
+      --bg: #faf8f5;
+      --card: #ffffff;
+      --fg: #292631;
+      --muted: #6b6575;
+      --border: #e8e2ea;
+      --primary: #563d57;
+      --primary-ink: #ffffff;
+      --accent: #f3eef3;
+      --success-soft: #eaf8ef;
+      --success-ink: #2f8f57;
+      --warning-soft: #fff6e8;
+      --warning-ink: #b7791f;
+      --shadow: 0 18px 50px rgba(41, 38, 49, 0.08);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+      background:
+        radial-gradient(1100px 480px at 8% -8%, #f3eef3 0%, transparent 55%),
+        radial-gradient(900px 420px at 100% 0%, #eaf8ef 0%, transparent 48%),
+        var(--bg);
+      color: var(--fg);
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+    }
+    .shell { width: min(440px, 100%); }
+    .brand {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      margin-bottom: 20px;
+    }
+    .brand img { height: 28px; width: auto; display: block; }
+    .brand span {
+      font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--fg);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px 26px 24px;
+    }
+    h1 {
+      margin: 0 0 8px; font-size: 1.35rem; line-height: 1.25;
+      letter-spacing: -0.02em; font-weight: 700; text-align: center;
+    }
+    .lede {
+      margin: 0 0 20px; text-align: center; color: var(--muted);
+      font-size: 0.95rem; line-height: 1.55;
+    }
+    .meta {
+      display: grid; gap: 10px; margin: 0 0 18px;
+      padding: 14px 14px; border-radius: 12px; background: var(--accent);
+      border: 1px solid #e4dae6;
+    }
+    .meta-row {
+      display: flex; justify-content: space-between; gap: 12px;
+      font-size: 0.88rem;
+    }
+    .meta-row span:first-child { color: var(--muted); }
+    .meta-row span:last-child { font-weight: 600; text-align: right; }
+    .callout {
+      text-align: left; margin: 0 0 18px; padding: 12px 14px;
+      border-radius: 12px; background: var(--warning-soft);
+      border: 1px solid #F3E0C0; color: var(--warning-ink);
+    }
+    .callout-label {
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
+      text-transform: uppercase; margin-bottom: 4px;
+    }
+    .callout p { margin: 0; font-size: 0.88rem; line-height: 1.45; color: var(--warning-ink); }
+    .callout code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #fff; border: 1px solid #F3E0C0; border-radius: 6px;
+      padding: 1px 6px; font-size: 0.84em;
+    }
+    .actions { display: grid; gap: 10px; margin-bottom: 12px; }
+    .btn-primary, .btn-secondary {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 44px; padding: 0 18px; border-radius: 10px;
+      font: inherit; font-weight: 600; font-size: 0.95rem;
+      text-decoration: none; cursor: pointer; border: 1px solid transparent;
+      transition: transform 150ms ease, filter 150ms ease, background 150ms ease;
+    }
+    .btn-primary {
+      background: var(--primary); color: var(--primary-ink);
+      box-shadow: 0 8px 20px rgba(86, 61, 87, 0.22);
+    }
+    .btn-primary:hover { filter: brightness(1.04); }
+    .btn-primary:active { transform: translateY(1px); }
+    .btn-secondary {
+      background: #fff; color: var(--fg); border-color: var(--border);
+    }
+    .btn-secondary:hover { background: var(--accent); }
+    .hint {
+      margin: 0 0 16px; text-align: center; color: var(--muted);
+      font-size: 0.84rem; line-height: 1.5;
+    }
+    .status {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      min-height: 44px; margin: 0 0 14px; padding: 10px 12px;
+      border-radius: 12px; background: #FBFDFF; border: 1px solid var(--border);
+      color: var(--muted); font-size: 0.9rem;
+    }
+    .status[data-state="waiting"] { color: var(--muted); }
+    .status[data-state="ready"] {
+      background: var(--success-soft); border-color: #C9EBD5; color: var(--success-ink);
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 999px; background: var(--primary);
+      flex: 0 0 auto;
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    .status[data-state="ready"] .dot {
+      background: var(--success-ink); animation: none;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.35; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dot { animation: none; }
+      .btn-primary, .btn-secondary { transition: none; }
+    }
+    .footer {
+      display: flex; justify-content: center; gap: 16px; flex-wrap: wrap;
+      font-size: 0.88rem;
+    }
+    .footer a { color: var(--primary); text-decoration: none; font-weight: 500; }
+    .footer a:hover { text-decoration: underline; }
+    .secure {
+      margin-top: 18px; text-align: center; color: #8A97A8;
+      font-size: 0.75rem; letter-spacing: 0.02em;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="brand">
+      <img src="/brand/streakbooks-logo.png" alt="StreakBooks" width="140" height="28"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';" />
+      <span style="display:none">StreakBooks</span>
+    </div>
+    <main class="card">
+      <h1>Authorise your plan upgrade</h1>
+      <p class="lede">Confirm the new UPI AutoPay mandate securely with Razorpay. Your current plan stays active until this succeeds.</p>
+      <div class="meta" aria-label="Upgrade summary">
+        <div class="meta-row"><span>Plan</span><span>${escapeHtml(input.planName)}</span></div>
+        <div class="meta-row"><span>Payment</span><span>Razorpay · UPI AutoPay</span></div>
+      </div>
+      ${testTip}
+      ${paySection}
+      <div class="status" id="status" data-state="waiting" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="status-text">Waiting for mandate authorisation…</span>
+      </div>
+      <div class="footer">
+        <a href=${escapeJs(input.cancelUrl)} id="cancel">Cancel and return to StreakBooks</a>
+      </div>
+    </main>
+    <p class="secure">Secured by Razorpay · Entitlements update only after provider confirmation</p>
+  </div>
+  ${checkoutJs}
+  <script>
+    (function () {
+      var successUrl = ${escapeJs(input.successUrl)};
+      var cancelUrl = ${escapeJs(input.cancelUrl)};
+      var shortUrl = ${escapeJs(input.shortUrl)};
+      var statusUrl = ${escapeJs(input.statusPath)};
+      var useJs = ${input.useCheckoutJs || !input.shortUrl ? "true" : "false"};
+      var keyId = ${escapeJs(input.keyId)};
+      var subscriptionId = ${escapeJs(input.subscriptionId)};
+      var checkoutId = ${escapeJs(input.checkoutId)};
+      var planName = ${escapeJs(input.planName)};
+      var email = ${escapeJs(input.email)};
+      var contact = ${escapeJs(input.contact)};
+      var statusEl = document.getElementById("status");
+      var statusText = document.getElementById("status-text");
+      var done = false;
+      var payWin = null;
+
+      function setStatus(state, message) {
+        statusEl.setAttribute("data-state", state);
+        statusText.textContent = message;
+      }
+
+      function goSuccess() {
+        if (done) return;
+        done = true;
+        setStatus("ready", "Mandate confirmed — returning to StreakBooks…");
+        try { if (payWin && !payWin.closed) payWin.close(); } catch (e) {}
+        window.location.replace(successUrl);
+      }
+
+      async function checkReady() {
+        if (done) return false;
+        try {
+          var res = await fetch(statusUrl, { credentials: "same-origin", cache: "no-store" });
+          if (!res.ok) return false;
+          var data = await res.json();
+          if (data && data.ready) {
+            goSuccess();
+            return true;
+          }
+          if (data && data.status) {
+            setStatus("waiting", "Razorpay status: " + data.status + " — waiting for confirmation…");
+          }
+        } catch (e) {}
+        return false;
+      }
+
+      function openShortUrl(event) {
+        if (event) event.preventDefault();
+        // Always keep this StreakBooks tab — never navigate it away.
+        payWin = window.open(shortUrl, "streakbooks_razorpay_pay");
+        if (!payWin) {
+          setStatus(
+            "waiting",
+            "Allow pop-ups for StreakBooks, then press Continue to Razorpay again. This page must stay open to bring you back.",
+          );
+          return;
+        }
+        setStatus("waiting", "Razorpay opened in a new tab. Complete UPI there — we'll bring you back.");
+        payWin.focus();
+      }
+
+      function openCheckoutJs() {
+        try {
+          var options = {
+            key: keyId,
+            subscription_id: subscriptionId,
+            name: "StreakBooks",
+            description: planName,
+            notes: { checkout_id: checkoutId },
+            theme: { color: "#563d57" },
+            retry: { enabled: true, max_count: 3 },
+            handler: function () { goSuccess(); },
+            modal: {
+              confirm_close: true,
+              ondismiss: function () {
+                setStatus("waiting", "Checkout closed. You can try again or cancel below.");
+              }
+            }
+          };
+          var prefill = {};
+          if (email) prefill.email = email;
+          if (contact) prefill.contact = contact;
+          if (Object.keys(prefill).length) options.prefill = prefill;
+          var checkout = new Razorpay(options);
+          checkout.on("payment.failed", function () {
+            setStatus("waiting", "Payment failed. You can try again or cancel.");
+          });
+          checkout.open();
+          setStatus("waiting", "Complete authorisation in the Razorpay window…");
+        } catch (error) {
+          setStatus(
+            "waiting",
+            error && error.message ? error.message : "Could not open Razorpay. Try again.",
+          );
+        }
+      }
+
+      var pay = document.getElementById("pay");
+      var payJs = document.getElementById("pay-js");
+      var recheck = document.getElementById("recheck");
+      if (pay) pay.addEventListener("click", openShortUrl);
+      if (payJs) payJs.addEventListener("click", function (e) { e.preventDefault(); openCheckoutJs(); });
+      if (recheck) recheck.addEventListener("click", function () {
+        setStatus("waiting", "Checking Razorpay…");
+        void checkReady();
+      });
+
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") void checkReady();
+      });
+      window.addEventListener("focus", function () { void checkReady(); });
+
+      var ticks = 0;
+      var timer = setInterval(function () {
+        if (done) { clearInterval(timer); return; }
+        ticks += 1;
+        if (ticks > 240) {
+          clearInterval(timer);
+          setStatus(
+            "waiting",
+            "Still waiting. Finish on Razorpay, then press “I've finished on Razorpay”, or cancel to return.",
+          );
+          return;
+        }
+        void checkReady();
+      }, 2000);
+    })();
+  </script>
+</body>
+</html>`;
+}
+
 /**
- * Bridge page for subscription authorisation.
- *
- * Prefer Razorpay's subscription `short_url` (same page that works from the Dashboard).
- * Standard Checkout.js QR for UPI Autopay often sticks on "Refresh QR" in Test Mode;
- * short_url is the reliable path. We keep this origin open, open/redirect to short_url,
- * poll status, then return to StreakBooks.
+ * StreakBooks-branded bridge for subscription authorisation.
+ * Keeps this origin open, opens Razorpay short_url in a new tab, polls, then returns.
  */
 export async function handleRazorpayHostedCheckout(request: Request): Promise<Response> {
   if (request.method !== "GET") {
@@ -119,6 +464,8 @@ export async function handleRazorpayHostedCheckout(request: Request): Promise<Re
   const cancelUrl = (url.searchParams.get("cancel_url") ?? "").trim();
   const planName = (url.searchParams.get("plan_name") ?? "StreakBooks").trim().slice(0, 80);
   const forceCheckoutJs = url.searchParams.get("checkout") === "js";
+  const email = (url.searchParams.get("email") ?? "").trim().slice(0, 160);
+  const contact = (url.searchParams.get("contact") ?? "").trim().replace(/\D/g, "").slice(0, 15);
 
   if (!ids) {
     return new Response("Missing subscription or checkout.", { status: 400, headers: htmlHeaders });
@@ -180,165 +527,24 @@ export async function handleRazorpayHostedCheckout(request: Request): Promise<Re
     return Response.redirect(successUrl, 302);
   }
 
-  const title = escapeHtml(`Pay for ${planName}`);
   const statusPath = `/api/billing/razorpay/hosted/status?subscription_id=${encodeURIComponent(ids.subscriptionId)}&checkout_id=${encodeURIComponent(ids.checkoutId)}`;
-  const testTip = isTestMode
-    ? `<div class="tip" role="status">
-        <strong>Razorpay Test Mode</strong>
-        <p>On the Razorpay page choose <b>UPI</b> → <b>Enter UPI ID</b> and use <code>success@razorpay</code>. Scanning the QR with PhonePe/GPay will not complete in Test Mode.</p>
-      </div>`
-    : "";
+  const useCheckoutJs = forceCheckoutJs || !shortUrl;
 
-  // Primary path: subscription short_url (Dashboard “Subscription link”) — proven for UPI Autopay.
-  if (shortUrl && !forceCheckoutJs) {
-    const body = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${title}</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center;
-      background: #0f1115; color: #f5f5f5; }
-    main { max-width: 32rem; padding: 1.5rem; text-align: center; }
-    p { line-height: 1.5; color: #c4c4c4; }
-    a, button.linkish { color: #f0abfc; background: none; border: 0; font: inherit; cursor: pointer; text-decoration: underline; }
-    .tip { text-align: left; margin: 1rem 0; padding: 0.9rem 1rem; border-radius: 0.75rem;
-      background: #3f1d2e; border: 1px solid #9d174d; color: #fce7f3; }
-    .tip code { background: #1f2937; color: #f9a8d4; padding: 0.1rem 0.35rem; border-radius: 0.25rem; }
-    .tip p { color: #fce7f3; margin: 0.4rem 0 0; font-size: 0.92rem; }
-    .cta { display: inline-block; margin: 1rem 0; padding: 0.75rem 1.25rem; border-radius: 0.5rem;
-      background: #c026a4; color: #fff; text-decoration: none; font-weight: 600; }
-    .cta:hover { filter: brightness(1.05); }
-    .status { min-height: 1.25rem; font-size: 0.9rem; }
-  </style>
-</head>
-<body>
-  <main>
-    <h1>Complete UPI AutoPay on Razorpay</h1>
-    <p>You will authorise the new mandate on Razorpay’s subscription page (same as the Dashboard subscription link). This tab watches for confirmation and brings you back.</p>
-    ${testTip}
-    <p><a class="cta" id="pay" href=${escapeJs(shortUrl)} rel="noopener">Continue to Razorpay</a></p>
-    <p class="status" id="status">Waiting for mandate authorisation…</p>
-    <p><a href=${escapeJs(cancelUrl)}>Cancel and go back</a></p>
-  </main>
-  <script>
-    (function () {
-      var successUrl = ${escapeJs(successUrl)};
-      var shortUrl = ${escapeJs(shortUrl)};
-      var statusUrl = ${escapeJs(statusPath)};
-      var pay = document.getElementById("pay");
-      var statusEl = document.getElementById("status");
-      var opened = null;
+  const html = bridgeShell({
+    title: `Authorise ${planName} · StreakBooks`,
+    planName,
+    successUrl,
+    cancelUrl,
+    shortUrl: forceCheckoutJs ? null : shortUrl,
+    statusPath,
+    isTestMode,
+    keyId,
+    subscriptionId: ids.subscriptionId,
+    checkoutId: ids.checkoutId,
+    email,
+    contact,
+    useCheckoutJs,
+  });
 
-      function openPay() {
-        opened = window.open(shortUrl, "streakbooks_razorpay_pay");
-        if (!opened) {
-          statusEl.textContent = "Popup blocked — opening Razorpay in this tab…";
-          window.location.assign(shortUrl);
-          return;
-        }
-        statusEl.textContent = "Razorpay opened. Complete UPI authorisation there — this page will continue automatically.";
-      }
-
-      pay.addEventListener("click", function (event) {
-        event.preventDefault();
-        openPay();
-      });
-
-      openPay();
-
-      var ticks = 0;
-      var timer = setInterval(async function () {
-        ticks += 1;
-        if (ticks > 180) {
-          clearInterval(timer);
-          statusEl.textContent = "Still waiting. Finish on Razorpay, then refresh Subscription settings.";
-          return;
-        }
-        try {
-          var res = await fetch(statusUrl, { credentials: "same-origin", cache: "no-store" });
-          if (!res.ok) return;
-          var data = await res.json();
-          if (data && data.ready) {
-            clearInterval(timer);
-            statusEl.textContent = "Mandate confirmed — returning to StreakBooks…";
-            try { if (opened && !opened.closed) opened.close(); } catch (e) {}
-            window.location.replace(successUrl);
-          }
-        } catch (e) {}
-      }, 2000);
-    })();
-  </script>
-</body>
-</html>`;
-    return new Response(body, { status: 200, headers: htmlHeaders });
-  }
-
-  // Fallback when Razorpay did not return short_url (rare) or ?checkout=js was forced.
-  const email = (url.searchParams.get("email") ?? "").trim().slice(0, 160);
-  const contact = (url.searchParams.get("contact") ?? "").trim().replace(/\D/g, "").slice(0, 15);
-  const body = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${title}</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center;
-      background: #0f1115; color: #f5f5f5; }
-    main { max-width: 32rem; padding: 1.5rem; text-align: center; }
-    p { line-height: 1.5; color: #c4c4c4; }
-    a { color: #f0abfc; }
-    .tip { text-align: left; margin: 1rem 0; padding: 0.9rem 1rem; border-radius: 0.75rem;
-      background: #3f1d2e; border: 1px solid #9d174d; color: #fce7f3; }
-    .tip code { background: #1f2937; color: #f9a8d4; padding: 0.1rem 0.35rem; border-radius: 0.25rem; }
-    .tip p { color: #fce7f3; margin: 0.4rem 0 0; font-size: 0.92rem; }
-  </style>
-</head>
-<body>
-  <main>
-    <h1>Opening Razorpay…</h1>
-    <p>Complete payment in the Razorpay window. You will return to StreakBooks automatically.</p>
-    ${testTip}
-    <p><a id="cancel" href=${escapeJs(cancelUrl)}>Cancel and go back</a></p>
-  </main>
-  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-  <script>
-    (function () {
-      var successUrl = ${escapeJs(successUrl)};
-      var cancelUrl = ${escapeJs(cancelUrl)};
-      var options = {
-        key: ${escapeJs(keyId)},
-        subscription_id: ${escapeJs(ids.subscriptionId)},
-        name: "StreakBooks",
-        description: ${escapeJs(planName)},
-        notes: { checkout_id: ${escapeJs(ids.checkoutId)} },
-        theme: { color: "#c026a4" },
-        retry: { enabled: true, max_count: 3 },
-        handler: function () { window.location.replace(successUrl); },
-        modal: {
-          confirm_close: true,
-          ondismiss: function () { window.location.replace(cancelUrl); }
-        }
-      };
-      var prefill = {};
-      ${email ? `prefill.email = ${escapeJs(email)};` : ""}
-      ${contact ? `prefill.contact = ${escapeJs(contact)};` : ""}
-      if (Object.keys(prefill).length) options.prefill = prefill;
-      try {
-        var checkout = new Razorpay(options);
-        checkout.on("payment.failed", function () { window.location.replace(cancelUrl); });
-        checkout.open();
-      } catch (error) {
-        document.querySelector("h1").textContent = "Could not open Razorpay";
-        document.querySelector("p").textContent =
-          error && error.message ? error.message : "Try again from Subscription settings.";
-      }
-    })();
-  </script>
-</body>
-</html>`;
-
-  return new Response(body, { status: 200, headers: htmlHeaders });
+  return new Response(html, { status: 200, headers: htmlHeaders });
 }

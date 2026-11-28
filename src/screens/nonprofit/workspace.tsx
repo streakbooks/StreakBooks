@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { NonprofitSubnav } from "@/components/nonprofit/NonprofitSubnav";
 import { CompanyEmptyState } from "@/components/common/company-empty";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
@@ -16,30 +16,60 @@ import { Label } from "@/components/ui/label";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { useCan } from "@/hooks/use-can";
 import { listAccounts } from "@/lib/accounting/accounting.functions";
-import { toMinorUnits } from "@/lib/accounting/money";
+import { fromMinorUnits, toMinorUnits } from "@/lib/accounting/money";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import {
+  allocateNonprofitExpense,
   createNonprofitDonor,
   createNonprofitFund,
   createNonprofitGrant,
   createNonprofitPledge,
   createNonprofitRecord,
+  decideNonprofitDisbursement,
+  deliverNonprofitDonorStatement,
+  getNonprofitDonorStatement,
   getNonprofitPortal,
+  getNonprofitStatement,
   getNonprofitWorkspace,
+  getMyNonprofitDonorStatement,
   grantNonprofitPortal,
+  impairNonprofitPledge,
   postNonprofitExpense,
+  postNonprofitMovement,
   receiveNonprofitGrant,
   recogniseNonprofitGrant,
+  recordNonprofitDonorStatement,
+  recordNonprofitDonorStatements,
   releaseNonprofitRestriction,
+  requestNonprofitDisbursement,
   satisfyNonprofitGrant,
   saveNonprofitSettings,
   submitNonprofitDonation,
   transferNonprofitFunds,
 } from "@/lib/nonprofit/nonprofit.functions";
+import {
+  CollectionBatchForm,
+  CongregationPanel,
+  OrganisationKindForm,
+  RecurringGiftForm,
+} from "@/screens/nonprofit/congregation";
 import { isNpSectionKey, npSection, type NpSectionKey } from "@/lib/nonprofit/sections";
 import { donationAllocations } from "@/lib/nonprofit/donation-entry";
+import {
+  donorStatementCsv,
+  donorStatementExcel,
+  donorStatementPdf,
+  statementPeriod,
+  type StatementPreset,
+} from "@/lib/nonprofit/donor-statement";
 import { explainFundUtilisation } from "@/lib/nonprofit/insights";
-import type { NonprofitRecord, NonprofitSettings, NonprofitWorkspace } from "@/lib/nonprofit/types";
+import { organisationTerms } from "@/lib/nonprofit/terminology";
+import type {
+  DonorStatement,
+  NonprofitRecord,
+  NonprofitSettings,
+  NonprofitWorkspace,
+} from "@/lib/nonprofit/types";
 import type { Permission } from "@/lib/permissions";
 import { toast } from "sonner";
 
@@ -105,17 +135,19 @@ export function NonprofitPage({ sectionKey }: { sectionKey: NpSectionKey }) {
   const data = workspace.data;
   if (!data) return <LoadingState />;
   const enabled = data.settings.enabled;
+  const terms = organisationTerms(data.settings.organisation_kind);
+  const sectionLabel = terms.sections[sectionKey];
 
   return (
     <ListWorkspace
-      title={section.label}
+      title={sectionLabel}
       description="Posts through the StreakBooks ledger. Conditional amounts stay unrecognised until their conditions are met."
       breadcrumbs={
         sectionKey === "overview"
           ? [{ label: "Nonprofit" }]
-          : [{ label: "Nonprofit", to: "/nonprofit" }, { label: section.label }]
+          : [{ label: "Nonprofit", to: "/nonprofit" }, { label: sectionLabel }]
       }
-      subnav={<NonprofitSubnav current={sectionKey} />}
+      subnav={<NonprofitSubnav current={sectionKey} kind={data.settings.organisation_kind} />}
     >
       {!enabled && sectionKey !== "settings" ? (
         <EmptyState
@@ -133,6 +165,7 @@ export function NonprofitPage({ sectionKey }: { sectionKey: NpSectionKey }) {
         <SectionBody
           sectionKey={sectionKey}
           companyId={company.id}
+          companyName={company.name}
           currency={company.base_currency || "USD"}
           data={data}
         />
@@ -144,11 +177,13 @@ export function NonprofitPage({ sectionKey }: { sectionKey: NpSectionKey }) {
 function SectionBody({
   sectionKey,
   companyId,
+  companyName,
   currency,
   data,
 }: {
   sectionKey: NpSectionKey;
   companyId: string;
+  companyName: string;
   currency: string;
   data: NonprofitWorkspace;
 }) {
@@ -191,17 +226,39 @@ function SectionBody({
     );
   }
   if (sectionKey === "funds") return <FundForm companyId={companyId} funds={funds} />;
-  if (sectionKey === "donors") return <DonorForm companyId={companyId} donors={donors} />;
+  if (sectionKey === "donors") {
+    return (
+      <div className="grid gap-4">
+        <DonorForm companyId={companyId} donors={donors} />
+        <DonorStatementPanel companyId={companyId} currency={currency} donors={donors} />
+      </div>
+    );
+  }
   if (sectionKey === "donations") {
     return (
-      <DonationForm
-        companyId={companyId}
-        currency={currency}
-        donors={donors}
-        funds={funds}
-        donations={donations}
-        receipts={rows(data.receipts)}
-      />
+      <div className="grid gap-4">
+        <DonationForm
+          companyId={companyId}
+          currency={currency}
+          donors={donors}
+          funds={funds}
+          donations={donations}
+          receipts={rows(data.receipts)}
+        />
+        <CollectionBatchForm
+          companyId={companyId}
+          currency={currency}
+          donors={donors}
+          funds={funds}
+          collections={rows(data.collections)}
+        />
+        <RecurringGiftForm
+          companyId={companyId}
+          currency={currency}
+          donors={donors}
+          funds={funds}
+        />
+      </div>
     );
   }
   if (sectionKey === "pledges")
@@ -228,9 +285,14 @@ function SectionBody({
     );
   if (sectionKey === "transfers")
     return <TransferForm companyId={companyId} currency={currency} funds={funds} />;
-  if (sectionKey === "reports") return <ReportTable funds={funds} currency={currency} />;
+  if (sectionKey === "reports") return <ReportTable companyId={companyId} currency={currency} />;
   if (sectionKey === "settings")
-    return <SettingsForm key={companyId} companyId={companyId} settings={data.settings} />;
+    return (
+      <div className="grid gap-6">
+        <OrganisationKindForm companyId={companyId} kind={data.settings.organisation_kind} />
+        <SettingsForm key={companyId} companyId={companyId} settings={data.settings} />
+      </div>
+    );
   if (sectionKey === "campaigns")
     return (
       <RecordForm
@@ -246,7 +308,7 @@ function SectionBody({
       <RecordForm
         companyId={companyId}
         kind="programme"
-        title="Programme"
+        title={organisationTerms(data.settings.organisation_kind).ministry}
         rows={rows(data.programmes)}
         fields={["name", "objective"]}
       />
@@ -276,6 +338,15 @@ function SectionBody({
           fields={["display_name", "eligibility_status"]}
           confidential
         />
+        {data.beneficiaries == null ? null : (
+          <DisbursementForm
+            companyId={companyId}
+            currency={currency}
+            funds={funds}
+            beneficiaries={rows(data.beneficiaries)}
+            disbursements={rows(data.disbursements)}
+          />
+        )}
         <RecordForm
           companyId={companyId}
           kind="board_member"
@@ -289,6 +360,18 @@ function SectionBody({
           title="Compliance reminder"
           rows={rows(data.compliance)}
           fields={["pack_id", "title", "due_on"]}
+        />
+        <CongregationPanel
+          companyId={companyId}
+          currency={currency}
+          organisationName={companyName}
+          kind={data.settings.organisation_kind}
+          donors={donors}
+          volunteers={rows(data.volunteers)}
+          events={rows(data.events)}
+          congregations={rows(data.congregations)}
+          households={rows(data.households)}
+          schedules={rows(data.schedules)}
         />
       </div>
     );
@@ -374,6 +457,7 @@ function FundForm({ companyId, funds }: { companyId: string; funds: Row[] }) {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [restriction, setRestriction] = useState("unrestricted");
+  const [category, setCategory] = useState("general");
   const mutation = useMutation({
     mutationFn: () =>
       save({
@@ -384,7 +468,7 @@ function FundForm({ companyId, funds }: { companyId: string; funds: Row[] }) {
             name,
             classification: restriction === "unrestricted" ? "unrestricted" : "donor_restricted",
             restriction,
-            category: restriction === "unrestricted" ? "general" : "emergency",
+            category,
           },
         },
       }),
@@ -422,6 +506,25 @@ function FundForm({ companyId, funds }: { companyId: string; funds: Row[] }) {
             <option value="board_designated">Board designated</option>
           </select>
         </Field>
+        <Field label="Category">
+          {/* lookup-fixed-enum: fund categories including building, mission and welfare */}
+          <select
+            className="h-10 rounded-md border bg-background px-2"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+          >
+            <option value="general">General</option>
+            <option value="programme">Programme</option>
+            <option value="project">Project</option>
+            <option value="emergency">Emergency</option>
+            <option value="capital">Capital</option>
+            <option value="building">Building</option>
+            <option value="mission">Mission</option>
+            <option value="welfare">Welfare</option>
+            <option value="endowment">Endowment</option>
+            <option value="custom">Custom</option>
+          </select>
+        </Field>
         <Button type="submit" disabled={mutation.isPending}>
           Save fund
         </Button>
@@ -429,6 +532,292 @@ function FundForm({ companyId, funds }: { companyId: string; funds: Row[] }) {
       <Table rows={funds} columns={["code", "name", "restriction", "status", "spendable_minor"]} />
     </div>
   );
+}
+
+function safeStatementPeriod(
+  preset: StatementPreset,
+  anchor: string,
+  customFrom: string,
+  customAsOf: string,
+): { from: string; asOf: string } | null {
+  try {
+    return statementPeriod(
+      preset,
+      preset === "custom" ? customFrom : anchor,
+      preset === "custom" ? { from: customFrom, asOf: customAsOf } : undefined,
+    );
+  } catch {
+    return null;
+  }
+}
+
+function DonorStatementPanel({
+  companyId,
+  currency,
+  donors,
+}: {
+  companyId: string;
+  currency: string;
+  donors: Row[];
+}) {
+  const { can } = useCan();
+  const preview = useServerFn(getNonprofitDonorStatement);
+  const recordOne = useServerFn(recordNonprofitDonorStatement);
+  const recordMany = useServerFn(recordNonprofitDonorStatements);
+  const deliver = useServerFn(deliverNonprofitDonorStatement);
+  const [preset, setPreset] = useState<StatementPreset>("month");
+  const [anchor, setAnchor] = useState(isoDate(new Date()));
+  const [customFrom, setCustomFrom] = useState(isoDate(new Date()));
+  const [customAsOf, setCustomAsOf] = useState(isoDate(new Date()));
+  const [donorId, setDonorId] = useState("");
+  const period = safeStatementPeriod(preset, anchor, customFrom, customAsOf);
+  const periodReady = period !== null && period.from <= period.asOf;
+  const from = period?.from ?? "";
+  const asOf = period?.asOf ?? "";
+  const statement = useQuery({
+    queryKey: ["nonprofit-donor-statement", companyId, from, asOf, donorId],
+    queryFn: () => preview({ data: { companyId, from, asOf, donorId: donorId || null } }),
+    enabled: periodReady,
+    retry: false,
+  });
+  const record = useMutation({
+    mutationFn: () => recordOne({ data: { companyId, from, asOf, donorId: donorId || null } }),
+    onSuccess: async () => {
+      toast.success("Donor statement stored");
+      await statement.refetch();
+    },
+    onError: (error) => toast.error(friendlyAuthError(error)),
+  });
+  const bulk = useMutation({
+    mutationFn: () => recordMany({ data: { companyId, from, asOf } }),
+    onSuccess: (result) => {
+      toast.success(`Stored ${result.generated} donor statements. Email was not sent.`);
+    },
+    onError: (error) => toast.error(friendlyAuthError(error)),
+  });
+  const email = useMutation({
+    mutationFn: () =>
+      deliver({
+        data: { companyId, from, asOf, donorId },
+      }),
+    onSuccess: (result) => {
+      if (result.delivery_status === "sent") toast.success("Donor statement emailed");
+      else if (result.delivery_status === "withheld") {
+        toast.error("Email needs a granted consent and a donor address");
+      } else toast.error("Email delivery is not configured, so nothing was sent");
+    },
+    onError: (error) => toast.error(friendlyAuthError(error)),
+  });
+  const data = statement.data;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Donor statements</CardTitle>
+        <CardDescription>
+          Recognised gifts are tied to contribution revenue. This is not a tax certificate, and
+          email is sent only when delivery is configured and the donor has granted consent.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        <div className="flex flex-wrap gap-2">
+          {(["week", "month", "quarter", "year", "custom"] as const).map((item) => (
+            <Button
+              key={item}
+              type="button"
+              size="sm"
+              variant={preset === item ? "default" : "outline"}
+              onClick={() => setPreset(item)}
+            >
+              {item}
+            </Button>
+          ))}
+        </div>
+        <form className="grid gap-3 md:grid-cols-2" onSubmit={(event) => event.preventDefault()}>
+          <Field label={preset === "custom" ? "From" : "Anchor date"}>
+            <Input
+              type="date"
+              value={preset === "custom" ? customFrom : anchor}
+              onChange={(event) =>
+                preset === "custom"
+                  ? setCustomFrom(event.target.value)
+                  : setAnchor(event.target.value)
+              }
+              required
+            />
+          </Field>
+          {preset === "custom" ? (
+            <Field label="As of">
+              <Input
+                type="date"
+                value={customAsOf}
+                onChange={(event) => setCustomAsOf(event.target.value)}
+                required
+              />
+            </Field>
+          ) : (
+            <Field label="Donor">
+              <SelectRows
+                rows={donors}
+                value={donorId}
+                onChange={setDonorId}
+                labelKey="display_name"
+                allowEmpty
+              />
+            </Field>
+          )}
+          {preset === "custom" ? (
+            <Field label="Donor">
+              <SelectRows
+                rows={donors}
+                value={donorId}
+                onChange={setDonorId}
+                labelKey="display_name"
+                allowEmpty
+              />
+            </Field>
+          ) : null}
+        </form>
+        <p className="text-sm text-muted-foreground">
+          {from && asOf ? `${from} to ${asOf}. ` : "Enter a valid date. "}
+          Amounts use {currency} where the gift currency matches.
+        </p>
+        <QueryErrorState queries={[statement]} title="Could not load the donor statement" />
+        {statement.isPending && periodReady ? <LoadingState /> : null}
+        {data ? <DonorStatementBody statement={data} currency={currency} /> : null}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!data}
+            onClick={() => data && downloadStatement(data, "csv")}
+          >
+            Download CSV
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!data}
+            onClick={() => data && downloadStatement(data, "excel")}
+          >
+            Download Excel
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!data}
+            onClick={() => data && downloadStatement(data, "pdf")}
+          >
+            Download PDF
+          </Button>
+          {can("nonprofit.export") ? (
+            <>
+              <Button type="button" onClick={() => record.mutate()} disabled={record.isPending}>
+                Store statement
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => bulk.mutate()}
+                disabled={bulk.isPending}
+              >
+                Store one for each donor
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!donorId || email.isPending}
+                onClick={() => email.mutate()}
+              >
+                Email this donor
+              </Button>
+            </>
+          ) : null}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DonorStatementBody({
+  statement,
+  currency,
+}: {
+  statement: DonorStatement;
+  currency: string;
+}) {
+  return (
+    <div className="grid gap-2 text-sm">
+      {statement.organisation.logo_url ? (
+        <img src={statement.organisation.logo_url} alt="" className="h-10 w-auto" />
+      ) : null}
+      <p className="font-medium">{statement.organisation.name}</p>
+      <p>{statement.donor?.display_name ?? "All donors"}</p>
+      <p>{statement.wording}</p>
+      {statement.currencies.length === 0 ? (
+        <p className="text-muted-foreground">No recognised gifts in this period.</p>
+      ) : (
+        statement.currencies.map((row) => (
+          <p key={row.currency_code}>
+            {row.currency_code} net {fromMinorUnits(row.net_minor, row.currency_code || currency)}{" "}
+            {row.reconciled ? "reconciled to the journal" : "does not reconcile"}
+          </p>
+        ))
+      )}
+      {statement.receipts.length > 0 ? (
+        <p>
+          {statement.receipts.length} receipt{statement.receipts.length === 1 ? "" : "s"} in this
+          period.
+        </p>
+      ) : null}
+      {statement.pledges.some((pledge) => pledge.outstanding_minor > 0) ? (
+        <p>
+          Outstanding pledges{" "}
+          {statement.pledges
+            .filter((pledge) => pledge.outstanding_minor > 0)
+            .map(
+              (pledge) =>
+                `${pledge.pledge_number} ${fromMinorUnits(pledge.outstanding_minor, pledge.currency_code || currency)}`,
+            )
+            .join(", ")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function downloadStatement(statement: DonorStatement, kind: "csv" | "excel" | "pdf") {
+  const exportable = {
+    organisationName: statement.organisation.name,
+    donorName: statement.donor?.display_name ?? "All donors",
+    periodFrom: statement.period_from,
+    asOf: statement.as_of,
+    wording: statement.wording,
+    lines: statement.currencies.flatMap((row) => [
+      { label: "Net recognised gifts", currency: row.currency_code, amountMinor: row.net_minor },
+      { label: "Refunded gifts", currency: row.currency_code, amountMinor: row.refunded_minor },
+      {
+        label: "Journal contribution revenue",
+        currency: row.currency_code,
+        amountMinor: row.journal_support_minor,
+      },
+    ]),
+  };
+  const file =
+    kind === "csv"
+      ? donorStatementCsv(exportable)
+      : kind === "excel"
+        ? donorStatementExcel(exportable)
+        : donorStatementPdf(exportable);
+  const blob = new Blob([file], {
+    type:
+      kind === "pdf" ? "application/pdf" : kind === "csv" ? "text/csv" : "application/vnd.ms-excel",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `donor-statement-${statement.period_from}.${kind === "excel" ? "xls" : kind}`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 function DonorForm({ companyId, donors }: { companyId: string; donors: Row[] }) {
@@ -614,11 +1003,14 @@ function PledgeForm({
   pledges: Row[];
 }) {
   const save = useServerFn(createNonprofitPledge);
+  const impair = useServerFn(impairNonprofitPledge);
   const refresh = useRefresh(companyId);
   const [donorId, setDonorId] = useState("");
   const [fundId, setFundId] = useState("");
   const [amount, setAmount] = useState("");
   const [unconditional, setUnconditional] = useState(false);
+  const [pledgeId, setPledgeId] = useState("");
+  const [impairAmount, setImpairAmount] = useState("");
   const mutation = useMutation({
     mutationFn: () =>
       save({
@@ -639,6 +1031,23 @@ function PledgeForm({
         unconditional ? "Pledge recognised" : "Conditional pledge recorded without revenue",
       );
       setAmount("");
+      await refresh();
+    },
+    onError: (error) => toast.error(friendlyAuthError(error)),
+  });
+  const impairMutation = useMutation({
+    mutationFn: () =>
+      impair({
+        data: {
+          companyId,
+          pledgeId,
+          amountMinor: minor(impairAmount, currency),
+          on: new Date().toISOString().slice(0, 10),
+        },
+      }),
+    onSuccess: async () => {
+      toast.success("Pledge impaired. The remainder stays recognised.");
+      setImpairAmount("");
       await refresh();
     },
     onError: (error) => toast.error(friendlyAuthError(error)),
@@ -673,9 +1082,35 @@ function PledgeForm({
           Save pledge
         </Button>
       </form>
+      <form
+        className="grid gap-3 md:grid-cols-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          impairMutation.mutate();
+        }}
+      >
+        <Field label="Recognised pledge">
+          <SelectRows
+            rows={pledges}
+            value={pledgeId}
+            onChange={setPledgeId}
+            labelKey="pledge_number"
+          />
+        </Field>
+        <Field label={`Impairment (${currency})`}>
+          <Input
+            value={impairAmount}
+            onChange={(event) => setImpairAmount(event.target.value)}
+            required
+          />
+        </Field>
+        <Button type="submit" variant="outline" disabled={impairMutation.isPending}>
+          Impair outstanding balance
+        </Button>
+      </form>
       <Table
         rows={pledges}
-        columns={["pledge_number", "amount_minor", "status", "collected_minor"]}
+        columns={["pledge_number", "amount_minor", "status", "collected_minor", "impaired_minor"]}
       />
     </div>
   );
@@ -917,9 +1352,164 @@ function ExpenseForm({
       </form>
       <Table
         rows={expenses}
-        columns={["category", "amount_minor", "functional_class", "status", "rejection_reason"]}
+        columns={[
+          "category",
+          "amount_minor",
+          "functional_class",
+          "allocated_minor",
+          "status",
+          "rejection_reason",
+        ]}
       />
+      <MovementForm companyId={companyId} currency={currency} funds={funds} />
+      <AllocationForm companyId={companyId} currency={currency} expenses={expenses} />
     </div>
+  );
+}
+
+function MovementForm({
+  companyId,
+  currency,
+  funds,
+}: {
+  companyId: string;
+  currency: string;
+  funds: Row[];
+}) {
+  const save = useServerFn(postNonprofitMovement);
+  const refresh = useRefresh(companyId);
+  const key = useRef(crypto.randomUUID());
+  const [fundId, setFundId] = useState("");
+  const [kind, setKind] = useState("depreciation");
+  const [amount, setAmount] = useState("");
+  const mutation = useMutation({
+    mutationFn: () => {
+      const magnitude = Math.abs(minor(amount, currency));
+      return save({
+        data: {
+          companyId,
+          kind: kind === "fx_gain" || kind === "fx_loss" ? "fx_settlement" : kind,
+          fundId,
+          amountMinor: kind === "fx_loss" ? -magnitude : magnitude,
+          currencyCode: currency,
+          on: new Date().toISOString().slice(0, 10),
+          idempotencyKey: key.current,
+        },
+      });
+    },
+    onSuccess: async () => {
+      toast.success("Fund movement posted");
+      key.current = crypto.randomUUID();
+      setAmount("");
+      await refresh();
+    },
+    onError: (error) => toast.error(friendlyAuthError(error)),
+  });
+  return (
+    <form
+      className="grid gap-3 md:grid-cols-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        mutation.mutate();
+      }}
+    >
+      <Field label="Fund">
+        <SelectRows rows={funds} value={fundId} onChange={setFundId} labelKey="code" />
+      </Field>
+      <Field label="Movement">
+        {/* lookup-fixed-enum: depreciation, payroll, investment, inventory and FX kinds */}
+        <select
+          className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+          value={kind}
+          onChange={(event) => setKind(event.target.value)}
+          aria-label="Movement"
+        >
+          <option value="depreciation">Depreciation</option>
+          <option value="payroll_accrual">Payroll accrual</option>
+          <option value="payroll_payment">Payroll payment</option>
+          <option value="investment_income">Investment income</option>
+          <option value="inventory_distribution">Inventory distribution</option>
+          <option value="fx_gain">Exchange gain</option>
+          <option value="fx_loss">Exchange loss</option>
+        </select>
+      </Field>
+      <Field label={`Amount (${currency})`}>
+        <Input value={amount} onChange={(event) => setAmount(event.target.value)} required />
+      </Field>
+      <Button type="submit" variant="outline" disabled={mutation.isPending}>
+        Post movement
+      </Button>
+    </form>
+  );
+}
+
+function AllocationForm({
+  companyId,
+  currency,
+  expenses,
+}: {
+  companyId: string;
+  currency: string;
+  expenses: Row[];
+}) {
+  const save = useServerFn(allocateNonprofitExpense);
+  const refresh = useRefresh(companyId);
+  const key = useRef(crypto.randomUUID());
+  const [expenseId, setExpenseId] = useState("");
+  const [functionalClass, setFunctionalClass] = useState("administration");
+  const [amount, setAmount] = useState("");
+  const posted = expenses.filter((row) => row.status === "posted");
+  const mutation = useMutation({
+    mutationFn: () =>
+      save({
+        data: {
+          companyId,
+          expenseId,
+          functionalClass,
+          amountMinor: minor(amount, currency),
+          on: new Date().toISOString().slice(0, 10),
+          idempotencyKey: key.current,
+        },
+      }),
+    onSuccess: async () => {
+      toast.success("Expense allocated to another functional class");
+      key.current = crypto.randomUUID();
+      setAmount("");
+      await refresh();
+    },
+    onError: (error) => toast.error(friendlyAuthError(error)),
+  });
+  return (
+    <form
+      className="grid gap-3 md:grid-cols-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        mutation.mutate();
+      }}
+    >
+      <Field label="Posted expense">
+        <SelectRows rows={posted} value={expenseId} onChange={setExpenseId} labelKey="category" />
+      </Field>
+      <Field label="Move to">
+        {/* lookup-fixed-enum: functional expense classes */}
+        <select
+          className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+          value={functionalClass}
+          onChange={(event) => setFunctionalClass(event.target.value)}
+          aria-label="Functional class"
+        >
+          <option value="programme">Programme</option>
+          <option value="administration">Administration</option>
+          <option value="fundraising">Fundraising</option>
+        </select>
+      </Field>
+      <Field label={`Amount (${currency})`}>
+        <Input value={amount} onChange={(event) => setAmount(event.target.value)} required />
+      </Field>
+      <Button type="submit" variant="outline" disabled={mutation.isPending}>
+        Allocate
+      </Button>
+    </form>
   );
 }
 
@@ -994,23 +1584,115 @@ function TransferForm({
   );
 }
 
-function ReportTable({ funds, currency }: { funds: Row[]; currency: string }) {
+function ReportTable({ companyId, currency }: { companyId: string; currency: string }) {
+  const fetchStatement = useServerFn(getNonprofitStatement);
+  const today = isoDate(new Date());
+  const [from, setFrom] = useState(`${today.slice(0, 4)}-01-01`);
+  const [asOf, setAsOf] = useState(today);
+  const periodReady =
+    /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(asOf) && from <= asOf;
+  const statement = useQuery({
+    queryKey: ["nonprofit-statement", companyId, from, asOf],
+    queryFn: () => fetchStatement({ data: { companyId, from, asOf } }),
+    enabled: periodReady,
+    retry: false,
+  });
+  const data = statement.data;
   const insight = explainFundUtilisation(
-    funds.map((fund) => ({
-      fundId: text(fund.id),
-      fundCode: text(fund.code),
-      incomeMinor: 0,
-      expenseMinor: 0,
-      availableMinor: Number(fund.spendable_minor ?? 0),
+    (data?.funds ?? []).map((fund) => ({
+      fundId: fund.fund_id,
+      fundCode: fund.code,
+      incomeMinor: fund.support_minor,
+      expenseMinor: fund.expenses_minor,
+      availableMinor: fund.spendable_minor,
       currency,
     })),
   );
+  const columns = [
+    ["code", "Fund"],
+    ["opening_net_assets_minor", "Opening"],
+    ["support_minor", "Support"],
+    ["expenses_minor", "Expenses"],
+    ["transfers_minor", "Transfers"],
+    ["releases_minor", "Releases"],
+    ["other_equity_minor", "Other"],
+    ["closing_net_assets_minor", "Closing"],
+    ["spendable_minor", "Spendable"],
+  ] as const;
   return (
     <div className="grid gap-3">
-      <p className="text-sm">{insight.text}</p>
-      <Table rows={funds} columns={["code", "name", "restriction", "status", "spendable_minor"]} />
+      <form className="grid gap-3 md:grid-cols-2" onSubmit={(event) => event.preventDefault()}>
+        <Field label="From">
+          <Input
+            type="date"
+            value={from}
+            onChange={(event) => setFrom(event.target.value)}
+            required
+          />
+        </Field>
+        <Field label="As of">
+          <Input
+            type="date"
+            value={asOf}
+            onChange={(event) => setAsOf(event.target.value)}
+            required
+          />
+        </Field>
+      </form>
+      {!periodReady ? (
+        <p className="text-sm text-muted-foreground">The statement period starts after it ends.</p>
+      ) : null}
+      <QueryErrorState queries={[statement]} title="Could not load the fund statement" />
+      {statement.isPending && periodReady ? <LoadingState /> : null}
+      {data && periodReady ? (
+        <>
+          <p className="text-sm">{data.wording} Nothing in this report posts a journal.</p>
+          <p className="text-sm">{insight.text}</p>
+          {data.funds.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No funds yet.</p>
+          ) : (
+            <div className="overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-background">
+                  <tr>
+                    {columns.map(([, label]) => (
+                      <th key={label} className="px-2 py-1 text-left font-medium">
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.funds.map((fund) => (
+                    <tr key={fund.fund_id} className="border-t">
+                      {columns.map(([key]) => (
+                        <td key={key} className="px-2 py-1">
+                          {key === "code" ? fund.code : fromMinorUnits(fund[key], currency)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                  <tr className="border-t font-medium">
+                    {columns.map(([key]) => (
+                      <td key={key} className="px-2 py-1">
+                        {key === "code" ? "Total" : fromMinorUnits(data.totals[key], currency)}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      ) : null}
     </div>
   );
+}
+
+function isoDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 const ACCOUNT_ROLES = [
@@ -1151,6 +1833,132 @@ function SettingsForm({ companyId, settings }: { companyId: string; settings: No
   );
 }
 
+function DisbursementForm({
+  companyId,
+  currency,
+  funds,
+  beneficiaries,
+  disbursements,
+}: {
+  companyId: string;
+  currency: string;
+  funds: Row[];
+  beneficiaries: Row[];
+  disbursements: Row[];
+}) {
+  const request = useServerFn(requestNonprofitDisbursement);
+  const decide = useServerFn(decideNonprofitDisbursement);
+  const refresh = useRefresh(companyId);
+  const [beneficiaryId, setBeneficiaryId] = useState("");
+  const [fundId, setFundId] = useState("");
+  const [amount, setAmount] = useState("");
+  const onError = (error: unknown) => toast.error(friendlyAuthError(error));
+  const requestMutation = useMutation({
+    mutationFn: () =>
+      request({
+        data: {
+          companyId,
+          beneficiaryId,
+          fundId,
+          amountMinor: minor(amount, currency),
+        },
+      }),
+    onSuccess: async (result) => {
+      toast.success(
+        result.status === "rejected"
+          ? (result.reason ?? "Request rejected")
+          : "Disbursement requested",
+      );
+      setAmount("");
+      await refresh();
+    },
+    onError,
+  });
+  const decideMutation = useMutation({
+    mutationFn: (input: { id: string; decision: "posted" | "rejected" }) =>
+      decide({
+        data: {
+          companyId,
+          disbursementId: input.id,
+          decision: input.decision,
+          on: new Date().toISOString().slice(0, 10),
+        },
+      }),
+    onSuccess: async (result) => {
+      toast.success(result.status === "posted" ? "Disbursement posted" : "Disbursement rejected");
+      await refresh();
+    },
+    onError,
+  });
+  const waiting = disbursements.filter((row) => row.status === "draft");
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Disbursements</CardTitle>
+        <CardDescription>
+          A request does not pay anyone. Approval posts programme expense and bank through the
+          ledger.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        <form
+          className="grid gap-3 md:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            requestMutation.mutate();
+          }}
+        >
+          <Field label="Beneficiary">
+            <SelectRows
+              rows={beneficiaries}
+              value={beneficiaryId}
+              onChange={setBeneficiaryId}
+              labelKey="display_name"
+            />
+          </Field>
+          <Field label="Fund">
+            <SelectRows rows={funds} value={fundId} onChange={setFundId} labelKey="code" />
+          </Field>
+          <Field label={`Amount (${currency})`}>
+            <Input value={amount} onChange={(event) => setAmount(event.target.value)} required />
+          </Field>
+          <Button type="submit" disabled={requestMutation.isPending}>
+            Request disbursement
+          </Button>
+        </form>
+        {waiting.map((row) => (
+          <div key={text(row.id)} className="flex flex-wrap items-center gap-2 text-sm">
+            <span>
+              {text(row.display_name)} {text(row.amount_minor)}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => decideMutation.mutate({ id: text(row.id), decision: "posted" })}
+              disabled={decideMutation.isPending}
+            >
+              Approve and post
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => decideMutation.mutate({ id: text(row.id), decision: "rejected" })}
+              disabled={decideMutation.isPending}
+            >
+              Reject
+            </Button>
+          </div>
+        ))}
+        <Table
+          rows={disbursements}
+          columns={["display_name", "amount_minor", "status", "rejection_reason"]}
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
 function RecordForm({
   companyId,
   kind,
@@ -1253,6 +2061,20 @@ function PortalPanel({ companyId, donors }: { companyId: string; donors: Row[] }
     onError: (error) => toast.error(friendlyAuthError(error)),
   });
   const mine = portal.data ?? [];
+  const fetchOwnStatement = useServerFn(getMyNonprofitDonorStatement);
+  const today = isoDate(new Date());
+  const [statementFrom, setStatementFrom] = useState(`${today.slice(0, 4)}-01-01`);
+  const [statementAsOf, setStatementAsOf] = useState(today);
+  const ownStatementReady =
+    /^\d{4}-\d{2}-\d{2}$/.test(statementFrom) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(statementAsOf) &&
+    statementFrom <= statementAsOf;
+  const ownStatement = useQuery({
+    queryKey: ["my-donor-statement", statementFrom, statementAsOf],
+    queryFn: () => fetchOwnStatement({ data: { from: statementFrom, asOf: statementAsOf } }),
+    enabled: ownStatementReady,
+    retry: false,
+  });
   return (
     <div className="grid gap-4">
       <Card>
@@ -1278,6 +2100,51 @@ function PortalPanel({ companyId, donors }: { companyId: string; donors: Row[] }
                 rows={rows(entry.donations)}
                 columns={["donation_number", "amount_minor", "status", "donated_on"]}
               />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Your donor statement</CardTitle>
+          <CardDescription>
+            A portal donor sees only their own gifts. Staff without a portal link see nothing here.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          <form className="grid gap-3 md:grid-cols-2" onSubmit={(event) => event.preventDefault()}>
+            <Field label="From">
+              <Input
+                type="date"
+                value={statementFrom}
+                onChange={(event) => setStatementFrom(event.target.value)}
+              />
+            </Field>
+            <Field label="As of">
+              <Input
+                type="date"
+                value={statementAsOf}
+                onChange={(event) => setStatementAsOf(event.target.value)}
+              />
+            </Field>
+          </form>
+          <QueryErrorState queries={[ownStatement]} title="Could not load your donor statement" />
+          {ownStatement.isPending && ownStatementReady ? <LoadingState /> : null}
+          {ownStatement.data?.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No donor portal statement for this sign-in.
+            </p>
+          ) : null}
+          {ownStatement.data?.map((entry) => (
+            <div key={entry.donor_id} className="grid gap-2">
+              <DonorStatementBody statement={entry.statement} currency="USD" />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => downloadStatement(entry.statement, "pdf")}
+              >
+                Download PDF
+              </Button>
             </div>
           ))}
         </CardContent>

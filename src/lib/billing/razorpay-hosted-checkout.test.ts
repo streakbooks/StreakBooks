@@ -44,4 +44,19 @@ describe("razorpay hosted checkout urls", () => {
       "https://streak-books.vercel.app/settings?section=subscription&checkout=success",
     );
   });
+
+  it("keeps Authorise on the hosted bridge (short_url opened by the bridge)", () => {
+    const url = new URL(
+      razorpayHostedCheckoutUrl({
+        origin: "https://app.streakbooks.com",
+        subscriptionId: "sub_U5g5gxyQLob479",
+        checkoutId: "d49d29b5-2bd7-42a4-9ea1-1b684f7d883b",
+        successUrl: "https://app.streakbooks.com/settings?section=subscription&checkout=success",
+        cancelUrl: "https://app.streakbooks.com/settings?section=subscription&checkout=cancel",
+        planName: "Pro",
+      }),
+    );
+    expect(url.pathname).toBe("/api/billing/razorpay/hosted");
+    expect(url.searchParams.get("subscription_id")).toBe("sub_U5g5gxyQLob479");
+  });
 });

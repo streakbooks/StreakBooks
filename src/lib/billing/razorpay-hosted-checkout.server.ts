@@ -45,7 +45,9 @@ async function assertCheckoutOwnsSubscription(
 }
 
 /**
- * Razorpay redirect callback (used when Checkout.js redirect mode is the fallback).
+ * Razorpay Checkout `callback_url` target.
+ * Razorpay POSTs payment result here; we 303 to Settings (success or cancel).
+ * Entitlements still come only from webhooks — this redirect is UX only.
  */
 export async function handleRazorpayHostedCheckoutReturn(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -97,18 +99,18 @@ export async function handleRazorpayHostedCheckoutReturn(request: Request): Prom
 
   const errorCode = (params.get("error[code]") ?? params.get("error_code") ?? "").trim();
   const paymentId = (params.get("razorpay_payment_id") ?? "").trim();
-  const hasSuccessToken =
-    Boolean(paymentId) ||
-    Boolean((params.get("razorpay_signature") ?? "").trim()) ||
-    Boolean((params.get("razorpay_subscription_id") ?? "").trim());
+  const razorpaySubscriptionId = (params.get("razorpay_subscription_id") ?? "").trim();
+  const signature = (params.get("razorpay_signature") ?? "").trim();
+  const hasSuccessToken = Boolean(paymentId) || Boolean(signature) || Boolean(razorpaySubscriptionId);
 
   if (errorCode || !hasSuccessToken) {
     return Response.redirect(cancelUrl, 303);
   }
 
-  if (checkoutId && /^sub_[A-Za-z0-9]+$/.test(subscriptionId)) {
+  const expectedSub = /^sub_[A-Za-z0-9]+$/.test(subscriptionId) ? subscriptionId : razorpaySubscriptionId;
+  if (checkoutId && /^sub_[A-Za-z0-9]+$/.test(expectedSub)) {
     try {
-      const ok = await assertCheckoutOwnsSubscription(checkoutId, subscriptionId);
+      const ok = await assertCheckoutOwnsSubscription(checkoutId, expectedSub);
       if (!ok) return Response.redirect(cancelUrl, 303);
     } catch {
       return Response.redirect(cancelUrl, 303);
@@ -118,7 +120,7 @@ export async function handleRazorpayHostedCheckoutReturn(request: Request): Prom
   return Response.redirect(successUrl, 303);
 }
 
-/** Optional status probe for Settings refresh after the user returns from Razorpay. */
+/** Optional status probe (debug / Settings refresh helpers). */
 export async function handleRazorpayHostedCheckoutStatus(request: Request): Promise<Response> {
   if (request.method !== "GET") {
     return new Response(JSON.stringify({ error: "method_not_allowed" }), {
@@ -162,11 +164,12 @@ export async function handleRazorpayHostedCheckoutStatus(request: Request): Prom
 }
 
 /**
- * Stripe Checkout / ChatGPT / Netflix-style handoff:
- * leave StreakBooks for Razorpay’s hosted subscription page (`short_url`), then return via
- * browser back / Settings. Webhooks update entitlements — no custom waiting room.
+ * Industry-standard Razorpay handoff (same pattern as Stripe Checkout success_url):
+ * brief interstitial → Checkout.js with `redirect: true` + `callback_url` → leave for
+ * Razorpay → POST back to `/hosted/return` → 303 to Settings.
  *
- * Fallback: Checkout.js `redirect: true` + callback_url when short_url is unavailable.
+ * Do not use subscription `short_url` for Authorise: that page has no merchant return URL
+ * (customer is stranded on api.razorpay.com after pay). Escape hatch: `?checkout=short`.
  */
 export async function handleRazorpayHostedCheckout(request: Request): Promise<Response> {
   if (request.method !== "GET") {
@@ -180,7 +183,7 @@ export async function handleRazorpayHostedCheckout(request: Request): Promise<Re
   const planName = (url.searchParams.get("plan_name") ?? "StreakBooks").trim().slice(0, 80);
   const email = (url.searchParams.get("email") ?? "").trim().slice(0, 160);
   const contact = (url.searchParams.get("contact") ?? "").trim().replace(/\D/g, "").slice(0, 15);
-  const preferJs = url.searchParams.get("checkout") === "js";
+  const preferShort = url.searchParams.get("checkout") === "short";
 
   if (!ids) {
     return new Response("Missing subscription or checkout.", { status: 400, headers: htmlHeaders });
@@ -231,6 +234,7 @@ export async function handleRazorpayHostedCheckout(request: Request): Promise<Re
       `subscriptions/${encodeURIComponent(ids.subscriptionId)}`,
     );
     const status = typeof sub["status"] === "string" ? sub["status"] : "";
+    // Already authorised — skip Razorpay and return to Settings.
     if (/^(authenticated|active|completed)$/i.test(status)) {
       return Response.redirect(successUrl, 302);
     }
@@ -239,9 +243,8 @@ export async function handleRazorpayHostedCheckout(request: Request): Promise<Re
     shortUrl = null;
   }
 
-  // Primary: same-window redirect to Razorpay’s subscription page (Dashboard subscription link).
-  // This is the UPI Autopay path that works; webhooks update StreakBooks while the user is away.
-  if (shortUrl && !preferJs) {
+  // Escape hatch only — short_url cannot redirect back to the merchant.
+  if (preferShort && shortUrl) {
     return Response.redirect(shortUrl, 302);
   }
 
@@ -251,7 +254,7 @@ export async function handleRazorpayHostedCheckout(request: Request): Promise<Re
   returnUrl.searchParams.set("success_url", successUrl);
   returnUrl.searchParams.set("cancel_url", cancelUrl);
 
-  const title = escapeHtml("Redirecting to secure checkout");
+  const title = escapeHtml("Redirecting to Razorpay");
   const body = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -264,34 +267,37 @@ export async function handleRazorpayHostedCheckout(request: Request): Promise<Re
       font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
       background: #fff; color: #0f172a;
     }
-    main { text-align: center; padding: 1.5rem; }
+    main { text-align: center; padding: 1.5rem; max-width: 22rem; }
     h1 { margin: 0 0 0.5rem; font-size: 1.05rem; font-weight: 600; }
-    p { margin: 0; color: #64748b; font-size: 0.92rem; }
+    p { margin: 0; color: #64748b; font-size: 0.92rem; line-height: 1.45; }
     .spin {
       width: 1.25rem; height: 1.25rem; margin: 1.25rem auto 0;
       border: 2px solid #e2e8f0; border-top-color: #0f172a; border-radius: 999px;
       animation: spin 0.7s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+    a { color: #0f172a; font-size: 0.9rem; }
   </style>
 </head>
 <body>
   <main>
-    <h1>Redirecting to secure checkout</h1>
-    <p>Complete payment with Razorpay, then return to StreakBooks.</p>
+    <h1>Redirecting to Razorpay</h1>
+    <p>Complete payment securely. You will return to StreakBooks automatically.</p>
     <div class="spin" role="status" aria-label="Loading"></div>
   </main>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script>
     (function () {
       var cancelUrl = ${escapeJs(cancelUrl)};
+      var successUrl = ${escapeJs(successUrl)};
       var options = {
         key: ${escapeJs(keyId)},
         subscription_id: ${escapeJs(ids.subscriptionId)},
         name: "StreakBooks",
         description: ${escapeJs(planName)},
+        image: "/brand/streakbooks-logo.png",
         notes: { checkout_id: ${escapeJs(ids.checkoutId)} },
-        theme: { color: "#0f172a" },
+        theme: { color: "#563d57" },
         redirect: true,
         callback_url: ${escapeJs(returnUrl.toString())},
       };
@@ -299,8 +305,21 @@ export async function handleRazorpayHostedCheckout(request: Request): Promise<Re
       ${email ? `prefill.email = ${escapeJs(email)};` : ""}
       ${contact ? `prefill.contact = ${escapeJs(contact)};` : ""}
       if (Object.keys(prefill).length) options.prefill = prefill;
+      // SPA-safe return if Checkout stays in-page (handler fires when redirect is not used).
+      options.handler = function () {
+        window.location.replace(successUrl);
+      };
+      options.modal = {
+        ondismiss: function () {
+          window.location.replace(cancelUrl);
+        },
+      };
       try {
-        new Razorpay(options).open();
+        var rzp = new Razorpay(options);
+        rzp.on("payment.failed", function () {
+          window.location.replace(cancelUrl);
+        });
+        rzp.open();
       } catch (error) {
         document.querySelector("h1").textContent = "Could not open checkout";
         document.querySelector("p").textContent =

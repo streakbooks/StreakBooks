@@ -85,7 +85,9 @@ Local development: expose `http://localhost:8080` with a tunnel (ngrok / Cloudfl
 
 Use Razorpay’s official Test Mode payment methods from their docs (Dashboard → Test Mode). Do not use live instruments.
 
-**UPI Autopay / subscription QR in Test Mode:** scanning the desktop QR with a real PhonePe/GPay/Paytm app will **not** complete. Prefer **UPI → Enter UPI ID** and use:
+**UPI Autopay authorisation:** StreakBooks `/api/billing/razorpay/hosted` opens Razorpay’s subscription **`short_url`** (same as Dashboard → Subscriptions → Subscription link). Standard Checkout.js QR often sticks on **Refresh QR** for UPI Autopay; short_url is the supported path. The bridge polls subscription status and returns to Settings when the mandate is authorised.
+
+In **Test Mode**, on that Razorpay page use **UPI → Enter UPI ID** (not a live-app QR scan):
 
 | Test VPA           | Result                          |
 | ------------------ | ------------------------------- |
@@ -93,7 +95,7 @@ Use Razorpay’s official Test Mode payment methods from their docs (Dashboard �
 | `failure@razorpay` | Authorisation fails             |
 | `pending@razorpay` | Stays pending (webhook testing) |
 
-The **Refresh QR** control is Razorpay’s Checkout UI; it does not enable live-app scanning in Test Mode. Our hosted bridge shows this tip when `RAZORPAY_KEY_ID` is `rzp_test_…`.
+Force the legacy Checkout.js modal only with `?checkout=js` (debug).
 
 ## 5. npm scripts
 

@@ -5,6 +5,8 @@ All newly added routes/modules are subject to the StreakBooks premium design and
 | # | Gate | Result (PASS / N/A + reason / BLOCKED) |
 | - | ---- | ---------------------------------------- |
 | a | Route coverage: registered in router, inventory and `MODULE_REGISTRY` | |
+| a1 | Settings coverage recorded in `MODULE_SETTINGS_COVERAGE`. List the Settings destination and permissions for configurable modules. For modules without configuration, record the reason. | |
+| a2 | For each editable preference, identify its default, validation, authorised writer, audit record and consumer. Link a test demonstrating how changing the preference changes behaviour. | |
 | b | Visual/UX: `AppShell` (if authenticated), `PageHeader` / `ListWorkspace` / `RecordWorkspace`, tokens, themes | |
 | c | State variants: loading, empty, error, forbidden, offline/partial as applicable | |
 | d | Real action/back-end contract: no dummy posting/pay/approve controls | |
@@ -29,5 +31,6 @@ All newly added routes/modules are subject to the StreakBooks premium design and
 npm.cmd run check:modules
 npm.cmd run check:ui
 npm.cmd run check:navigation
+npm.cmd test -- --run src/lib/settings/capability-registry.test.ts src/lib/settings/registry.test.ts
 npm.cmd run typecheck
 ```

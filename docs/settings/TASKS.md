@@ -1,5 +1,7 @@
 # Settings overhaul task list
 
+- [x] Require new modules to declare Settings coverage in the contributor instructions and PR checklist. The checklist includes the registry tests that compare coverage against the runtime module list.
+
 Ordered work for the Settings module brief. Status reflects repository work, not hosted production state.
 
 ## 2026-11-27 Inclusive sales-pricing consumer

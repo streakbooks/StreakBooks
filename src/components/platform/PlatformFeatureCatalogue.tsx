@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Search, Blocks, SlidersHorizontal, ArrowUpRight, ShieldAlert, Sparkles, Gauge, Layers3 } from "lucide-react";
 import { FEATURE_REGISTRY, FEATURE_DEPENDENCIES } from "@/lib/platform/feature-registry";
@@ -198,6 +199,6 @@ function Metric({ icon: Icon, label, value, detail }: { icon: typeof Blocks; lab
     </div>
   );
 }
-function Tag({ children }: { children: React.ReactNode }) {
+function Tag({ children }: { children: ReactNode }) {
   return <span className="rounded-md bg-muted px-2 py-1 text-[10px] font-medium text-muted-foreground">{children}</span>;
 }

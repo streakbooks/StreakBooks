@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { EDUCATION_SECTIONS, isEducationSectionKey } from "./sections";
+import {
+  EDUCATION_SECTIONS,
+  educationStaffWorkflowAccess,
+  isEducationSectionKey,
+} from "./sections";
 import {
   mapEducationAcademicCatalogue,
   mapEducationAttendanceRegister,
@@ -19,6 +23,17 @@ describe("Education module contract", () => {
     });
     expect(isEducationSectionKey("admissions")).toBe(true);
     expect(isEducationSectionKey("medical-records")).toBe(false);
+  });
+
+  it("shows staff attendance and leave links only for permissions accepted by HR", () => {
+    const access = (...granted: string[]) =>
+      educationStaffWorkflowAccess((permission) => granted.includes(permission));
+
+    expect(access("payroll.view")).toEqual({ attendance: false, leave: false });
+    expect(access("hr.attendance.manage")).toEqual({ attendance: true, leave: false });
+    expect(access("hr.leave.approve")).toEqual({ attendance: false, leave: true });
+    expect(access("hr.self_service")).toEqual({ attendance: true, leave: true });
+    expect(access("hr.view")).toEqual({ attendance: true, leave: true });
   });
 
   it("maps missing or malformed data to safe empty states and hides unreadable counts", () => {

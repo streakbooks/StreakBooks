@@ -73,6 +73,19 @@ export type EducationSectionKey = (typeof EDUCATION_SECTIONS)[number]["key"];
 export type EducationSearch = { section: EducationSectionKey };
 const keys = new Set<string>(EDUCATION_SECTIONS.map(({ key }) => key));
 
+export function educationStaffWorkflowAccess(can: (permission: Permission) => boolean) {
+  return {
+    attendance:
+      can("hr.view") || can("hr.attendance.manage") || can("hr.self_service") || can("hr.manager"),
+    leave:
+      can("hr.view") ||
+      can("hr.leave.manage") ||
+      can("hr.leave.approve") ||
+      can("hr.self_service") ||
+      can("hr.manager"),
+  };
+}
+
 export function isEducationSectionKey(value: string): value is EducationSectionKey {
   return keys.has(value);
 }

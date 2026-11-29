@@ -21,7 +21,11 @@ import {
   minorToDecimalString,
   parseAmountToMinor,
 } from "@/lib/billing/domain/money";
-import { educationSection, type EducationSectionKey } from "@/lib/education/sections";
+import {
+  educationSection,
+  educationStaffWorkflowAccess,
+  type EducationSectionKey,
+} from "@/lib/education/sections";
 import {
   createEducationAcademicYear,
   createEducationClassSection,
@@ -2301,6 +2305,7 @@ function EducationAttendancePanel({
     register?.roster.filter((row) => (draft[row.enrolment_id] ?? row.status) === status).length ??
     0;
   const canManage = can("education.attendance.manage");
+  const staffWorkflowAccess = educationStaffWorkflowAccess(can);
   return (
     <div className="grid gap-4">
       <Card>
@@ -2325,25 +2330,29 @@ function EducationAttendancePanel({
             type="date"
             required
           />
-          {can("payroll.view") ? (
+          {staffWorkflowAccess.attendance || staffWorkflowAccess.leave ? (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm sm:col-span-2">
               <span className="text-muted-foreground">
                 Staff workflows use the existing HR records:
               </span>
-              <Link
-                to="/hr/$section"
-                params={{ section: "attendance" }}
-                className="font-medium text-primary underline-offset-4 hover:underline"
-              >
-                Staff attendance
-              </Link>
-              <Link
-                to="/hr/$section"
-                params={{ section: "leave" }}
-                className="font-medium text-primary underline-offset-4 hover:underline"
-              >
-                Leave requests
-              </Link>
+              {staffWorkflowAccess.attendance ? (
+                <Link
+                  to="/hr/$section"
+                  params={{ section: "attendance" }}
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  Staff attendance
+                </Link>
+              ) : null}
+              {staffWorkflowAccess.leave ? (
+                <Link
+                  to="/hr/$section"
+                  params={{ section: "leave" }}
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  Leave requests
+                </Link>
+              ) : null}
             </div>
           ) : null}
         </CardContent>

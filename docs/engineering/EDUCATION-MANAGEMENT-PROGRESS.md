@@ -93,4 +93,3 @@ Further reviews remain for Classter, Teachmint, Odoo, Alma, Veracross, Ellucian 
 | Originality/license review                               | No external assets introduced                                                                                                                |
 | Docs updated                                             | This tracker and module README added                                                                                                         |
 | Merge evidence                                           | Feature commit `d48c66159203709482126067c0352fa37dc2fdb2`; draft PR [#124](https://github.com/streakbooks/StreakBooks/pull/124); not merged because required Education workflows are incomplete and not production-verified |
-

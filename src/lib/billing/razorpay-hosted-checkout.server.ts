@@ -101,13 +101,16 @@ export async function handleRazorpayHostedCheckoutReturn(request: Request): Prom
   const paymentId = (params.get("razorpay_payment_id") ?? "").trim();
   const razorpaySubscriptionId = (params.get("razorpay_subscription_id") ?? "").trim();
   const signature = (params.get("razorpay_signature") ?? "").trim();
-  const hasSuccessToken = Boolean(paymentId) || Boolean(signature) || Boolean(razorpaySubscriptionId);
+  const hasSuccessToken =
+    Boolean(paymentId) || Boolean(signature) || Boolean(razorpaySubscriptionId);
 
   if (errorCode || !hasSuccessToken) {
     return Response.redirect(cancelUrl, 303);
   }
 
-  const expectedSub = /^sub_[A-Za-z0-9]+$/.test(subscriptionId) ? subscriptionId : razorpaySubscriptionId;
+  const expectedSub = /^sub_[A-Za-z0-9]+$/.test(subscriptionId)
+    ? subscriptionId
+    : razorpaySubscriptionId;
   if (checkoutId && /^sub_[A-Za-z0-9]+$/.test(expectedSub)) {
     try {
       const ok = await assertCheckoutOwnsSubscription(checkoutId, expectedSub);

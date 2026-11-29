@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 import { dependencyIssues, type DependencyIssue, type FeatureDependency } from "./entitlements";
+import type { JsonValue } from "./catalog";
 
 const featureKey = z
   .string()
@@ -174,14 +175,27 @@ const versionRow = z.object({
 });
 export type PlanVersionRow = z.infer<typeof versionRow>;
 
+// Audit before/after states are free-form JSON. Typed as JsonValue (not unknown) so server
+// function results stay serializable.
+const jsonValue: z.ZodType<JsonValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null(),
+    z.array(jsonValue),
+    z.record(z.string(), jsonValue),
+  ]),
+);
+
 const auditEntry = z.object({
   id: z.union([z.number(), z.string()]),
   action: z.string(),
   actor: z.string().nullable(),
   reason: z.string(),
   at: z.string(),
-  before: z.unknown(),
-  after: z.unknown(),
+  before: jsonValue,
+  after: jsonValue,
 });
 
 export const planFeatureMatrixResult = z.object({

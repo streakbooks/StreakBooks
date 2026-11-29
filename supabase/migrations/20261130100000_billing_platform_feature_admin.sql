@@ -379,8 +379,11 @@ BEGIN
 
   -- Serialise changes per feature and reject stale edits.
   PERFORM pg_advisory_xact_lock(hashtextextended('platform.feature_rollout:' || _feature_key, 0));
+  -- "Current" matches platform_list_feature_rollouts: the newest non-kill-switch row. Kill
+  -- switches are approval-managed and are not superseded here.
   SELECT * INTO current_row FROM public.feature_rollouts r
-   WHERE r.feature_key = _feature_key ORDER BY r.created_at DESC, r.id DESC LIMIT 1;
+   WHERE r.feature_key = _feature_key AND r.mode <> 'killed'
+   ORDER BY r.created_at DESC, r.id DESC LIMIT 1;
   IF current_row.id IS DISTINCT FROM _expected_current THEN
     RAISE EXCEPTION 'This rollout changed since you opened it. Reload and try again.' USING ERRCODE = '40001';
   END IF;

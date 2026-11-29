@@ -317,3 +317,13 @@ SELECT pg_temp.act('00000000-0000-0000-0000-0000000fa001', 'aal2');
 SET ROLE authenticated;
 SELECT pg_temp.ok((public.platform_list_feature_rollouts(NULL) ->> 'canManage')::boolean, 'An owner calls the list RPC as the authenticated role');
 RESET ROLE;
+
+-- A kill-switch row never becomes the "current" rollout that edits must match.
+SELECT pg_temp.act(NULL, NULL);
+INSERT INTO public.feature_rollouts (feature_key, mode, reason) VALUES ('fa_base', 'killed', 'Legacy kill row');
+SELECT pg_temp.act('00000000-0000-0000-0000-0000000fa001', 'aal2');
+SELECT pg_temp.ok((public.platform_set_feature_rollout('fa_base', 'trial', NULL, NULL, NULL, NULL, NULL,
+  (SELECT (public.platform_list_feature_rollouts('fa_base') -> 'features' -> 0 -> 'current' ->> 'id')::uuid), 'Trial only') ->> 'ok')::boolean,
+  'Edits match the listed current rollout even when a kill-switch row is newer');
+SELECT pg_temp.ok((public.platform_list_feature_rollouts('fa_base') -> 'features' -> 0 ->> 'killSwitch')::boolean,
+  'The kill switch stays active after a rollout edit');

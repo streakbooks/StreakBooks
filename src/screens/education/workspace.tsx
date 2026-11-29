@@ -2862,6 +2862,15 @@ function EducationFeesPanel({
                     <p className="text-xs text-muted-foreground">
                       {student.student_number} · {student.class_name ?? "No class placement"}
                     </p>
+                    {can("sales.view") && student.billing_contact_id ? (
+                      <Link
+                        className="mt-1 inline-block text-xs text-primary underline-offset-4 hover:underline"
+                        to="/sales/statements"
+                        search={{ contactId: student.billing_contact_id }}
+                      >
+                        View customer statement
+                      </Link>
+                    ) : null}
                   </div>
                   <div className="grid gap-1.5">
                     {canManage ? (

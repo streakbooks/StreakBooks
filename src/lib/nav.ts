@@ -125,6 +125,13 @@ export const navItems: NavItem[] = [
     description: "Development inventory, sales, collections and project costs",
   },
   {
+    label: "Education",
+    to: "/education",
+    icon: BookOpen,
+    group: "records",
+    description: "Admissions, students and academic-year setup",
+  },
+  {
     label: "Contacts",
     to: "/contacts",
     icon: Users,

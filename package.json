@@ -27,6 +27,7 @@
     "test:pos:postgres": "node scripts/test-pos-postgres.mjs",
     "test:nonprofit:postgres": "node scripts/test-nonprofit-postgres.mjs",
     "test:realestate:postgres": "node scripts/test-realestate-postgres.mjs",
+    "test:education:postgres": "node scripts/test-education-postgres.mjs",
     "check:lookups": "node scripts/check-lookup-architecture.mjs",
     "check:navigation": "node scripts/check-native-navigation.mjs",
     "check:visual-coverage": "node scripts/check-premium-visual-coverage.mjs",

@@ -91,7 +91,7 @@ export function SettingsCommandPalette({
                 onSelect={() => {
                   selectFromKeyboard(() => onSelectSection(category.id));
                 }}
-                className="py-2"
+                className="group py-2"
               >
                 <Link
                   to="/settings"
@@ -100,7 +100,9 @@ export function SettingsCommandPalette({
                   className="flex w-full flex-col items-start gap-1"
                 >
                   <span className="font-medium">{category.label}</span>
-                  <span className="text-xs text-muted-foreground">{category.description}</span>
+                  <span className="text-xs text-muted-foreground group-data-[selected=true]:text-foreground">
+                    {category.description}
+                  </span>
                 </Link>
               </CommandItem>
             ))}

@@ -22,6 +22,7 @@ import { Route as AuthenticatedAccountingRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdvisorsAdminRouteImport } from './routes/_authenticated/advisors-admin'
 import { Route as AuthenticatedAiAssistantRouteImport } from './routes/_authenticated/ai-assistant'
 import { Route as AuthenticatedBankingRouteRouteImport } from './routes/_authenticated/banking/route'
+import { Route as AuthenticatedEducationRouteImport } from './routes/_authenticated/education'
 import { Route as AuthenticatedFilesRouteImport } from './routes/_authenticated/files'
 import { Route as AuthenticatedFirmRouteImport } from './routes/_authenticated/firm'
 import { Route as AuthenticatedHelpRouteImport } from './routes/_authenticated/help'
@@ -286,6 +287,11 @@ const AuthenticatedBankingRouteRoute =
     path: '/banking',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedEducationRoute = AuthenticatedEducationRouteImport.update({
+  id: '/education',
+  path: '/education',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedFilesRoute = AuthenticatedFilesRouteImport.update({
   id: '/files',
   path: '/files',
@@ -1436,6 +1442,7 @@ export interface FileRoutesByFullPath {
   '/accounting': typeof AuthenticatedAccountingRouteWithChildren
   '/advisors-admin': typeof AuthenticatedAdvisorsAdminRouteWithChildren
   '/ai-assistant': typeof AuthenticatedAiAssistantRoute
+  '/education': typeof AuthenticatedEducationRoute
   '/files': typeof AuthenticatedFilesRoute
   '/firm': typeof AuthenticatedFirmRoute
   '/help': typeof AuthenticatedHelpRoute
@@ -1638,6 +1645,7 @@ export interface FileRoutesByTo {
   '/accountant': typeof AuthenticatedAccountantRoute
   '/accounting': typeof AuthenticatedAccountingRouteWithChildren
   '/ai-assistant': typeof AuthenticatedAiAssistantRoute
+  '/education': typeof AuthenticatedEducationRoute
   '/files': typeof AuthenticatedFilesRoute
   '/firm': typeof AuthenticatedFirmRoute
   '/help': typeof AuthenticatedHelpRoute
@@ -1846,6 +1854,7 @@ export interface FileRoutesById {
   '/_authenticated/accounting': typeof AuthenticatedAccountingRouteWithChildren
   '/_authenticated/advisors-admin': typeof AuthenticatedAdvisorsAdminRouteWithChildren
   '/_authenticated/ai-assistant': typeof AuthenticatedAiAssistantRoute
+  '/_authenticated/education': typeof AuthenticatedEducationRoute
   '/_authenticated/files': typeof AuthenticatedFilesRoute
   '/_authenticated/firm': typeof AuthenticatedFirmRoute
   '/_authenticated/help': typeof AuthenticatedHelpRoute
@@ -2059,6 +2068,7 @@ export interface FileRouteTypes {
     | '/accounting'
     | '/advisors-admin'
     | '/ai-assistant'
+    | '/education'
     | '/files'
     | '/firm'
     | '/help'
@@ -2261,6 +2271,7 @@ export interface FileRouteTypes {
     | '/accountant'
     | '/accounting'
     | '/ai-assistant'
+    | '/education'
     | '/files'
     | '/firm'
     | '/help'
@@ -2468,6 +2479,7 @@ export interface FileRouteTypes {
     | '/_authenticated/accounting'
     | '/_authenticated/advisors-admin'
     | '/_authenticated/ai-assistant'
+    | '/_authenticated/education'
     | '/_authenticated/files'
     | '/_authenticated/firm'
     | '/_authenticated/help'
@@ -2776,6 +2788,13 @@ declare module '@tanstack/react-router' {
       path: '/banking'
       fullPath: '/banking'
       preLoaderRoute: typeof AuthenticatedBankingRouteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/education': {
+      id: '/_authenticated/education'
+      path: '/education'
+      fullPath: '/education'
+      preLoaderRoute: typeof AuthenticatedEducationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/files': {
@@ -4584,6 +4603,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountingRoute: typeof AuthenticatedAccountingRouteWithChildren
   AuthenticatedAdvisorsAdminRoute: typeof AuthenticatedAdvisorsAdminRouteWithChildren
   AuthenticatedAiAssistantRoute: typeof AuthenticatedAiAssistantRoute
+  AuthenticatedEducationRoute: typeof AuthenticatedEducationRoute
   AuthenticatedFilesRoute: typeof AuthenticatedFilesRoute
   AuthenticatedFirmRoute: typeof AuthenticatedFirmRoute
   AuthenticatedHelpRoute: typeof AuthenticatedHelpRoute
@@ -4658,6 +4678,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccountingRoute: AuthenticatedAccountingRouteWithChildren,
   AuthenticatedAdvisorsAdminRoute: AuthenticatedAdvisorsAdminRouteWithChildren,
   AuthenticatedAiAssistantRoute: AuthenticatedAiAssistantRoute,
+  AuthenticatedEducationRoute: AuthenticatedEducationRoute,
   AuthenticatedFilesRoute: AuthenticatedFilesRoute,
   AuthenticatedFirmRoute: AuthenticatedFirmRoute,
   AuthenticatedHelpRoute: AuthenticatedHelpRoute,

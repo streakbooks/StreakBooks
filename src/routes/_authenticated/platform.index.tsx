@@ -49,7 +49,7 @@ function PlatformHome() {
           canGrant={query.data.permissions.includes("features.manage")}
         />
       ) : id === "features" ? (
-        <PlatformFeatureCatalogue />
+        <PlatformFeatureCatalogue permissions={query.data.permissions} />
       ) : id === "overview" ? (
         <PlatformOverview allowedSections={allowed.map(([id]) => id)} />
       ) : id === "monitoring" ? (

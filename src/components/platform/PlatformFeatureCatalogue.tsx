@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, lazy, Suspense } from "react";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -16,8 +16,7 @@ import { dependencyIssues } from "@/lib/platform/entitlements";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PlatformPlanFeatures } from "@/components/platform/PlatformPlanFeatures";
-import { PlatformFeatureRollouts } from "@/components/platform/PlatformFeatureRollouts";
+import { LoadingState } from "@/components/common/states";
 
 const categoryLabels: Record<string, string> = {
   all: "All features",
@@ -41,6 +40,15 @@ const moduleLabels: Record<string, string> = {
   expenses: "Expenses",
 };
 
+// Editors load on demand: staff who only browse the catalogue never download them, and their
+// dependencies stay out of the client bootstrap budget (scripts/check-client-bundle.mjs).
+const PlatformPlanFeatures = lazy(() =>
+  import("./PlatformPlanFeatures").then((m) => ({ default: m.PlatformPlanFeatures })),
+);
+const PlatformFeatureRollouts = lazy(() =>
+  import("./PlatformFeatureRollouts").then((m) => ({ default: m.PlatformFeatureRollouts })),
+);
+
 /**
  * Platform → Feature management. Tabs are shown by permission for navigation only; every read
  * and write is authorised again by the database.
@@ -61,12 +69,16 @@ export function PlatformFeatureCatalogue({ permissions }: { permissions: readonl
       </TabsContent>
       {canPlans ? (
         <TabsContent value="plans">
-          <PlatformPlanFeatures />
+          <Suspense fallback={<LoadingState rows={6} />}>
+            <PlatformPlanFeatures />
+          </Suspense>
         </TabsContent>
       ) : null}
       {canRollouts ? (
         <TabsContent value="rollouts">
-          <PlatformFeatureRollouts />
+          <Suspense fallback={<LoadingState rows={6} />}>
+            <PlatformFeatureRollouts />
+          </Suspense>
         </TabsContent>
       ) : null}
     </Tabs>

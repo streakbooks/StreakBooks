@@ -13,6 +13,7 @@ import { listCustomers } from "@/lib/sales/sales.functions";
 import { listOpenInvoicesForCustomer, recordReceipt } from "@/lib/sales/sales-receipts.functions";
 import { getSalesDocumentConfig, listDepositAccounts } from "@/lib/sales/sales-config.functions";
 import { fromMinorUnits, toMinorUnits } from "@/lib/accounting/money";
+import { sha256Hex } from "@/lib/sales/idempotency";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import {
   DocumentRecordPanel,
@@ -109,6 +110,7 @@ function ReceiptForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [preselected, setPreselected] = useState(false);
   const [datesReady, setDatesReady] = useState(false);
+  const receiptRequestKeys = useRef(new Map<string, { key: string; storageKey: string }>());
 
   useEffect(() => {
     if (datesReady || !configQ.data) return;
@@ -200,22 +202,47 @@ function ReceiptForm({
       if (unallocatedMinor < 0) throw new Error("Allocations exceed the receipt amount");
       const fx = isForeign ? Number(fxRate) : 1;
       if (isForeign && !(fx > 0)) throw new Error(`Enter the exchange rate to ${base}`);
-      return record({
-        data: {
-          companyId,
-          contactId,
-          receiptDate,
-          amountMinor,
-          bankAccountId,
-          currencyCode: cur,
-          fxRateToBase: fx,
-          reference,
-          memo,
-          allocations: allocRows
-            .filter((r) => r.minor > 0)
-            .map((r) => ({ invoiceId: r.inv.id, amountMinor: r.minor })),
-        },
-      });
+      const payload = {
+        companyId,
+        contactId,
+        receiptDate,
+        amountMinor,
+        bankAccountId,
+        currencyCode: cur,
+        fxRateToBase: fx,
+        reference,
+        memo,
+        allocations: allocRows
+          .filter((r) => r.minor > 0)
+          .map((r) => ({ invoiceId: r.inv.id, amountMinor: r.minor }))
+          .sort((left, right) => left.invoiceId.localeCompare(right.invoiceId)),
+      };
+      const requestHash = await sha256Hex(JSON.stringify(payload));
+      const storageKey = `streakbooks:sales:receipt:${companyId}:${requestHash}`;
+      let requestKey = receiptRequestKeys.current.get(requestHash)?.key;
+      if (!requestKey) {
+        try {
+          const stored = window.sessionStorage.getItem(storageKey);
+          requestKey = stored && /^[0-9a-f-]{36}$/i.test(stored) ? stored : undefined;
+        } catch {
+          // The in-memory key still protects retries during this form session.
+        }
+      }
+      requestKey ??= crypto.randomUUID();
+      receiptRequestKeys.current.set(requestHash, { key: requestKey, storageKey });
+      try {
+        window.sessionStorage.setItem(storageKey, requestKey);
+      } catch {
+        // Restricted browser storage does not disable server-side idempotency.
+      }
+      const result = await record({ data: { ...payload, idempotencyKey: requestKey } });
+      receiptRequestKeys.current.delete(requestHash);
+      try {
+        window.sessionStorage.removeItem(storageKey);
+      } catch {
+        // A stale key is harmless; the server scopes it to the exact request hash.
+      }
+      return result;
     },
     onSuccess: async (r) => {
       try {
@@ -487,3 +514,4 @@ function ReceiptForm({
     />
   );
 }
+

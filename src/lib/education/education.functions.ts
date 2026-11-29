@@ -5,6 +5,10 @@ import { companyIdOf, callRpc } from "@/lib/planning/rpc";
 import { assertUuid } from "@/lib/company-validation";
 import type { Permission } from "@/lib/permissions";
 import {
+  educationTranscriptFilename,
+  educationTranscriptToCsv,
+} from "@/lib/education/transcript-export";
+import {
   mapEducationResult,
   mapEducationAcademicCatalogue,
   mapEducationTimetable,
@@ -221,6 +225,55 @@ export const getEducationStudentProfile = createServerFn({ method: "GET" })
       { _company_id: data.companyId, _student_id: data.studentId },
       EDUCATION_MIGRATION,
     );
+  });
+
+export const exportEducationStudentTranscript = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { companyId: string; studentId: string }) => ({
+    companyId: companyIdOf(input),
+    studentId: assertUuid(input.studentId, "student"),
+  }))
+  .handler(async ({ data, context }) => {
+    await guard(context.supabase, data.companyId, "education.students.view");
+    await guard(context.supabase, data.companyId, "education.exams.view");
+    const profile = await callRpc<EducationStudentProfile>(
+      context.supabase,
+      "education_student_profile",
+      { _company_id: data.companyId, _student_id: data.studentId },
+      EDUCATION_MIGRATION,
+    );
+    if (!profile.access.exams)
+      throw new Error("Examination view permission is required to export a transcript.");
+    if (profile.results.length >= 500)
+      throw new Error(
+        "This transcript exceeds the complete-export limit; no partial file was created.",
+      );
+
+    const { data: company, error: companyError } = await context.supabase
+      .from("companies" as never)
+      .select("name" as never)
+      .eq("id" as never, data.companyId as never)
+      .maybeSingle();
+    if (companyError) throw new Error("Could not load the organisation name for the transcript.");
+    const companyName = (company as { name?: string } | null)?.name ?? "Organisation";
+    const csv = educationTranscriptToCsv(profile, companyName);
+    const { error: auditError } = await context.supabase.rpc(
+      "record_app_audit_event" as never,
+      {
+        _company_id: data.companyId,
+        _action: "export",
+        _entity_type: "education_student_transcript",
+        _entity_id: data.studentId,
+        _details: { export_format: "csv", result_count: profile.results.length },
+      } as never,
+    );
+    if (auditError)
+      throw new Error("Transcript export could not be audited; no download was created.");
+    return {
+      filename: educationTranscriptFilename(profile.student.student_number),
+      csv,
+      rowCount: profile.results.length,
+    };
   });
 
 export const getEducationStudentScholarshipHistory = createServerFn({ method: "GET" })

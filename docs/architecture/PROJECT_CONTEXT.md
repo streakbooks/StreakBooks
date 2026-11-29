@@ -12,13 +12,13 @@
 
 Every statement is tagged:
 
-| Tag | Meaning |
-| --- | --- |
+| Tag     | Meaning                                                          |
+| ------- | ---------------------------------------------------------------- |
 | **[V]** | Verified directly in GitHub, Supabase or Vercel during discovery |
-| **[A]** | Assumption / inference from verified evidence — not confirmed |
-| **[?]** | Unresolved question — needs investigation or a decision |
+| **[A]** | Assumption / inference from verified evidence — not confirmed    |
+| **[?]** | Unresolved question — needs investigation or a decision          |
 
-Sections marked *"Not yet inspected"* had no discovery evidence and are left deliberately thin rather than guessed.
+Sections marked _"Not yet inspected"_ had no discovery evidence and are left deliberately thin rather than guessed.
 
 ---
 
@@ -34,27 +34,27 @@ Sections marked *"Not yet inspected"* had no discovery evidence and are left del
 
 Versions are taken from `package.json` on the PR #126 head (`ab45b90`). **[V]**
 
-| Area | Package | Version |
-| --- | --- | --- |
-| Framework (full-stack) | `@tanstack/react-start` | 1.168.60 |
-| Routing | `@tanstack/react-router` | 1.170.41 |
-| Router build plugin | `@tanstack/router-plugin` | 1.168.42 |
-| Data fetching | `@tanstack/react-query` | ^5.101.1 |
-| UI | `react`, `react-dom` | ^19.2.0 |
-| Build tool | `vite` | 8.3.5 |
-| Build config | `@lovable.dev/vite-tanstack-config` | 2.25.2 |
-| Server runtime bundler | `nitro` | 3.0.260603-beta |
-| Language | `typescript` | ^5.8.3 |
-| Validation | `zod` | 4.6.7 |
-| Database client | `@supabase/supabase-js` | ^2.117.2 |
-| Styling | `tailwindcss`, `@tailwindcss/vite` | ^4.2.1 |
-| Component primitives | Radix UI (`@radix-ui/react-*`), `class-variance-authority`, `tailwind-merge`, `lucide-react` | various |
-| Forms | `react-hook-form` + `@hookform/resolvers` | ^7.71.2 / ^5.2.2 |
-| Payments SDK | `razorpay` | ^2.9.8 |
-| Documents | `pdf-lib`, `exceljs` | 1.17.1 / 4.4.0 |
-| Unit tests | `vitest` | 5.0.5 |
-| Browser tests | `@playwright/test`, `@axe-core/playwright` | ^1.64.1 / 4.14.0 |
-| Lint / format | `eslint` 9, `typescript-eslint`, `prettier` 3 | — |
+| Area                   | Package                                                                                      | Version          |
+| ---------------------- | -------------------------------------------------------------------------------------------- | ---------------- |
+| Framework (full-stack) | `@tanstack/react-start`                                                                      | 1.168.60         |
+| Routing                | `@tanstack/react-router`                                                                     | 1.170.41         |
+| Router build plugin    | `@tanstack/router-plugin`                                                                    | 1.168.42         |
+| Data fetching          | `@tanstack/react-query`                                                                      | ^5.101.1         |
+| UI                     | `react`, `react-dom`                                                                         | ^19.2.0          |
+| Build tool             | `vite`                                                                                       | 8.3.5            |
+| Build config           | `@lovable.dev/vite-tanstack-config`                                                          | 2.25.2           |
+| Server runtime bundler | `nitro`                                                                                      | 3.0.260603-beta  |
+| Language               | `typescript`                                                                                 | ^5.8.3           |
+| Validation             | `zod`                                                                                        | 4.6.7            |
+| Database client        | `@supabase/supabase-js`                                                                      | ^2.117.2         |
+| Styling                | `tailwindcss`, `@tailwindcss/vite`                                                           | ^4.2.1           |
+| Component primitives   | Radix UI (`@radix-ui/react-*`), `class-variance-authority`, `tailwind-merge`, `lucide-react` | various          |
+| Forms                  | `react-hook-form` + `@hookform/resolvers`                                                    | ^7.71.2 / ^5.2.2 |
+| Payments SDK           | `razorpay`                                                                                   | ^2.9.8           |
+| Documents              | `pdf-lib`, `exceljs`                                                                         | 1.17.1 / 4.4.0   |
+| Unit tests             | `vitest`                                                                                     | 5.0.5            |
+| Browser tests          | `@playwright/test`, `@axe-core/playwright`                                                   | ^1.64.1 / 4.14.0 |
+| Lint / format          | `eslint` 9, `typescript-eslint`, `prettier` 3                                                | —                |
 
 - **[V]** This is **not Next.js**. The application is TanStack Start (server functions via `useServerFn` / `@tanstack/react-start`) on Vite.
 - **[V]** Package scripts use `npm`; `package-lock.json` is present. `bun.lock` and `bunfig.toml` are also present.
@@ -141,15 +141,15 @@ Existing documentation **[V]**: `docs/` holds ~150 files, including `ARCHITECTUR
 
 ### Platform / billing tables inspected **[V]**
 
-| Table | Key columns / constraints |
-| --- | --- |
-| `billing_features` | PK `key`; `label`, `description`, `category`, `module`, `metering`, `cost_tag`, `catalogue_status`, `default_enabled`, `version_no`, `availability ∈ {available, coming_soon}` |
-| `billing_plans` | PK `code`; `monthly_gbp/usd/inr`, `users_included`, `invoices_per_month`, `bills_per_month`, `multi_currency`, `plan_rank`, `trial_enabled`, `trial_days`, `pricing_source`, `is_public`, `is_active` |
-| `plan_versions` | PK `id`; FK `plan_code → billing_plans`; UNIQUE `(plan_code, version_no)`; `status ∈ {draft, review, published, archived}`; `visibility ∈ {draft, live, hidden}`; `price_book`, `published_at`, `effective_from`, `created_by`, `reason` |
-| `plan_version_limits` | PK `(version_id, feature_key)`; FK `version_id → plan_versions ON DELETE CASCADE`; FK `feature_key → billing_features`; `enabled`, `limit_value bigint NULL` |
-| `feature_rollouts` | PK `id`; FK `feature_key → billing_features`; `mode ∈ {immediate, scheduled, percentage, allowlist, internal, trial, region, killed}`; `percent 0–100`; `allowlist uuid[]`; `target_region`; `starts_at`/`ends_at`; `reason` (≥3 chars, CHECK); `created_by`, `created_at` |
-| `platform_audit` | `id bigint`; `actor_user_id`, `action`, `entity_type`, `entity_id`, `before_state`, `after_state`, `reason` (NOT NULL), `session_id`, `request_ip`, `prev_hash`, `row_hash` |
-| `platform_billing_audit` | `id uuid`; `seq`; `actor_user_id`, `action`, `entity_type` (NOT NULL), `entity_id`, `before_state`/`after_state` (NOT NULL), `reason`, `billing_account_id`, `prev_hash`, `row_hash`. **No `plan_code` column.** |
+| Table                    | Key columns / constraints                                                                                                                                                                                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `billing_features`       | PK `key`; `label`, `description`, `category`, `module`, `metering`, `cost_tag`, `catalogue_status`, `default_enabled`, `version_no`, `availability ∈ {available, coming_soon}`                                                                                             |
+| `billing_plans`          | PK `code`; `monthly_gbp/usd/inr`, `users_included`, `invoices_per_month`, `bills_per_month`, `multi_currency`, `plan_rank`, `trial_enabled`, `trial_days`, `pricing_source`, `is_public`, `is_active`                                                                      |
+| `plan_versions`          | PK `id`; FK `plan_code → billing_plans`; UNIQUE `(plan_code, version_no)`; `status ∈ {draft, review, published, archived}`; `visibility ∈ {draft, live, hidden}`; `price_book`, `published_at`, `effective_from`, `created_by`, `reason`                                   |
+| `plan_version_limits`    | PK `(version_id, feature_key)`; FK `version_id → plan_versions ON DELETE CASCADE`; FK `feature_key → billing_features`; `enabled`, `limit_value bigint NULL`                                                                                                               |
+| `feature_rollouts`       | PK `id`; FK `feature_key → billing_features`; `mode ∈ {immediate, scheduled, percentage, allowlist, internal, trial, region, killed}`; `percent 0–100`; `allowlist uuid[]`; `target_region`; `starts_at`/`ends_at`; `reason` (≥3 chars, CHECK); `created_by`, `created_at` |
+| `platform_audit`         | `id bigint`; `actor_user_id`, `action`, `entity_type`, `entity_id`, `before_state`, `after_state`, `reason` (NOT NULL), `session_id`, `request_ip`, `prev_hash`, `row_hash`                                                                                                |
+| `platform_billing_audit` | `id uuid`; `seq`; `actor_user_id`, `action`, `entity_type` (NOT NULL), `entity_id`, `before_state`/`after_state` (NOT NULL), `reason`, `billing_account_id`, `prev_hash`, `row_hash`. **No `plan_code` column.**                                                           |
 
 - **[?]** Remaining schema (accounting ledger, tenancy tables, subscriptions, storage buckets) was **not inspected** in this baseline.
 
@@ -232,11 +232,11 @@ Existing documentation **[V]**: `docs/` holds ~150 files, including `ARCHITECTUR
 
 Three build targets currently build from the repository **[V]** (from PR #126 bot comments and check runs):
 
-| Target | Project | Team / account | Status on PR #126 head |
-| --- | --- | --- | --- |
-| Vercel | `streak-books` (`prj_cKVnkkEV3dkcPvXzBK7JbpQPu3ll`) | `streak-books` | Preview **Ready** |
-| Vercel | `streakbooks` (`prj_j6safib8dr09l0z0wAG1eHNlrPK8`) | `paxaris` | Preview **Ready** |
-| Cloudflare Workers Builds | `streakbooks` | Cloudflare account (ID not recorded) | Build **Failed** |
+| Target                    | Project                                             | Team / account                       | Status on PR #126 head |
+| ------------------------- | --------------------------------------------------- | ------------------------------------ | ---------------------- |
+| Vercel                    | `streak-books` (`prj_cKVnkkEV3dkcPvXzBK7JbpQPu3ll`) | `streak-books`                       | Preview **Ready**      |
+| Vercel                    | `streakbooks` (`prj_j6safib8dr09l0z0wAG1eHNlrPK8`)  | `paxaris`                            | Preview **Ready**      |
+| Cloudflare Workers Builds | `streakbooks`                                       | Cloudflare account (ID not recorded) | Build **Failed**       |
 
 - **[V]** `vercel.json` exists at repository root (contents not read).
 - **[V]** A Supabase GitHub integration posts a "Supabase Preview" check; it was **skipped** on PR #126.
@@ -252,11 +252,11 @@ Three build targets currently build from the repository **[V]** (from PR #126 bo
 
 Single workflow `.github/workflows/quality.yml` ("StreakBooks static and isolated quality gates"), triggers: `pull_request` → `main`, `push` → `main`, `workflow_dispatch`. Permissions `contents: read`. Actions pinned by SHA. **[V]**
 
-| Job | Steps |
-| --- | --- |
-| `validate` | `npm ci` → `check:repository` → `check:migrations` → `typecheck` → `lint --max-warnings=0` → `npm test` (vitest) → `check:modules` → section-18 gate tests → `check:ui` → UI route source tests → `check:navigation` → `check:lookups` → `build` → `check:bundle` |
-| `postgres` (matrix) | `test:firm-access`, `test:workflows`, `test:tax:master`, `test:platform`, `test:banking`, `test:pos`, `test:nonprofit` (`:postgres`) |
-| `browser-fixtures` | Playwright Chromium: `test:ui`, `test:banking:ui` |
+| Job                 | Steps                                                                                                                                                                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `validate`          | `npm ci` → `check:repository` → `check:migrations` → `typecheck` → `lint --max-warnings=0` → `npm test` (vitest) → `check:modules` → section-18 gate tests → `check:ui` → UI route source tests → `check:navigation` → `check:lookups` → `build` → `check:bundle` |
+| `postgres` (matrix) | `test:firm-access`, `test:workflows`, `test:tax:master`, `test:platform`, `test:banking`, `test:pos`, `test:nonprofit` (`:postgres`)                                                                                                                              |
+| `browser-fixtures`  | Playwright Chromium: `test:ui`, `test:banking:ui`                                                                                                                                                                                                                 |
 
 - **[V]** The workflow itself states it certifies **static and isolated tests only**; authenticated staging, full-schema upgrade, production approval and deployment are separate release gates.
 - **[V]** Not in CI: `test:billing:postgres`, `test:realestate:postgres`, `test:documents:postgres`, `test:purchase-orders:postgres`, billing E2E, `test:platform` (Playwright), Prettier check (`format` writes; no `--check` step).
@@ -264,7 +264,8 @@ Single workflow `.github/workflows/quality.yml` ("StreakBooks static and isolate
 - **[V]** Decision 006: merge to `main` only via PR after required CI and the full suite pass (prompted by a direct push to `main` when branch protection was off).
 - **[V]** `AGENTS.md` standing exception (Operations, 2026-11-18): when CI jobs never start solely due to org billing/spending limits, merge after local gates pass with admin authorization. Real test/lint failures must not be skipped.
 - **[V]** `AGENTS.md`: every task ends with the report in `docs/engineering/FINAL-REPORT-STANDARD.md` (verification table, actual PR/commit/CI links, Windows PowerShell review steps for `D:\StreakBooks`, manual checklist, limitations).
-- **[?]** Mechanism used to apply migrations to the hosted project (CLI, dashboard or MCP) and whether branch protection is now enabled on `main`.
+- **[V]** `main` has **no branch protection and no required status checks** (GitHub API, 2026-11-30). Decision 006's PR-only rule is enforced by convention only.
+- **[?]** Mechanism used to apply migrations to the hosted project (CLI, dashboard or MCP).
 
 ## 16. Testing strategy
 
@@ -295,30 +296,32 @@ Working rules for contributors (from the project brief):
 
 ## 18. Known technical debt and risks
 
-| # | Item | Evidence |
-| --- | --- | --- |
-| 1 | No staging database; only a single Supabase project/branch | **[V]** `list_branches` |
-| 2 | Three parallel deployment targets (2× Vercel across two teams, 1× Cloudflare) | **[V]** PR #126 checks |
-| 3 | Cloudflare Workers build failing | **[V]** PR #126 checks |
-| 4 | Migrations with missing / UUID names in remote history | **[V]** `list_migrations` |
-| 5 | Dual lockfiles (`bun.lock` + `package-lock.json`) | **[V]** repo root |
-| 6 | Beta server runtime dependency (`nitro 3.0.260603-beta`) | **[V]** `package.json` |
-| 7 | Billing Postgres tests and billing E2E not in CI | **[V]** `quality.yml` |
-| 8 | No Prettier check in CI | **[V]** `quality.yml` |
-| 9 | Large volume of historical status docs under `docs/` with LinkBooks naming; overlap with this file | **[V]** `docs/` listing |
-| 10 | No visible write path for `feature_rollouts` | **[V]**/**[?]** §12 |
+| #   | Item                                                                                                                                                  | Evidence                                    |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 1   | No staging database; only a single Supabase project/branch                                                                                            | **[V]** `list_branches`                     |
+| 2   | Three parallel deployment targets (2× Vercel across two teams, 1× Cloudflare)                                                                         | **[V]** PR #126 checks                      |
+| 3   | Cloudflare Workers build failing on every commit, including `main`                                                                                    | **[V]** check runs on `682c86e`, #127, #128 |
+| 4   | Migrations with missing / UUID names in remote history                                                                                                | **[V]** `list_migrations`                   |
+| 5   | Dual lockfiles (`bun.lock` + `package-lock.json`)                                                                                                     | **[V]** repo root                           |
+| 6   | Beta server runtime dependency (`nitro 3.0.260603-beta`)                                                                                              | **[V]** `package.json`                      |
+| 7   | Billing Postgres tests and billing E2E not in CI                                                                                                      | **[V]** `quality.yml`                       |
+| 8   | No Prettier check in CI                                                                                                                               | **[V]** `quality.yml`                       |
+| 9   | Large volume of historical status docs under `docs/` with LinkBooks naming; overlap with this file                                                    | **[V]** `docs/` listing                     |
+| 10  | No visible write path for `feature_rollouts`                                                                                                          | **[V]**/**[?]** §12                         |
+| 11  | Clock-dependent unit tests: the test-suite scan found 7 test files reading `new Date()`/`Date.now()`; one failed on `main` 2026-11-29 (fixed in #128) | **[V]**                                     |
+| 12  | `main` has no branch protection or required checks                                                                                                    | **[V]** GitHub API                          |
 
 ## 19. Active development work
 
 Open PRs at baseline **[V]**:
 
-| PR | Title | Branch | State |
-| --- | --- | --- | --- |
-| #126 | Build dedicated Platform Feature Catalogue experience | `feat/platform-feature-catalogue-plan-experience` | Draft |
-| #124 | Education management foundations (draft) | `codex/education-management-continuation` | Draft |
-| #123 | Fix Supabase browser environment loading | `fix/supabase-env-loading` | Open |
-| #115 | Record real estate phases, structures, levels, and list prices | `feature/real-estate-hierarchy` | Open |
-| #113 | Add Gym and Fitness on the existing ledger | `feature/gym-fitness-management` | Open |
+| PR   | Title                                                          | Branch                                            | State |
+| ---- | -------------------------------------------------------------- | ------------------------------------------------- | ----- |
+| #126 | Build dedicated Platform Feature Catalogue experience          | `feat/platform-feature-catalogue-plan-experience` | Draft |
+| #124 | Education management foundations (draft)                       | `codex/education-management-continuation`         | Draft |
+| #123 | Fix Supabase browser environment loading                       | `fix/supabase-env-loading`                        | Open  |
+| #115 | Record real estate phases, structures, levels, and list prices | `feature/real-estate-hierarchy`                   | Open  |
+| #113 | Add Gym and Fitness on the existing ledger                     | `feature/gym-fitness-management`                  | Open  |
 
 - **[?]** Status of CI on #113, #115, #123, #124 was not inspected.
 - **[V]** Remote DB already contains `real_estate_*` and `nonprofit_*` migrations; **[?]** whether all of PR #115's migrations are on `main` vs only applied remotely.
@@ -335,14 +338,14 @@ Open PRs at baseline **[V]**:
 
 **CI on head [V]**
 
-| Check | Result |
-| --- | --- |
-| `validate` | ❌ failure (cause not yet read — logs not accessible via integration) |
-| Cloudflare Workers build | ❌ failure |
-| `postgres` matrix (7 jobs) | ✅ |
-| `browser-fixtures` | ✅ |
-| Vercel previews (both) | ✅ Ready |
-| Supabase Preview | skipped |
+| Check                      | Result                                                                                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `validate`                 | ❌ failure — inherited from `main`: 25 Prettier lint errors plus a clock-dependent unit test, both fixed on `main` by #128 (`378afe3`); #126 needs `main` merged in |
+| Cloudflare Workers build   | ❌ failure — also fails on `main` and on docs-only PRs, so the cause is in the Cloudflare project's setup, not the app code                                         |
+| `postgres` matrix (7 jobs) | ✅                                                                                                                                                                  |
+| `browser-fixtures`         | ✅                                                                                                                                                                  |
+| Vercel previews (both)     | ✅ Ready                                                                                                                                                            |
+| Supabase Preview           | skipped                                                                                                                                                             |
 
 **Defects in the migration (verified against live schema) [V]**
 
@@ -356,7 +359,8 @@ Open PRs at baseline **[V]**:
 
 **Outstanding implementation work**
 
-- Diagnose and fix the `validate` and Cloudflare build failures.
+- Merge `main` (with #128) into the #126 branch and re-run `validate`.
+- Investigate the Cloudflare Workers build (logs not reachable from the agent session) or retire that target.
 - Rework the migration per defects 1–7 (reuse `platform_draft_plan_limits`; add an in-place draft/review edit only if justified; route audit through `platform_log`).
 - Add `platform_list_feature_rollouts` (definer, `features.view`).
 - Plan-feature editor and rollout administration UI with loading/empty/error states.
@@ -365,7 +369,7 @@ Open PRs at baseline **[V]**:
 
 **Blockers to completion [V]**
 
-- The agent session cannot reach the npm registry, so `npm ci` and every local gate (typecheck, lint, Prettier, vitest, Postgres tests, Playwright, build) cannot run there. *(GitHub push and Vercel `streak-books` access were resolved on 2026-11-29.)*
+- The agent session cannot reach the npm registry, so `npm ci` and every local gate (typecheck, lint, Prettier, vitest, Postgres tests, Playwright, build) cannot run there. _(GitHub push and Vercel `streak-books` access were resolved on 2026-11-29.)_
 - No staging database for pre-merge smoke tests.
 
 ## 20. Important architectural decisions
@@ -387,14 +391,14 @@ Other records (002–004, 007–012, `docs/decisions.md`) are not yet summarised
 
 ## 21. Discrepancies with existing documentation
 
-| Topic | Existing doc says | Verified now |
-| --- | --- | --- |
-| CI Node version | `docs/ARCHITECTURE.md`, `README.md`: Node 22 | `quality.yml`: Node 24 |
-| CI lint scope | `docs/ARCHITECTURE.md`: changed-file ESLint | `quality.yml`: full `eslint . --max-warnings=0` |
-| CI staging job | `docs/ARCHITECTURE.md`: conditional authenticated staging job | No such job in `quality.yml`; it states staging is a separate gate |
-| Environment separation | `docs/ENV_AND_DEPLOYMENT.md`: separate dev / staging / prod projects | Single Supabase project, no branches |
-| Production URL | `docs/VERCEL.md`: `streakbooks-navy.vercel.app` | `README.md`: `streakbooks.com` |
-| Migration counts | `docs/ARCHITECTURE.md`: 186 files / 212 records (3 Nov) | 411 files / ~400 records (29 Nov) |
+| Topic                  | Existing doc says                                                    | Verified now                                                       |
+| ---------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| CI Node version        | `docs/ARCHITECTURE.md`, `README.md`: Node 22                         | `quality.yml`: Node 24                                             |
+| CI lint scope          | `docs/ARCHITECTURE.md`: changed-file ESLint                          | `quality.yml`: full `eslint . --max-warnings=0`                    |
+| CI staging job         | `docs/ARCHITECTURE.md`: conditional authenticated staging job        | No such job in `quality.yml`; it states staging is a separate gate |
+| Environment separation | `docs/ENV_AND_DEPLOYMENT.md`: separate dev / staging / prod projects | Single Supabase project, no branches                               |
+| Production URL         | `docs/VERCEL.md`: `streakbooks-navy.vercel.app`                      | `README.md`: `streakbooks.com`                                     |
+| Migration counts       | `docs/ARCHITECTURE.md`: 186 files / 212 records (3 Nov)              | 411 files / ~400 records (29 Nov)                                  |
 
 ---
 
@@ -402,12 +406,12 @@ Other records (002–004, 007–012, `docs/decisions.md`) are not yet summarised
 
 1. Which deployment target serves `streakbooks.com`: Vercel `streak-books`, Vercel `paxaris/streakbooks`, or Cloudflare Workers?
 2. Where should staging live: a Supabase branch on `qugoaaizclvkzesptovm`, or a separate project (as `docs/ENV_AND_DEPLOYMENT.md` prescribes)?
-3. How are migrations applied to the hosted project today, and is branch protection enabled on `main`?
+3. How are migrations applied to the hosted project today? Should branch protection with required `quality.yml` checks be enabled on `main`?
 4. Is there a parity test between `FEATURE_REGISTRY` and `billing_features`?
 5. What writes `feature_rollouts` today, and how are `killed` rollouts approval-gated?
 6. Where is webhook signature verification implemented and tested?
 7. Which lockfile is authoritative (npm vs bun)?
-8. Why are `validate` and the Cloudflare build failing on PR #126?
+8. Why does the Cloudflare Workers build fail on every commit, including `main`? Is it still a live target?
 9. Are the `mfa_aal2_required` policies restrictive?
 10. Should `docs/ARCHITECTURE.md`, `docs/VERCEL.md` and `README.md` be updated for the §21 discrepancies?
 

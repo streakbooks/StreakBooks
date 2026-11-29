@@ -252,7 +252,8 @@ Three build targets currently build from the repository **[V]** (from PR #126 bo
 - **[V]** `docs/VERCEL.md` (legacy, "friend testing") documents `https://streakbooks-navy.vercel.app`, deployed by `vercel --prod` from a `paxaris-repos` checkout.
 - **[V]** The Vercel integration (now authorized for team `streak-books`) lists one project in that team: `streak-books` (`prj_cKVnkkEV3dkcPvXzBK7JbpQPu3ll`).
 - **[V]** `docs/ENV_AND_DEPLOYMENT.md` prescribes separate Supabase projects for dev, staging (Preview) and production. That separation **does not exist today**: Preview and production both point at `qugoaaizclvkzesptovm` ([A] — inferred from the single project and no branches).
-- **[V]** Vercel `streak-books` serves **`app.streakbooks.com`** (and `streak-books.vercel.app`) and **auto-deploys every push to `main` to production** (#128 → `378afe3` and #127 → `1c2d46f` both went to production as READY on 2026-11-30). **Merging to `main` is a production release.** Hosted migrations are _not_ applied by that deploy.
+- **[V]** Vercel `streak-books` serves **`app.streakbooks.com`** (and `streak-books.vercel.app`) and **auto-deploys every push to `main` to production** (#128 → `378afe3` and #127 → `1c2d46f` both went to production as READY on 2026-11-30). **Merging to `main` is a production release.**
+- **[A]** The Supabase GitHub integration likely **applies migrations to the hosted project on every push to `main`**: its "Supabase Preview" check succeeds on `main` commits (linking to the production project) and is skipped on PRs, and the hosted migration history matches `main`'s files one-for-one by name. Confirm in Supabase → Project settings → Integrations → GitHub ("Deploy to production"). If enabled, merging a PR with a migration migrates production.
 - **[?]** The apex `streakbooks.com` (marketing site?) and the `paxaris/streakbooks` project's role — `paxaris` team not authorized for the integration.
 - **[?]** Three parallel build targets remain a risk (drift, duplicated env vars). Needs an owner decision on retiring `paxaris/streakbooks` and Cloudflare.
 - **[?]** Production environment variable names were not inspected.
@@ -352,7 +353,7 @@ Open PRs at baseline **[V]**:
 
 **Not done / blockers [V]**
 
-- Migration **not applied** to the hosted project. Because merging deploys production, the release order must be: confirm restore point → apply migration (additive, idempotent; reverse instructions in its header) → verify → merge.
+- Migration **not applied** to the hosted project. Merging deploys production code and, very likely, the migration itself (Supabase GitHub integration, §14). Release order: confirm a restore point → validate on staging → merge (or, if auto-deploy is off: apply, verify, then merge).
 - No staging database for authenticated smoke tests (owner/finance sessions with MFA against real RLS).
 
 ## 20. Important architectural decisions

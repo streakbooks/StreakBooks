@@ -47,25 +47,42 @@ export function PlatformOverview({ allowedSections }: { allowedSections: readonl
         <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-primary/[0.06] blur-3xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Platform overview</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">Your platform, at a glance.</h1>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+              Platform overview
+            </p>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">
+              Your platform, at a glance.
+            </h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Monitor customer activity, subscriptions and platform health from one place. Metrics below are loaded from platform records.
+              Monitor customer activity, subscriptions and platform health from one place. Metrics
+              below are loaded from platform records.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {allowedSections.includes("features") ? (
-              <Link to="/platform" search={{ section: "features" }} className="inline-flex h-9 items-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted">
+              <Link
+                to="/platform"
+                search={{ section: "features" }}
+                className="inline-flex h-9 items-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted"
+              >
                 Feature management
               </Link>
             ) : null}
             {allowedSections.includes("subscriptions") ? (
-              <Link to="/platform" search={{ section: "subscriptions" }} className="inline-flex h-9 items-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted">
+              <Link
+                to="/platform"
+                search={{ section: "subscriptions" }}
+                className="inline-flex h-9 items-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted"
+              >
                 Subscriptions
               </Link>
             ) : null}
             {allowedSections.includes("roles") ? (
-              <Link to="/platform" search={{ section: "roles" }} className="inline-flex h-9 items-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted">
+              <Link
+                to="/platform"
+                search={{ section: "roles" }}
+                className="inline-flex h-9 items-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted"
+              >
                 Access & roles
               </Link>
             ) : null}
@@ -73,7 +90,6 @@ export function PlatformOverview({ allowedSections }: { allowedSections: readonl
         </div>
       </section>
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border bg-card p-4">
-
         <label className="text-sm">
           Registration start
           <Input

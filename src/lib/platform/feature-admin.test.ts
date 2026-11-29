@@ -6,6 +6,7 @@ import {
   describeRollout,
   draftPlanFeaturesSchema,
   effectiveEnabled,
+  isJsonValue,
   isStaleRolloutError,
   parseAllowlist,
   pendingDependencyIssues,
@@ -268,5 +269,14 @@ describe("rollout helpers", () => {
       ),
     ).toBe(true);
     expect(isStaleRolloutError(new Error("Unknown feature"))).toBe(false);
+  });
+});
+
+describe("audit JSON", () => {
+  it("accepts JSON and rejects non-serialisable values", () => {
+    expect(isJsonValue({ a: [1, "b", null, { c: true }] })).toBe(true);
+    expect(isJsonValue(undefined)).toBe(false);
+    expect(isJsonValue({ a: () => 1 })).toBe(false);
+    expect(isJsonValue(Number.NaN)).toBe(false);
   });
 });

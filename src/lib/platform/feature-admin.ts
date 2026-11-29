@@ -176,17 +176,20 @@ const versionRow = z.object({
 export type PlanVersionRow = z.infer<typeof versionRow>;
 
 // Audit before/after states are free-form JSON. Typed as JsonValue (not unknown) so server
-// function results stay serializable.
-const jsonValue: z.ZodType<JsonValue> = z.lazy(() =>
-  z.union([
-    z.string(),
-    z.number(),
-    z.boolean(),
-    z.null(),
-    z.array(jsonValue),
-    z.record(z.string(), jsonValue),
-  ]),
-);
+// function results stay serializable. z.custom (already in the client bootstrap) is used rather
+// than a recursive z.lazy schema, which would add a new Zod class to the shared bootstrap chunk.
+export function isJsonValue(value: unknown, depth = 0): value is JsonValue {
+  if (depth > 32) return false;
+  if (value === null) return true;
+  if (typeof value === "string" || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every((item) => isJsonValue(item, depth + 1));
+  if (typeof value === "object") {
+    return Object.values(value).every((item) => isJsonValue(item, depth + 1));
+  }
+  return false;
+}
+const jsonValue = z.custom<JsonValue>((value) => isJsonValue(value), "Expected JSON");
 
 const auditEntry = z.object({
   id: z.union([z.number(), z.string()]),

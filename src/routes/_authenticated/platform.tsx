@@ -55,7 +55,10 @@ const navigationGroups = [
   { label: "WORKSPACE", ids: ["overview", "businesses", "firms", "users"] },
   { label: "ACCESS & PRODUCT", ids: ["roles", "features", "integrations", "api"] },
   { label: "COMMERCE", ids: ["subscriptions", "billing"] },
-  { label: "OPERATIONS", ids: ["accounting", "monitoring", "support", "notifications", "audit", "approvals", "settings"] },
+  {
+    label: "OPERATIONS",
+    ids: ["accounting", "monitoring", "support", "notifications", "audit", "approvals", "settings"],
+  },
 ] as const;
 
 function PlatformLayout() {
@@ -103,8 +106,14 @@ function PlatformLayout() {
           verification. Business roles do not grant access to this console.
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <Link to="/profile" className="text-primary underline">Open Profile and Security</Link>
-          <Link to="/auth/mfa" search={{ redirect: "/platform" }} className="text-primary underline">
+          <Link to="/profile" className="text-primary underline">
+            Open Profile and Security
+          </Link>
+          <Link
+            to="/auth/mfa"
+            search={{ redirect: "/platform" }}
+            className="text-primary underline"
+          >
             Verify MFA
           </Link>
         </div>
@@ -113,14 +122,18 @@ function PlatformLayout() {
   }
 
   const allowed = visibleSections(query.data.permissions);
-  const sectionLinks = navigationGroups.map((group) => ({
-    ...group,
-    items: allowed.filter(([id]) => (group.ids as readonly string[]).includes(id)),
-  })).filter((group) => group.items.length > 0);
+  const sectionLinks = navigationGroups
+    .map((group) => ({
+      ...group,
+      items: allowed.filter(([id]) => (group.ids as readonly string[]).includes(id)),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <div className="min-h-screen bg-muted/30 text-foreground">
-      <a className="skip-link" href="#platform-main">Skip to platform content</a>
+      <a className="skip-link" href="#platform-main">
+        Skip to platform content
+      </a>
 
       <aside className="border-b bg-sidebar text-sidebar-foreground lg:fixed lg:inset-y-0 lg:z-30 lg:flex lg:w-[272px] lg:flex-col lg:border-b-0 lg:border-r lg:border-sidebar-border">
         <div className="flex items-center gap-3 border-b border-sidebar-border px-5 py-5">
@@ -147,8 +160,13 @@ function PlatformLayout() {
           </div>
         </div>
 
-        <nav aria-label="Platform navigation" className="flex gap-1 overflow-x-auto px-3 py-3 lg:flex-1 lg:flex-col lg:overflow-y-auto">
-          {query.data.permissions.some((p) => ["support.view", "businesses.view", "settings.view"].includes(p)) ? (
+        <nav
+          aria-label="Platform navigation"
+          className="flex gap-1 overflow-x-auto px-3 py-3 lg:flex-1 lg:flex-col lg:overflow-y-auto"
+        >
+          {query.data.permissions.some((p) =>
+            ["support.view", "businesses.view", "settings.view"].includes(p),
+          ) ? (
             <Link
               to="/platform/operations"
               search={{
@@ -164,11 +182,15 @@ function PlatformLayout() {
               <Activity className="size-4" /> Operations workspace
             </Link>
           ) : null}
-          {query.data.permissions.some((p) => ["settings.view", "monitoring.view", "notifications.view"].includes(p)) ? (
+          {query.data.permissions.some((p) =>
+            ["settings.view", "monitoring.view", "notifications.view"].includes(p),
+          ) ? (
             <Link
               to="/platform/automation"
               search={{
-                module: query.data.permissions.some((p) => ["settings.view", "monitoring.view"].includes(p))
+                module: query.data.permissions.some((p) =>
+                  ["settings.view", "monitoring.view"].includes(p),
+                )
                   ? "jobs"
                   : "rules",
               }}
@@ -219,15 +241,23 @@ function PlatformLayout() {
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">Platform administration</p>
-              <p className="text-xs text-muted-foreground">MFA verified · {query.data.role.replaceAll("_", " ")}</p>
+              <p className="text-xs text-muted-foreground">
+                MFA verified · {query.data.role.replaceAll("_", " ")}
+              </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <PlatformSearch context={query.data} />
-            <Link to="/" className="hidden items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:flex">
+            <Link
+              to="/"
+              className="hidden items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:flex"
+            >
               <ArrowLeft className="size-3.5" /> Workspace
             </Link>
-            <Link to="/profile" className="rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+            <Link
+              to="/profile"
+              className="rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
               Profile
             </Link>
             <Button
@@ -247,7 +277,11 @@ function PlatformLayout() {
           </div>
         </header>
 
-        <main id="platform-main" tabIndex={-1} className="mx-auto max-w-[1680px] space-y-6 p-4 outline-none md:p-7 xl:p-8">
+        <main
+          id="platform-main"
+          tabIndex={-1}
+          className="mx-auto max-w-[1680px] space-y-6 p-4 outline-none md:p-7 xl:p-8"
+        >
           <Outlet />
         </main>
       </div>

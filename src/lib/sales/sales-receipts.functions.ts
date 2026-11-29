@@ -22,6 +22,7 @@ import {
 } from "@/lib/sales/list-filters";
 import { fetchAllPages } from "@/lib/sales/fetch-all";
 import { minorToDecimalString, toCsv } from "@/lib/sales/csv";
+import { runIdempotently, sha256Hex, type IdempotencyRpcClient } from "@/lib/sales/idempotency";
 
 // ---- list / export ----
 
@@ -297,6 +298,7 @@ type RecordReceiptInput = {
   bankAccountId: string;
   currencyCode: string;
   fxRateToBase?: number;
+  idempotencyKey?: string;
   reference?: string;
   memo?: string;
   allocations: Array<{ invoiceId: string; amountMinor: number }>;
@@ -329,6 +331,9 @@ export const recordReceipt = createServerFn({ method: "POST" })
       bankAccountId: assertUuid(input.bankAccountId, "bank account"),
       currencyCode: input.currencyCode ?? "",
       fxRateToBase: input.fxRateToBase,
+      idempotencyKey: input.idempotencyKey
+        ? assertUuid(input.idempotencyKey, "payment request")
+        : null,
       reference: (input.reference ?? "").trim().slice(0, 80) || null,
       memo: (input.memo ?? "").trim().slice(0, 500) || null,
       allocations,
@@ -349,11 +354,7 @@ export const recordReceipt = createServerFn({ method: "POST" })
     }
 
     // One transaction: receipt + bank/AR journal + allocations + invoice status.
-    const rpc = await callSalesRpc<{
-      receipt_id: string;
-      journal_id: string;
-      unallocated_minor: number;
-    }>(supabase, "record_customer_receipt", {
+    const payload = {
       company_id: data.companyId,
       contact_id: data.contactId,
       receipt_date: data.receiptDate,
@@ -367,17 +368,35 @@ export const recordReceipt = createServerFn({ method: "POST" })
         invoice_id: a.invoiceId,
         amount_minor: a.amountMinor,
       })),
-    });
-    const done = requireRpc(
-      rpc,
-      "record_customer_receipt",
-      "20261024110200_sales_ar_receipt_credit_rpcs.sql",
-    );
-    return {
-      id: done.receipt_id,
-      journalId: done.journal_id,
-      unallocatedMinor: Number(done.unallocated_minor),
     };
+    const createReceipt = async () => {
+      const rpc = await callSalesRpc<{
+        receipt_id: string;
+        journal_id: string;
+        unallocated_minor: number;
+      }>(supabase, "record_customer_receipt", payload);
+      const done = requireRpc(
+        rpc,
+        "record_customer_receipt",
+        "20261024110200_sales_ar_receipt_credit_rpcs.sql",
+      );
+      return {
+        id: done.receipt_id,
+        journalId: done.journal_id,
+        unallocatedMinor: Number(done.unallocated_minor),
+      };
+    };
+
+    if (!data.idempotencyKey) return createReceipt();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return runIdempotently({
+      client: supabaseAdmin as unknown as IdempotencyRpcClient,
+      actor: `${data.companyId}:${userId}`,
+      key: data.idempotencyKey,
+      route: "sales.record_customer_receipt",
+      requestHash: await sha256Hex(JSON.stringify(payload)),
+      execute: createReceipt,
+    });
   });
 
 function addDays(iso: string, n: number): string {

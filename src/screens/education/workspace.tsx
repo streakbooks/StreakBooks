@@ -109,6 +109,38 @@ const TITLES: Record<EducationSectionKey, string> = {
   exams: "Exams & Results",
 };
 
+function educationReceiptStorageKey(companyId: string, invoiceId: string): string {
+  return `streakbooks:education:receipt:${companyId}:${invoiceId}`;
+}
+
+function getEducationReceiptIdempotencyKey(companyId: string, invoiceId: string): string {
+  const storageKey = educationReceiptStorageKey(companyId, invoiceId);
+  try {
+    const existing = window.sessionStorage.getItem(storageKey);
+    if (existing && /^[0-9a-f-]{36}$/i.test(existing)) return existing;
+    const requestKey = crypto.randomUUID();
+    window.sessionStorage.setItem(storageKey, requestKey);
+    return requestKey;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+function clearEducationReceiptIdempotencyKey(
+  companyId: string,
+  invoiceId: string,
+  requestKey: string,
+): void {
+  try {
+    const storageKey = educationReceiptStorageKey(companyId, invoiceId);
+    if (window.sessionStorage.getItem(storageKey) === requestKey)
+      window.sessionStorage.removeItem(storageKey);
+  } catch {
+    // Storage can be unavailable in restricted browser contexts; the server still protects retries
+    // made with the in-memory request key while this page remains open.
+  }
+}
+
 export function EducationPage({ sectionKey }: { sectionKey: EducationSectionKey }) {
   const section = educationSection(sectionKey);
   const { company, isPending: companyPending } = useActiveCompany();
@@ -2527,6 +2559,7 @@ function EducationFeesPanel({
   const [scholarshipCap, setScholarshipCap] = useState("");
   const [scholarshipReason, setScholarshipReason] = useState("");
   const [paymentDraft, setPaymentDraft] = useState<{
+    idempotencyKey: string;
     invoiceId: string;
     invoiceNumber: string | null;
     contactId: string;
@@ -2625,6 +2658,7 @@ function EducationFeesPanel({
       const amountMinor = Number(amountMinorValue);
       return recordReceipt({
         data: {
+          idempotencyKey: paymentDraft.idempotencyKey,
           companyId,
           contactId: paymentDraft.contactId,
           receiptDate: paymentDraft.receiptDate,
@@ -2639,6 +2673,12 @@ function EducationFeesPanel({
       });
     },
     onSuccess: async (receipt) => {
+      if (paymentDraft)
+        clearEducationReceiptIdempotencyKey(
+          companyId,
+          paymentDraft.invoiceId,
+          paymentDraft.idempotencyKey,
+        );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["education-fees", companyId] }),
         queryClient.invalidateQueries({ queryKey: ["sales-receipts", companyId] }),
@@ -2981,6 +3021,10 @@ function EducationFeesPanel({
                                     }
                                     onClick={() =>
                                       setPaymentDraft({
+                                        idempotencyKey: getEducationReceiptIdempotencyKey(
+                                          companyId,
+                                          existing.sales_invoice_id,
+                                        ),
                                         invoiceId: existing.sales_invoice_id,
                                         invoiceNumber: existing.invoice_number,
                                         contactId: billingStudent?.billing_contact_id ?? "",

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type RpcCall = { fn: string; args: Record<string, unknown> | undefined };
 const rpcCalls: RpcCall[] = [];
@@ -296,6 +296,16 @@ describe("old subscription stays authoritative until confirm", () => {
 });
 
 describe("proration estimate for Standard → Pro monthly", () => {
+  // The fixture period is fixed, so pin "now" to one day into it; otherwise the
+  // remaining-day count and estimate drift with the real clock and the test rots.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-28T00:00:00.000Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("matches remaining-period style prorated upgrade amount", async () => {
     const { buildUpiMigrationPreviewAmounts } = await import("@/lib/billing/upi-migration.server");
     const amounts = buildUpiMigrationPreviewAmounts({

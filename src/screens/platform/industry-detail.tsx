@@ -15,8 +15,8 @@ import {
   Panel,
   Pill,
   RecordTabs,
-  recordTabClass,
 } from "@/components/platform/admin-ui";
+import { recordTabClass } from "@/lib/platform/admin-ui-classes";
 import { IndustryFormDialog } from "@/components/platform/catalogue/IndustryFormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

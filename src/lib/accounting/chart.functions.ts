@@ -23,6 +23,7 @@ import {
   fetchAccountTransactionsPage,
   fetchLedgerBalances,
   loadCompanyMeta,
+  type AccountTxnPageRow,
   type Sb,
 } from "@/lib/accounting/ledger-data";
 import {
@@ -601,22 +602,24 @@ export const getChartAccountActivity = createServerFn({ method: "GET" })
       totalCount: result.total_count,
       page: data.page,
       pageSize,
-      rows: result.rows.map(
-        (r): ChartAccountActivityRow => ({
-          lineId: r.line_id,
-          journalId: r.journal_id,
-          journalNumber: r.journal_number,
-          date: r.journal_date,
-          memo: r.memo ?? "",
-          description: r.description ?? "",
-          sourceType: r.source_type,
-          debitMinor: Number(r.debit_minor),
-          creditMinor: Number(r.credit_minor),
-          runningBalanceMinor: Number(r.running_balance_minor),
-        }),
-      ),
+      rows: result.rows.map(toActivityRow),
     };
   });
+
+function toActivityRow(r: AccountTxnPageRow): ChartAccountActivityRow {
+  return {
+    lineId: r.line_id,
+    journalId: r.journal_id,
+    journalNumber: r.journal_number,
+    date: r.journal_date,
+    memo: r.memo ?? "",
+    description: r.description ?? "",
+    sourceType: r.source_type,
+    debitMinor: Number(r.debit_minor),
+    creditMinor: Number(r.credit_minor),
+    runningBalanceMinor: Number(r.running_balance_minor),
+  };
+}
 
 /** Reactivates an archived account. The database refuses it while the parent is archived. */
 export const restoreChartAccount = createServerFn({ method: "POST" })

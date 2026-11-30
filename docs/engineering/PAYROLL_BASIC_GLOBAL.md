@@ -1,11 +1,11 @@
 # Basic Global Payroll
 
-| Field | Value |
-|-------|-------|
-| **Module route** | `/payroll` (authenticated) |
-| **Branch foundation** | `feature/basic-global-payroll-batch-1-foundation` |
-| **Batch 7 focus** | Security smoke tests, docs honesty, UX polish (setup checklist, empty states, Feature Manager readiness), unit test coverage |
-| **Production claim** | **Not production-ready** for live payroll until staging smoke passes (migrations alone are insufficient) |
+| Field                         | Value                                                                                                                                                                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Module route**              | `/payroll` (authenticated)                                                                                                                                                                                                    |
+| **Branch foundation**         | `feature/basic-global-payroll-batch-1-foundation`                                                                                                                                                                             |
+| **Batch 7 focus**             | Security smoke tests, docs honesty, UX polish (setup checklist, empty states, Feature Manager readiness), unit test coverage                                                                                                  |
+| **Production claim**          | **Not production-ready** for live payroll until staging smoke passes (migrations alone are insufficient)                                                                                                                      |
 | **StreakBooks production DB** | Foundation + hours-adjust migrations applied **2026-11-05** on the linkbook Supabase project (`…180000` payments and `…181000` run hours adjust); `/payroll` is reachable — still verify on staging before claiming readiness |
 
 ## Scope (what ships in code)
@@ -37,35 +37,35 @@ Every settings page and overview surfaces this compliance notice from the server
 
 ## Delivery batches (implementation history)
 
-| Batch | Theme | Primary migrations |
-|-------|--------|-------------------|
-| 1 | Foundation, permissions, settings | `20261105153211_journal_source_type_payroll.sql`, `20261105153212_basic_global_payroll_foundation.sql` |
-| 2 | Employees, payment details, structures | `20261105160709_basic_global_payroll_employees.sql` |
-| 4 | Runs, calculation, payslips | `20261105173000_basic_global_payroll_runs.sql` |
-| 5–6 | Posting, payments, reports (app layer) | `20261105180000_basic_global_payroll_payments.sql` |
-| 7 | Hardening, RLS smoke, docs, UX polish | (no new migration — tests and polish only; overview checklist links, permission-gated empty states, `basic_payroll` configComplete in Feature Manager) |
-| 7b | Run period hours / OT / unit quantity entry | `20261105181000_basic_global_payroll_run_hours_adjust.sql` (extends `adjust_payroll_run_employee` for hourly/unit) |
+| Batch | Theme                                       | Primary migrations                                                                                                                                     |
+| ----- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1     | Foundation, permissions, settings           | `20261105153211_journal_source_type_payroll.sql`, `20261105153212_basic_global_payroll_foundation.sql`                                                 |
+| 2     | Employees, payment details, structures      | `20261105160709_basic_global_payroll_employees.sql`                                                                                                    |
+| 4     | Runs, calculation, payslips                 | `20261105173000_basic_global_payroll_runs.sql`                                                                                                         |
+| 5–6   | Posting, payments, reports (app layer)      | `20261105180000_basic_global_payroll_payments.sql`                                                                                                     |
+| 7     | Hardening, RLS smoke, docs, UX polish       | (no new migration — tests and polish only; overview checklist links, permission-gated empty states, `basic_payroll` configComplete in Feature Manager) |
+| 7b    | Run period hours / OT / unit quantity entry | `20261105181000_basic_global_payroll_run_hours_adjust.sql` (extends `adjust_payroll_run_employee` for hourly/unit)                                     |
 
 ## Permissions (summary)
 
-| Permission | Typical use |
-|------------|-------------|
-| `payroll.view` | Read settings, employees, runs, payslips, payments |
-| `payroll.settings.edit` | Enable module, schedules, components, GL links |
-| `payroll.employees.manage` | Employees, structures, salary assignments |
-| `payroll.run.prepare` | Create/calculate/recalculate runs |
-| `payroll.run.approve` | Review/approve runs (payslip generation) |
-| `payroll.run.post` | Accrual journal posting |
-| `payroll.pay` | Record net-pay payments |
-| `payroll.reports.view` | Payroll operational reports |
+| Permission                 | Typical use                                        |
+| -------------------------- | -------------------------------------------------- |
+| `payroll.view`             | Read settings, employees, runs, payslips, payments |
+| `payroll.settings.edit`    | Enable module, schedules, components, GL links     |
+| `payroll.employees.manage` | Employees, structures, salary assignments          |
+| `payroll.run.prepare`      | Create/calculate/recalculate runs                  |
+| `payroll.run.approve`      | Review/approve runs (payslip generation)           |
+| `payroll.run.post`         | Accrual journal posting                            |
+| `payroll.pay`              | Record net-pay payments                            |
+| `payroll.reports.view`     | Payroll operational reports                        |
 
 ## Automated tests
 
-| Layer | Location |
-|-------|----------|
-| Unit | `src/lib/payroll/*.test.ts` (`npm run test -- src/lib/payroll`) |
-| SQL smoke (schema grants) | `tests/integration/basic-payroll-foundation-security.sql` |
-| SQL smoke (two-tenant RLS) | `tests/integration/basic-payroll-rls-security.sql` |
+| Layer                      | Location                                                        |
+| -------------------------- | --------------------------------------------------------------- |
+| Unit                       | `src/lib/payroll/*.test.ts` (`npm run test -- src/lib/payroll`) |
+| SQL smoke (schema grants)  | `tests/integration/basic-payroll-foundation-security.sql`       |
+| SQL smoke (two-tenant RLS) | `tests/integration/basic-payroll-rls-security.sql`              |
 
 Run SQL smokes only against an **isolated** Postgres instance with StreakBooks migrations applied (same pattern as `tests/integration/documents-review.sql`). Do not run against production.
 
@@ -115,6 +115,7 @@ no jobs started; the quality workflow is currently commented out in the reposito
 Do not merge/release this work as validated until checks and staging smoke pass.
 
 **Manual QA sequence:**
+
 1. Employee: search/status/sort, CSV export of filtered results, import preview,
    duplicate employee IDs, blank IDs, malformed quotes, and partial-failure warning.
 2. Runs: next-period suggestions while filtering to posted/draft/void, overlap
@@ -124,7 +125,6 @@ Do not merge/release this work as validated until checks and staging smoke pass.
 4. Payments: search date/method/reference; posted/reversed filter and reversal.
 5. Responsive/mobile, keyboard navigation, restricted role access, and authenticated
    staging employee→salary→run→approve→post→pay→report.
-
 
 ### Follow-up validation and constraint alignment (November 6, 2026)
 
@@ -152,7 +152,6 @@ Do not merge/release this work as validated until checks and staging smoke pass.
   The full local app build/test suite and authenticated staging smoke remain
   outstanding. Do not label this payroll module production-ready on the
   basis of source-level checks alone.
-
 
 ### Filtered payroll CSV exports (November 6, 2026)
 
@@ -184,7 +183,6 @@ Manual QA should verify that a payroll viewer without
 `payroll.reports.view` cannot see the payslip export action, that changing
 employee/payment-status filters changes downloaded rows, and that currencies
 are never combined into a meaningless grand total.
-
 
 ### Pay-run dates and payment integrity hardening (November 6, 2026)
 
@@ -256,7 +254,6 @@ GitHub source file
   isolated SQL integration test, and authenticated end-to-end Payroll QA.
   GitHub CI was **not run per user instruction**.
 
-
 ### Payment form precision and retry hardening (November 6, 2026)
 
 - Payment amount and each allocation must have no more fractional decimal
@@ -283,7 +280,6 @@ GitHub source file
   and GitHub CI are **not run** in this session. GitHub CI was not run per
   user instruction.
 
-
 ### Local calendar date defaults (November 6, 2026)
 
 - The new-payment and reverse-payment forms previously used
@@ -300,7 +296,6 @@ GitHub source file
   date before recording.
 - Full Vitest, TypeScript, lint, build, authenticated browser tests and
   GitHub CI were not run. GitHub CI remains **not run per user instruction**.
-
 
 ### Salary entry integrity and employee local-date defaults (November 6, 2026)
 
@@ -324,7 +319,6 @@ GitHub source file
   the actual Vitest, typecheck, lint and build were not executed in this
   environment. These checks do not establish production readiness.
 
-
 ### Salary line completeness guard
 
 Payroll salary structures and salary-version custom lines can contain blank
@@ -344,7 +338,6 @@ from the employee's remuneration configuration.
 - Full app Vitest/typecheck/lint/build, isolated SQL fixture, browser E2E,
   PR merge and deployment remain unverified; GitHub CI is
   **Not run (per user instruction)**.
-
 
 ### Bank and clearing-account currency integrity (November 6, 2026)
 
@@ -387,7 +380,6 @@ build/typecheck/lint and Vercel deployment verification remain pending. The
 current safeguard rejects unsupported foreign-bank posting; it does not add
 currency conversion.
 
-
 ### Employee CSV import concurrency/review safety (November 6, 2026)
 
 The Payroll employee import now guards against concurrent or rapid repeated
@@ -416,7 +408,6 @@ React's asynchronous disabled-button render alone.
 - A mid-batch SQL failure still leaves earlier saved rows in place and
   prevents later writes. **The CSV import is not an atomic DB transaction**.
   Users continue to receive a partial-success warning if this occurs.
-
 
 ### Payroll payment retry idempotency integrity (November 6, 2026)
 
@@ -462,7 +453,6 @@ even though only the earlier payment existed.
   Vercel deployment verification have **not been run**. GitHub CI was
   **not run (per user instruction)**.
 
-
 ### Rollback-only Payroll currency guard integration verification and settlement date validation (November 6, 2026)
 
 - Corrected and **executed** the end-to-end SQL currency-guard test fixture
@@ -499,7 +489,6 @@ even though only the earlier payment existed.
   verification; merge and Vercel application deployment. GitHub CI
   **not run (per user instruction)**.
 
-
 ### Verified SQL payment lifecycle (November 6, 2026)
 
 The versioned `tests/integration/basic-payroll-payment-currency-guards.sql`
@@ -534,12 +523,11 @@ configures the net-pay liability and salary expense accounts, then verifies:
 payments or allocations; and the 3 Payroll currency guard triggers still
 enabled. No test payment or journal persisted.
 
-This validates the database posting/reversal paths with a *synthetic*
+This validates the database posting/reversal paths with a _synthetic_
 user identity set within a privileged rollback-only test transaction.
 It does **not** verify real browser authentication, MFA, deployed app API,
 end-to-end UI, full project Vitest/typecheck/lint/build or Vercel release
 readiness. GitHub Actions CI was not run, per user instruction.
-
 
 ### Payment and reversal UI cache coherence and duplicate-submit protection
 
@@ -576,7 +564,6 @@ focused checks as completion of application-wide testing**. Pending gates
 remain TypeScript/ESLint/Vitest/build, real authenticated UI workflows,
 PR merge and Vercel deployment. GitHub Actions CI was not run as instructed.
 
-
 ### Prevalidated Payroll clearing account choices (Stage 7)
 
 The Payroll Payments screen previously used `listPaymentAccounts` from the
@@ -611,7 +598,6 @@ linked banks during posting, yet the UI still displayed them as choices.
   typecheck/lint/Vitest/build and authenticated UI QA remain pending;
   GitHub Actions CI remains not run (per user instruction).
 
-
 ### Generic bank CSV spreadsheet formula protection (Stage 7)
 
 A source audit found that `buildGenericPayrollBankCsv` correctly quoted
@@ -645,7 +631,6 @@ formula-looking text may be interpreted rather than displayed literally.
   authorisation or posting.
 - GitHub Actions CI remains **not run (per user instruction)**. No new
   Supabase migration or Vercel deployment resulted from this batch.
-
 
 ### Correct idempotent payment retries after payslip balances have changed (Stage 7)
 

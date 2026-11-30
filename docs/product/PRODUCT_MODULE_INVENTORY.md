@@ -17,7 +17,7 @@
 
 **Why no module is production-ready:** there is no staging database (only the production project `qugoaaizclvkzesptovm`), so no workflow has been exercised end-to-end with real sign-ins, MFA and RLS. CI proves static checks, unit tests, isolated Postgres suites and browser fixtures with stubbed server functions — not live behaviour. `src/lib/modules/registry.ts` itself marks no module `verified` (10 `in-progress`, 27 `partial`).
 
-**Evidence columns:** _Routes_ = route files; _Fns_ = `createServerFn` calls in the owning `src/lib/<domain>`; _Unit_ = `*.test.ts(x)` files there; _PG_ = Postgres integration suites (✅ in CI · ⏳ added by PR #130 · ❌ exists but no CI runner).
+**Evidence columns:** _Routes_ = route files; _Fns_ = `createServerFn` calls in the owning `src/lib/<domain>`; _Unit_ = `*.test.ts(x)` files there; _PG_ = Postgres integration suites (✅ in CI · ⏳ added to CI by PR #130 (`4362ee0`) · ❌ exists but no CI runner).
 
 ## Summary
 
@@ -132,7 +132,7 @@ Each entry: **screens** (see SCREEN_INVENTORY for URLs) · **backend** · **data
 
 - **Screens:** `/pricing`, checkout (Stripe/Razorpay hosted), `/settings` billing, plan change, UPI migration banner, invoices.
 - **Backend:** `src/lib/billing` (96 fns); provider-locked subscriptions, webhooks (`src/server.ts`, `providers/*.server.ts`), webhook retry cron, proration store, coupons, partners, API v1 (OpenAPI).
-- **Security:** SEC-01 (billing migration RPCs open to signed-in users) — fix in PR #129.
+- **Security:** SEC-01 (billing migration RPCs open to signed-in users) — fixed by PR #129 (`903706b`), verified in production.
 - **Blocked:** live keys and real payments require explicit approval; sandbox suites exist (`test:billing:sandbox:*`).
 - **Acceptance:** entitlements change only from verified webhooks; idempotent event handling; provider lock preserved; failure/recovery states visible to the customer.
 
@@ -174,8 +174,8 @@ Each entry: **screens** (see SCREEN_INVENTORY for URLs) · **backend** · **data
 
 ## Recommended order of work (risk first)
 
-1. **Security fixes** — PR #129 (SEC-01..03), then leaked-password protection (approval).
-2. **Regression net** — PR #130 (6 harnesses into CI), then runners for the ❌ suites (payroll, HR, messaging, action centre, budgets, fixed assets, tax GL review, advisors).
+1. **Security fixes** — PR #129 (SEC-01..03) done (`903706b`); next: leaked-password protection (approval) and the SEC-05 definer lint.
+2. **Regression net** — PR #130 done (`4362ee0`); next: runners for the ❌ suites (payroll, HR, messaging, action centre, budgets, fixed assets, tax GL review, advisors).
 3. **Staging** — Supabase preview branch for authenticated journeys (see `../operations/DEPLOYMENT.md`).
 4. **Core accounting journeys on staging** — chart of accounts → contacts → invoice → receipt → bill → payment → journal → TB/BS/P&L → bank reconciliation → tax return, as Playwright journeys against staging.
 5. **PR #126** release (feature administration).

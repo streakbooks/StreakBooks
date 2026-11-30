@@ -4,14 +4,14 @@
 
 ## Targets
 
-| Target                             | What it deploys                                                        | Trigger                                          | Status                                                                                    |
-| ---------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| Vercel `streak-books/streak-books` | **Production app `app.streakbooks.com`** (+ `streak-books.vercel.app`) | Every push to `main` → production; PRs → preview | `[V]` #127 and #128 merges went live automatically.                                       |
-| Vercel `paxaris/streakbooks`       | Preview builds of the same repo                                        | PRs                                              | `[V]` builds green; team not authorised for the integration; role unknown.                |
-| Cloudflare Workers `streakbooks`   | Unknown                                                                | Every commit                                     | `[V]` **fails on every commit, including `main`**; logs not reachable from automation.    |
-| Supabase GitHub integration        | Migrations on `qugoaaizclvkzesptovm`                                   | `[A]` every push to `main`                       | `[A]` check succeeds on `main`, skipped on PRs; hosted history matches `main` file names. |
+| Target                             | What it deploys                                                        | Trigger                                          | Status                                                                                                                             |
+| ---------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Vercel `streak-books/streak-books` | **Production app `app.streakbooks.com`** (+ `streak-books.vercel.app`) | Every push to `main` → production; PRs → preview | `[V]` #127 and #128 merges went live automatically.                                                                                |
+| Vercel `paxaris/streakbooks`       | Preview builds of the same repo                                        | PRs                                              | `[V]` builds green; team not authorised for the integration; role unknown.                                                         |
+| Cloudflare Workers `streakbooks`   | Unknown                                                                | Every commit                                     | `[V]` **fails on every commit, including `main`**; logs not reachable from automation.                                             |
+| Supabase GitHub integration        | Migrations on `qugoaaizclvkzesptovm`                                   | **Every push to `main`**                         | `[V]` PR #129 (`903706b`): `20261130120000_revoke_internal_definer_execute` was applied to production within seconds of the merge. |
 
-**Consequence:** a merge to `main` is a production release of code and, very likely, of any new migration. There is no gate between them today (no branch protection, no required checks).
+**Consequence:** a merge to `main` is a production release of code **and of every new migration** (verified 2026-11-30 with #129). There is no gate between them today (no branch protection, no required checks).
 
 ## Environments
 

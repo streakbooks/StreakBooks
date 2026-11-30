@@ -5,6 +5,7 @@ import {
   billingViews,
   locateAdminPage,
   parseBillingSearch,
+  relocatedSections,
   visibleAreas,
 } from "./admin-areas";
 import { sections } from "./catalog";
@@ -21,6 +22,10 @@ describe("platform admin areas", () => {
 
   it("places every legacy section and billing console in exactly one area", () => {
     for (const [section] of sections) {
+      if (section in relocatedSections) {
+        expect(allPages.some((p) => adminTargetKey(p.target) === `section:${section}`)).toBe(false);
+        continue;
+      }
       expect(
         allPages.filter((p) => adminTargetKey(p.target) === `section:${section}`),
       ).toHaveLength(1);
@@ -64,6 +69,15 @@ describe("platform admin areas", () => {
     expect(
       locateAdminPage({ pathname: "/platform/automation", search: { module: "rules" } })?.page.id,
     ).toBe("alert-rules");
+    expect(
+      locateAdminPage({
+        pathname: "/platform/subscriptions/20000000-0000-4000-8000-000000000001",
+        search: {},
+      })?.page.id,
+    ).toBe("subscriptions");
+    expect(locateAdminPage({ pathname: "/platform/subscriptions", search: {} })?.area.id).toBe(
+      "subscriptions",
+    );
     expect(locateAdminPage({ pathname: "/accounting", search: {} })).toBeUndefined();
   });
 

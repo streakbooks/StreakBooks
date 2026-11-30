@@ -107,3 +107,12 @@ export async function getPlatformRecord({ data }: { data: { resource: string; id
 function relatedRecord() {
   return { subscription: null, events: null };
 }
+export async function getPlatformContext() {
+  return {
+    role: params.has("viewonly") ? "custom" : "platform_owner",
+    userId,
+    permissions: params.has("viewonly")
+      ? ["subscriptions.view"]
+      : ["subscriptions.view", "billing.view", "billing.manage", "businesses.view"],
+  };
+}

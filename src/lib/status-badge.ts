@@ -108,6 +108,15 @@ const MAP: Record<string, StatusDisplay> = {
   scheduled: { label: "Scheduled", tone: "info" },
   synced: { label: "Synced", tone: "success" },
   needs_attention: { label: "Needs attention", tone: "warning" },
+  // Platform subscriptions and provider payments (persisted values only).
+  trialing: { label: "Trial", tone: "info" },
+  past_due: { label: "Payment overdue", tone: "danger" },
+  complimentary: { label: "Complimentary", tone: "info" },
+  succeeded: { label: "Succeeded", tone: "success" },
+  partially_refunded: { label: "Partially refunded", tone: "warning" },
+  refunded: { label: "Refunded", tone: "neutral" },
+  partially_credited: { label: "Partially credited", tone: "warning" },
+  credited: { label: "Credited", tone: "neutral" },
 };
 
 /** "partly_paid" -> "Partly paid" for statuses we have no explicit entry for. */

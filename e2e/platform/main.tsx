@@ -14,6 +14,13 @@ import { PlatformSearch } from "../../src/components/platform/PlatformSearch";
 import { PlatformRecordDialog } from "../../src/components/platform/PlatformRecordDialog";
 import { parsePlatformSearch, recordResource } from "../../src/lib/platform/navigation";
 import { createRoot } from "react-dom/client";
+import { Toaster } from "sonner";
+import {
+  parseSubscriptionDetailSearch,
+  parseSubscriptionSearch,
+} from "../../src/lib/platform/subscriptions";
+import { PlatformSubscriptionsScreen } from "../../src/screens/platform/subscriptions";
+import { PlatformSubscriptionDetailScreen } from "../../src/screens/platform/subscription-detail";
 import { useRouterState } from "@tanstack/react-router";
 import {
   locateAdminPage,
@@ -141,6 +148,7 @@ export function FixtureShell() {
         ) : null}
         <Outlet />
       </div>
+      <Toaster />
     </div>
   );
 }
@@ -223,8 +231,49 @@ function FixtureBilling() {
   const { view } = billing.useSearch();
   return <p>Billing console: {view ?? "pricing"}</p>;
 }
+const subscriptions = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/subscriptions",
+  validateSearch: parseSubscriptionSearch,
+  component: FixtureSubscriptions,
+});
+function FixtureSubscriptions() {
+  const search = subscriptions.useSearch();
+  const navigate = subscriptions.useNavigate();
+  return (
+    <PlatformSubscriptionsScreen
+      search={search}
+      onSearch={(next) => void navigate({ search: next })}
+    />
+  );
+}
+const subscription = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/subscriptions/$companyId",
+  validateSearch: parseSubscriptionDetailSearch,
+  component: FixtureSubscription,
+});
+function FixtureSubscription() {
+  const { companyId } = subscription.useParams();
+  const { tab } = subscription.useSearch();
+  return (
+    <PlatformSubscriptionDetailScreen
+      key={companyId}
+      companyId={companyId}
+      tab={tab ?? "overview"}
+    />
+  );
+}
 const router = createRouter({
-  routeTree: root.addChildren([home, platform, operations, automation, billing]),
+  routeTree: root.addChildren([
+    home,
+    platform,
+    operations,
+    automation,
+    billing,
+    subscriptions,
+    subscription,
+  ]),
 });
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

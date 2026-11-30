@@ -15,6 +15,8 @@
 | **Not implemented**            | No screens or backend.                                                                                                                                                       |
 | **Blocked — external**         | Needs a third-party integration or credentials not available.                                                                                                                |
 
+**Migration replay:** `test:full-replay:postgres` replays all 412 migrations onto an empty Postgres (Supabase platform objects stubbed) and runs 10 suites that need the complete schema (helper search paths, budgets readiness, HR ×2, payroll idempotency, advisors, action centre ×2, messaging ×2).
+
 **Why no module is production-ready:** there is no staging database (only the production project `qugoaaizclvkzesptovm`), so no workflow has been exercised end-to-end with real sign-ins, MFA and RLS. CI proves static checks, unit tests, isolated Postgres suites and browser fixtures with stubbed server functions — not live behaviour. `src/lib/modules/registry.ts` itself marks no module `verified` (10 `in-progress`, 27 `partial`).
 
 **Evidence columns:** _Routes_ = route files; _Fns_ = `createServerFn` calls in the owning `src/lib/<domain>`; _Unit_ = `*.test.ts(x)` files there; _PG_ = Postgres integration suites (✅ in CI · ⏳ added to CI by PR #130 (`4362ee0`) · ❌ exists but no CI runner).

@@ -15,10 +15,9 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto("/accounting/journal-drafts");
     const table = page.getByRole("table", { name: "Journal drafts" });
-    await expect(table.getByRole("link", { name: "Accrue November rent" })).toHaveAttribute(
-      "href",
-      "/accounting/journals/drafts/draft-one",
-    );
+    await expect(
+      table.getByRole("link", { name: "Accrue November rent", exact: true }),
+    ).toHaveAttribute("href", "/accounting/journals/drafts/draft-one");
     await expect(table.getByText("Out of balance")).toBeVisible();
     await expect(table.getByText("ACC-11")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -34,7 +33,7 @@ test("Draft search narrows the list and explains an empty result", async ({ page
   await page.getByLabel("Search drafts").fill("payroll");
   await expect(page.getByText("No drafts match this search.")).toBeVisible();
   await page.getByLabel("Search drafts").fill("acc-11");
-  await expect(page.getByRole("link", { name: "Accrue November rent" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Accrue November rent", exact: true })).toBeVisible();
 });
 
 test("Deleting a draft needs confirmation", async ({ page }) => {

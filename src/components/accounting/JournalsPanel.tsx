@@ -9,7 +9,6 @@ import {
 import { JournalQualityReviewPanel } from "@/components/accountant/JournalQualityReviewPanel";
 import { BulkJournalImportPanel } from "@/components/accountant/BulkJournalImportPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import {
   JournalDraftsList,
   PostedJournalDraftHistory,
@@ -136,7 +135,6 @@ export function JournalsPanel({
   const fetchDetail = useServerFn(getJournalDetail);
   const reverse = useServerFn(reversePostedJournal);
   const duplicateJournal = useServerFn(duplicateJournalAsDraft);
-  const navigate = useNavigate();
   const canReverse =
     company?.permissions?.includes("journals.manual") ??
     roleHasPermission(company?.role ?? "read_only", "journals.manual");

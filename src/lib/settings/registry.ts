@@ -323,11 +323,8 @@ export const categoryMeta: CategoryMeta[] = [
   },
 ];
 
-export function resolveSettingsCategory(value: unknown): SettingsCategory {
-  return typeof value === "string" && SETTINGS_CATEGORIES.includes(value as SettingsCategory)
-    ? (value as SettingsCategory)
-    : "overview";
-}
+// Lives in ./categories so route search parsing does not load the Zod settings schemas.
+export { resolveSettingsCategory } from "./categories";
 
 export const searchSynonyms: Record<string, SettingsCategory[]> = {
   vat: ["tax"],

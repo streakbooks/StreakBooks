@@ -1,6 +1,6 @@
 # StreakBooks — Screen inventory
 
-> **Generated** 2026-11-30 from `src/routes/**` on `main` @ `1c2d46f` (209 route files) and `src/lib/modules/registry.ts`. Regenerate when routes change; do not hand-edit the tables.
+> **Generated** 2026-11-30 from `src/routes/**` on `main` @ `1c2d46f` (209 route files; `/accounting/accounts/:accountId` added 2026-11-30) and `src/lib/modules/registry.ts`. Regenerate when routes change; do not hand-edit the tables.
 >
 > A route existing is **not** evidence that its workflow is complete — see [PRODUCT_MODULE_INVENTORY.md](./PRODUCT_MODULE_INVENTORY.md) for status. `Auth` = inside the `_authenticated` gate (UI gate only; data access is enforced by `requireSupabaseAuth` and RLS). `:param` = dynamic segment.
 
@@ -10,7 +10,7 @@
 | --------------------- | ------ | -------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `(home)`              | 2      | dashboard            | partial         | —                                                                                                                              |
 | `accountant`          | 1      | accountant           | partial         | overview, client-work, workpapers, journals, reconciliation, period-close, tax-adjustments                                     |
-| `accounting`          | 2      | accounting           | partial         | coa, industry, journals, post, periods, close, health, exceptions, conversion, fx, corrections, deferrals, cash-classification |
+| `accounting`          | 3      | accounting           | partial         | coa, industry, journals, post, periods, close, health, exceptions, conversion, fx, corrections, deferrals, cash-classification |
 | `advisors`            | 8      | advisors-marketplace | partial         | —                                                                                                                              |
 | `advisors-admin`      | 13     | advisors-admin       | partial         | —                                                                                                                              |
 | `advisors-portal`     | 6      | advisors-portal      | partial         | —                                                                                                                              |
@@ -71,10 +71,11 @@
 
 ## `accounting`
 
-| URL                        | Auth | Route file                                              |
-| -------------------------- | ---- | ------------------------------------------------------- |
-| `/accounting`              | yes  | `src/routes/_authenticated/accounting.tsx`              |
-| `/accounting/journals/new` | yes  | `src/routes/_authenticated/accounting/journals.new.tsx` |
+| URL                               | Auth | Route file                                                     |
+| --------------------------------- | ---- | -------------------------------------------------------------- |
+| `/accounting`                     | yes  | `src/routes/_authenticated/accounting.tsx`                     |
+| `/accounting/accounts/:accountId` | yes  | `src/routes/_authenticated/accounting/accounts.$accountId.tsx` |
+| `/accounting/journals/new`        | yes  | `src/routes/_authenticated/accounting/journals.new.tsx`        |
 
 ## `advisors`
 

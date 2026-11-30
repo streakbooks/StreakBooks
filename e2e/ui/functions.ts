@@ -248,6 +248,109 @@ export async function listTaxCodes() {
   return [];
 }
 
+// Account detail fixture: in-memory state only; restore flips a local flag, nothing is posted.
+const detailState = { archived: false };
+export async function getChartAccountDetail({ data }: { data: { accountId: string } }) {
+  if (data.accountId === "missing") throw new Error("Account was not found.");
+  const archived =
+    scenario().get("archived") === "true" ? !detailState.archived : detailState.archived;
+  return {
+    account: {
+      id: data.accountId,
+      code: "1010",
+      name: "Operating bank",
+      description: "Main operating account",
+      accountType: "asset",
+      accountKind: "bank",
+      subtype: "bank",
+      normalBalance: "debit",
+      parentId: "cash",
+      isHeader: false,
+      isSystem: false,
+      isPostable: true,
+      isControl: false,
+      isActive: !archived,
+      isLocked: false,
+      defaultTaxCodeId: null,
+      currencyCode: "",
+      isPaymentEnabled: true,
+      showOnDashboardWatchlist: false,
+      showInExpenseClaims: false,
+      bankName: "Example Bank",
+      accountNumberMasked: "•••• 4321",
+      detailType: "",
+      systemKey: "",
+      debitMinor: 250000,
+      creditMinor: 40000,
+      ytdDebitMinor: 150000,
+      ytdCreditMinor: 40000,
+      transactionCount: 3,
+    },
+    archivedAt: archived ? "2026-11-20T10:00:00.000Z" : null,
+    createdAt: "2026-01-04T09:00:00.000Z",
+    updatedAt: "2026-11-02T12:30:00.000Z",
+    parent: { id: "cash", code: "1000", name: "Cash", isActive: true },
+    children: [],
+    taxCodeName: null,
+    baseCurrency: "GBP",
+    balanceMinor: 210000,
+    fiscalYear: { start: "2026-01-01", end: "2026-12-31" },
+    history: [
+      {
+        id: "h2",
+        action: "UPDATE",
+        actorName: "Priya Shah",
+        createdAt: "2026-11-02T12:30:00.000Z",
+        changes: [
+          { field: "description", label: "Description", from: "—", to: "Main operating account" },
+        ],
+      },
+      {
+        id: "h1",
+        action: "INSERT",
+        actorName: "Priya Shah",
+        createdAt: "2026-01-04T09:00:00.000Z",
+        changes: [],
+      },
+    ],
+    historyTruncated: false,
+  };
+}
+export async function getChartAccountActivity({
+  data,
+}: {
+  data: { from: string; to: string; page: number };
+}) {
+  const empty = scenario().get("activity") === "empty";
+  const all = empty
+    ? []
+    : Array.from({ length: 30 }, (_, i) => ({
+        lineId: `line-${i}`,
+        journalId: `journal-${i}`,
+        journalNumber: 100 + i,
+        date: `2026-0${1 + (i % 9)}-1${i % 10}`,
+        memo: `Receipt ${i + 1}`,
+        description: "",
+        sourceType: "manual",
+        debitMinor: 5000,
+        creditMinor: 0,
+        runningBalanceMinor: 60000 + (i + 1) * 5000,
+      }));
+  const pageSize = 25;
+  return {
+    openingBalanceMinor: 60000,
+    closingBalanceMinor: 60000 + all.length * 5000,
+    totalCount: all.length,
+    page: data.page,
+    pageSize,
+    rows: all.slice(data.page * pageSize, data.page * pageSize + pageSize),
+  };
+}
+export async function restoreChartAccount() {
+  detailState.archived = !detailState.archived;
+  return { ok: true as const };
+}
+
 async function isolatedChartMutation() {
   throw new Error("The chart fixture does not write to a ledger.");
 }

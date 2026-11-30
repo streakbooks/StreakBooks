@@ -1,4 +1,4 @@
-import { MODULE_REGISTRY } from "@/lib/modules/registry";
+import { SIDEBAR_MODULE_PATHS } from "@/lib/modules/sidebar-paths";
 
 /** Accept only same-origin paths owned by a registered StreakBooks module. */
 export function validateSettingsReturnTo(value: unknown): string | undefined {
@@ -24,8 +24,8 @@ export function validateSettingsReturnTo(value: unknown): string | undefined {
   }
   if (path === "/settings" || path.startsWith("/settings/")) return undefined;
   if (path.split("/").some((part) => part === "." || part === "..")) return undefined;
-  const owned = MODULE_REGISTRY.some(
-    (module) => module.inSidebar && (path === module.path || path.startsWith(module.path + "/")),
+  const owned = SIDEBAR_MODULE_PATHS.some(
+    (modulePath) => path === modulePath || path.startsWith(modulePath + "/"),
   );
   return owned ? value : undefined;
 }

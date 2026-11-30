@@ -23,6 +23,8 @@
 
 ## Recommended staging (needs approval: recurring cost)
 
+> **Verified 2026-11-30:** creating a branch on `qugoaaizclvkzesptovm` fails with _"Branching is supported only on the Pro plan or above"_. The organisation is not on Pro, so Option A first needs a plan upgrade (Pro is a recurring charge), and Option B needs either Pro or a second free-tier project (free projects pause after inactivity and have no branching). Until one is approved, authenticated database behaviour is verified on the full local/CI migration replay (`test:full-replay:postgres`, Postgres 17), which uses the real RLS, MFA and permission helpers with synthetic JWT claims, but no real Auth sign-in.
+
 **Option A — Supabase preview branch (recommended).** A branch of `qugoaaizclvkzesptovm` created without data; all migrations replay onto it. Supabase charges **$0.01344 per branch-hour on Micro (≈ $0.32/day, ≈ $10/month if left running)**; branch compute gets no compute credits and is not covered by the spend cap (Supabase pricing/branching docs, checked 2026-11-30). Create for a validation window, delete afterwards.
 
 **Option B — separate staging project.** Matches `ENV_AND_DEPLOYMENT.md`; costs a full project's compute continuously (Micro ≈ $10/month beyond the Pro plan's credit); needs its own Auth/redirect configuration and a Vercel environment pointing at it.

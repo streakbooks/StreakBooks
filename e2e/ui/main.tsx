@@ -678,7 +678,12 @@ const journalDraftList = createRoute({
   path: "/accounting/journal-drafts",
   component: function JournalDraftListFixture() {
     const readonly = new URLSearchParams(window.location.search).get("readonly") === "true";
-    return <JournalDraftsList companyId="fixture-company" currency="GBP" canManage={!readonly} />;
+    return (
+      <>
+        <h1 className="mb-4 text-xl font-semibold">Journals</h1>
+        <JournalDraftsList companyId="fixture-company" currency="GBP" canManage={!readonly} />
+      </>
+    );
   },
 });
 const router = createRouter({

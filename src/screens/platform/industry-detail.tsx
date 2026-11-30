@@ -9,13 +9,7 @@ import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { EmptyState, LoadingState } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { TableCard } from "@/components/common/table-card";
-import {
-  Fact,
-  FactGrid,
-  Panel,
-  Pill,
-  RecordTabs,
-} from "@/components/platform/admin-ui";
+import { Fact, FactGrid, Panel, Pill, RecordTabs } from "@/components/platform/admin-ui";
 import { recordTabClass } from "@/lib/platform/admin-ui-classes";
 import { IndustryFormDialog } from "@/components/platform/catalogue/IndustryFormDialog";
 import { Button } from "@/components/ui/button";

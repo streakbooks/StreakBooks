@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
@@ -68,7 +68,7 @@ export function PlanFeatureEditor({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const working = useMemo(() => ({ ...baseLimits, ...edits }), [baseLimits, edits]);
+  const working: Record<string, LimitCell> = { ...baseLimits, ...edits };
   const included = includedFeatures(working, matrix.features);
   const changes = changedFeatures(baseLimits, edits, matrix.features);
   const issues = versionIssues(working, matrix);

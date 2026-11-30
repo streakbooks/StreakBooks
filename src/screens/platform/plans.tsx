@@ -69,7 +69,7 @@ export function PlatformPlansScreen({
   useEffect(() => setTerm(search.q ?? ""), [search.q]);
   const [creating, setCreating] = useState(false);
 
-  const plans = catalogue.data?.plans ?? [];
+  const plans = useMemo(() => catalogue.data?.plans ?? [], [catalogue.data]);
   const rows = useMemo(() => {
     const text = (search.q ?? "").toLowerCase();
     return plans.filter(

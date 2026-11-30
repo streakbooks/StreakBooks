@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { SettingsPage } from "@/screens/settings";
-import { parseSettingsSearch } from "@/lib/settings/search";
+import { parseSettingsSearch } from "@/lib/settings/search-params";
 import { resolveSettingsRoute } from "@/lib/settings/route-model";
 
 export const Route = createFileRoute("/_authenticated/settings/$group/$page")({

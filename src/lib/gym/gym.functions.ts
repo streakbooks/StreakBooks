@@ -15,7 +15,7 @@ import {
 } from "@/lib/gym/types";
 
 export const GYM_MIGRATION =
-  "Gym & Fitness Management needs database update 20261128380000 before this action can run.";
+  "Gym & Fitness Management needs database update 20261130160000 before this action can run.";
 
 type Client = Parameters<typeof assertCompanyMember>[0];
 

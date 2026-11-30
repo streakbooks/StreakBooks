@@ -359,7 +359,7 @@ function assertInterval(value: string): BillingInterval {
 function assertOrigin(origin: string): string {
   // Do not call getRequestHeader here — billing.functions is imported by client
   // components (SubscriptionPanel). Request-host allowlisting lives in the
-  // Razorpay hosted bridge handler only.
+  // Razorpay hosted checkout handler only.
   return assertCheckoutOrigin(origin);
 }
 

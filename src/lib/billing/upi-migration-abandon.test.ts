@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type RpcCall = { fn: string; args: Record<string, unknown> | undefined };
 const rpcCalls: RpcCall[] = [];
@@ -296,6 +296,16 @@ describe("old subscription stays authoritative until confirm", () => {
 });
 
 describe("proration estimate for Standard → Pro monthly", () => {
+  // The fixture period is fixed, so pin "now" to one day into it; otherwise the
+  // remaining-day count and estimate drift with the real clock and the test rots.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-28T00:00:00.000Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("matches remaining-period style prorated upgrade amount", async () => {
     const { buildUpiMigrationPreviewAmounts } = await import("@/lib/billing/upi-migration.server");
     const amounts = buildUpiMigrationPreviewAmounts({
@@ -304,6 +314,7 @@ describe("proration estimate for Standard → Pro monthly", () => {
       periodStartIso: "2026-11-27T00:00:00.000Z",
       periodEndIso: "2026-12-27T00:00:00.000Z",
       currency: "INR",
+      now: new Date("2026-11-28T00:00:00.000Z"),
     });
     expect(amounts.proratedEstimateMinor).toBeGreaterThan(40_000);
     expect(amounts.proratedEstimateMinor).toBeLessThan(50_000);
@@ -317,5 +328,46 @@ describe("parseMigrationRow", () => {
     expect(row?.status).toBe("awaiting_customer_authorization");
     expect(row?.toPlanCode).toBe("pro");
     expect(row?.proratedEstimateMinor).toBe(48696);
+  });
+});
+
+describe("UPI migration checkout insert (price-book guard)", () => {
+  it("includes country_code and provider price fields required by guard_legacy_checkout", async () => {
+    const { buildUpiMigrationCheckoutInsert } = await import("@/lib/billing/upi-migration.server");
+    const row = buildUpiMigrationCheckoutInsert({
+      companyId: "22222222-2222-2222-2222-222222222222",
+      planCode: "pro",
+      interval: "month",
+      currency: "INR",
+      unitAmountMinor: 99900,
+      planPriceId: "44444444-4444-4444-4444-444444444444",
+      countryCode: "in",
+      providerPriceId: "plan_razorpay_pro",
+      mode: "test",
+      userId: "55555555-5555-5555-5555-555555555555",
+    });
+    expect(row.country_code).toBe("IN");
+    expect(row.plan_price_id).toBeTruthy();
+    expect(row.provider_price_id).toBe("plan_razorpay_pro");
+    expect(row.unit_amount_minor).toBe(99900);
+    expect(row.mode).toBe("test");
+  });
+
+  it("rejects an invalid billing country", async () => {
+    const { buildUpiMigrationCheckoutInsert } = await import("@/lib/billing/upi-migration.server");
+    expect(() =>
+      buildUpiMigrationCheckoutInsert({
+        companyId: "22222222-2222-2222-2222-222222222222",
+        planCode: "pro",
+        interval: "month",
+        currency: "INR",
+        unitAmountMinor: 99900,
+        planPriceId: "44444444-4444-4444-4444-444444444444",
+        countryCode: "IND",
+        providerPriceId: "plan_x",
+        mode: "test",
+        userId: "55555555-5555-5555-5555-555555555555",
+      }),
+    ).toThrow(/country/i);
   });
 });

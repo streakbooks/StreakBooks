@@ -1,3 +1,8 @@
+-- Renumbered from 20261128380000 (never applied anywhere) so it sorts after production's latest
+-- migration 20261130140000 and after 20261130150000 (PR #115). Additive: 24 new gym_* tables
+-- (RLS on all), functions and policies; no existing table, data or grant is changed except
+-- DROP POLICY IF EXISTS gym_portal_self on its own new table (idempotent re-create).
+-- Rollback (disposable DB only; drops gym data): DROP the gym_* functions and tables created here.
 -- Gym & Fitness Management.
 -- Membership, scheduling and commercial balances live here.
 -- Money posts only through public.post_journal. Disabling the module

@@ -53,7 +53,7 @@ try {
   }
   if (!ready) throw new Error("Isolated gym database did not start");
   sql(read("tests/fixtures/nonprofit/baseline.sql"));
-  sql(read("supabase/migrations/20261128380000_gym_fitness_management.sql"));
+  sql(read("supabase/migrations/20261130160000_gym_fitness_management.sql"));
   sql(read("tests/integration/gym-fitness.sql"));
   console.log("Gym postgres integration passed");
 } finally {

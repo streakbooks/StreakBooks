@@ -1,4 +1,4 @@
-import { isAttachmentEntityType, type AttachmentEntityType } from "./attachments";
+import { isAttachmentEntityType, type AttachmentEntityType } from "./attachment-entity-types";
 
 /** Authorised Files data access is always enforced server-side; URL state is display-only. */
 export type FilesListSearch = {

@@ -1,4 +1,5 @@
 import { Route as AccountingRoute } from "@/routes/_authenticated/accounting";
+import { ChartAccountDetailPage } from "@/screens/accounting/account-detail";
 import { useCaptcha } from "@/hooks/use-captcha";
 import { SettingsCommandPalette } from "@/components/settings/SettingsCommandPalette";
 import { MoneyField } from "@/components/banking/MoneyField";
@@ -14,6 +15,7 @@ import { CheckoutForm } from "@/components/billing/CheckoutForm";
 import { Route as ContactImportRoute } from "@/routes/_authenticated/contacts/import";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { FirmStaffAssignments } from "@/components/firm/FirmStaffAssignments";
+import { PlatformFeatureCatalogue } from "@/components/platform/PlatformFeatureCatalogue";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Route as BatchRoute } from "@/routes/_authenticated/purchases/payments.batch";
 import { PortalInvoiceDetail } from "@/components/portals/customer-pages";
@@ -584,6 +586,18 @@ function Scenario() {
       </main>
     );
   if (params.get("flow") === "query-error") return <QueryFailureFixture />;
+  if (params.get("flow") === "feature-admin")
+    return (
+      <main className="p-4">
+        <PlatformFeatureCatalogue
+          permissions={
+            params.get("readonly") === "true"
+              ? ["features.view", "billing.view"]
+              : ["features.view", "features.manage", "billing.view", "billing.manage"]
+          }
+        />
+      </main>
+    );
   if (params.get("flow") === "staff")
     return (
       <main className="p-4">
@@ -634,8 +648,16 @@ const accounting = createRoute({
   validateSearch: AccountingRoute.options.validateSearch,
   component: AccountingRoute.options.component,
 });
+const accountDetail = createRoute({
+  getParentRoute: () => app,
+  path: "/accounting/accounts/$accountId",
+  component: function AccountDetailFixture() {
+    const { accountId } = accountDetail.useParams();
+    return <ChartAccountDetailPage accountId={accountId} />;
+  },
+});
 const router = createRouter({
-  routeTree: root.addChildren([child, app.addChildren([accounting])]),
+  routeTree: root.addChildren([child, app.addChildren([accounting, accountDetail])]),
 });
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

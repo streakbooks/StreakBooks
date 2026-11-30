@@ -327,6 +327,22 @@
       "tests": "NOT RUN"
     },
     {
+      "label": "Real Estate",
+      "href": "/real-estate",
+      "routeFiles": [
+        "real-estate/$section.tsx",
+        "real-estate/index.tsx"
+      ],
+      "browsingImplementation": "partial_code_not_runtime_verified",
+      "fullyVerified": false,
+      "remaining": [
+        "Verify native navigation, deep links, refresh, Back/Forward and contextual return",
+        "Verify real actions, permissions, accessibility and accounting integrity where applicable",
+        "Run authenticated browser, unit and coverage acceptance suites"
+      ],
+      "tests": "NOT RUN"
+    },
+    {
       "label": "Gym & Fitness",
       "href": "/gym",
       "routeFiles": [

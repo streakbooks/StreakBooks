@@ -33,23 +33,23 @@ DECLARE
  a uuid := '10000000-0000-4000-8000-000000000001';
  o uuid := '20000000-0000-4000-8000-000000000001';
  i uuid := '20000000-0000-4000-8000-000000000002';
- id uuid;
+ rid uuid;
  newv int;
 BEGIN
- SELECT review_id,new_version INTO id,newv FROM public.save_tax_gl_review(
+ SELECT review_id,new_version INTO rid,newv FROM public.save_tax_gl_review(
    a,'2026-01-01','2026-03-31','accrual',o,i,'open',
    'Need to investigate tax difference',NULL,'snapshot-1',NULL
  );
- IF newv <> 1 OR (SELECT count(*) FROM public.tax_gl_review_events WHERE review_id=id)<>1 THEN
+ IF newv <> 1 OR (SELECT count(*) FROM public.tax_gl_review_events WHERE review_id=rid)<>1 THEN
    RAISE EXCEPTION 'Initial review or event missing';
  END IF;
 
- SELECT review_id,new_version INTO id,newv FROM public.save_tax_gl_review(
+ SELECT review_id,new_version INTO rid,newv FROM public.save_tax_gl_review(
    a,'2026-01-01','2026-03-31','accrual',o,i,'in_review',
    'Reconciled invoice and bill accounts',
    '00000000-0000-4000-8000-000000000003','snapshot-1',1
  );
- IF newv<>2 OR (SELECT count(*) FROM public.tax_gl_review_events WHERE review_id=id)<>2 THEN
+ IF newv<>2 OR (SELECT count(*) FROM public.tax_gl_review_events WHERE review_id=rid)<>2 THEN
    RAISE EXCEPTION 'Version or audit event mismatch';
  END IF;
 
@@ -88,7 +88,7 @@ BEGIN
    RAISE EXCEPTION 'Audit failure left an orphan event';
  END IF;
 
- SELECT review_id,new_version INTO id,newv FROM public.save_tax_gl_review(
+ SELECT review_id,new_version INTO rid,newv FROM public.save_tax_gl_review(
    a,'2026-01-01','2026-03-31','accrual',o,i,'resolved',
    'Difference has been investigated and documented',
    '00000000-0000-4000-8000-000000000003','snapshot-1',2
@@ -108,7 +108,7 @@ BEGIN
    'UPDATE public.tax_gl_review_sessions SET status=''open''',
    '%permission denied%');
 
- IF (SELECT count(*) FROM public.tax_gl_review_events WHERE review_id=id)<>3 THEN
+ IF (SELECT count(*) FROM public.tax_gl_review_events WHERE review_id=rid)<>3 THEN
    RAISE EXCEPTION 'Rejected review attempts changed audit history';
  END IF;
 END $$;
@@ -128,15 +128,15 @@ SELECT public.assert_tax_review_error(
 DO $$
 DECLARE
   b uuid := '10000000-0000-4000-8000-000000000002';
-  id uuid;
+  rid uuid;
 BEGIN
-  SELECT review_id INTO id FROM public.save_tax_gl_review(
+  SELECT review_id INTO rid FROM public.save_tax_gl_review(
     b, '2026-01-01', '2026-03-31', 'accrual',
     '20000000-0000-4000-8000-000000000003',
     '20000000-0000-4000-8000-000000000004',
     'in_review', 'Tenant B tax review', NULL, 'snapshot-B', NULL
   );
-  IF id IS NULL THEN RAISE EXCEPTION 'Tenant B review not created'; END IF;
+  IF rid IS NULL THEN RAISE EXCEPTION 'Tenant B review not created'; END IF;
   IF (SELECT count(*) FROM public.tax_gl_review_sessions)<>1 THEN
     RAISE EXCEPTION 'Tenant B can read a cross-company review';
   END IF;

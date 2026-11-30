@@ -314,6 +314,7 @@ describe("proration estimate for Standard → Pro monthly", () => {
       periodStartIso: "2026-11-27T00:00:00.000Z",
       periodEndIso: "2026-12-27T00:00:00.000Z",
       currency: "INR",
+      now: new Date("2026-11-28T00:00:00.000Z"),
     });
     expect(amounts.proratedEstimateMinor).toBeGreaterThan(40_000);
     expect(amounts.proratedEstimateMinor).toBeLessThan(50_000);

@@ -150,17 +150,19 @@ export function buildUpiMigrationPreviewAmounts(input: {
   periodEndIso: string | null;
   currency: string;
   env?: Record<string, string | undefined>;
+  now?: Date;
 }) {
   const estimate = estimateProratedDifferenceMinor({
     currentAmountMinor: input.currentAmountMinor,
     targetAmountMinor: input.targetAmountMinor,
     periodStartIso: input.periodStartIso,
     periodEndIso: input.periodEndIso,
+    ...(input.now ? { now: input.now } : {}),
   });
   const upfrontOn = upfrontMigrationEnabled(input.env);
   const upfront = upfrontOn ? estimate : 0;
   return {
-    remainingDays: remainingBillingDays(input.periodEndIso),
+    remainingDays: remainingBillingDays(input.periodEndIso, input.now),
     proratedEstimateMinor: estimate,
     upfrontAddonMinor: upfront,
     upfrontEnabled: upfrontOn,

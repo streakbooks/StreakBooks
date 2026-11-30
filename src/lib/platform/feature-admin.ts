@@ -1,7 +1,7 @@
 /**
  * Platform feature administration: plan-feature editing and feature rollouts.
  *
- * The database (20261130100000_billing_platform_feature_admin.sql) is authoritative for
+ * The database (20261130130000_billing_platform_feature_admin.sql) is authoritative for
  * permissions, immutability, dependencies and audit. These schemas reject malformed input before
  * it reaches the RPC and give the browser the same rules for early feedback.
  */

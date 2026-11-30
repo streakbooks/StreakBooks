@@ -47,6 +47,7 @@ const SUITES = [
   "action-center-cursor-readonly.sql",
   "messaging-cross-tenant-rls-security.sql",
   "messaging-rls-scenarios.sql",
+  "platform-feature-admin-replay-smoke.sql",
 ];
 
 // Report-style suites print an is_ready column instead of raising; fail on any row that is not ready.

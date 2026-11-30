@@ -214,7 +214,7 @@ Existing documentation **[V]**: `docs/` holds ~150 files, including `ARCHITECTUR
   - `platform_set_entitlement(_feature, _scope, _scope_id, _plan_code, _source, _effect, _starts, _expires, _reason, _notes)`.
   - `platform_set_entitlement_limit(_feature, _company_id, _limit_value, _expires, _reason, _notes)`.
 - **[V]** Plan limit drafting: `platform_draft_plan_limits(_plan_code, _changes jsonb, _reason)` — forks a new version from the published one, copies prices and limits, applies ≤100 validated changes, logs via `private.platform_log('plan.limits_drafted', …)`.
-- **Feature administration (PR #126, migration `20261130100000_billing_platform_feature_admin.sql`)** — all `SECURITY DEFINER`, `search_path ''`, audited through `private.platform_log` with before/after state and a required reason:
+- **Feature administration (PR #126, migration `20261130130000_billing_platform_feature_admin.sql`)** — all `SECURITY DEFINER`, `search_path ''`, audited through `private.platform_log` with before/after state and a required reason:
   - `private.apply_plan_limit_changes(_version_id, _changes)` — the single validation/write path for plan-feature changes (known feature, no duplicates, boolean `enabled`, whole non-negative limit, no numeric limit on on/off features, dependency check). Used by both write RPCs below.
   - `private.plan_dependency_issues(_version_id, _keys)` — `requires`/`conflicts` from `public.feature_dependencies`, limited to dependencies touching the changed features; missing limits rows fall back to the catalogue default (as `winning_entitlements` does).
   - `platform_draft_plan_limits` — same signature and result; now also owner/finance-only, rate limited, serialised with price actions (`pg_advisory_xact_lock(47329212)`) and dependency validated.
@@ -345,7 +345,7 @@ Open PRs at baseline **[V]**:
 
 **Delivered [V]**
 
-- Migration `20261130100000_billing_platform_feature_admin.sql` replaces the never-applied `20261129180000_platform_feature_admin.sql` and fixes all seven defects found in discovery (non-existent `plan_code` audit column, duplicate plan-feature RPC, missing owner/finance + rate-limit + lock conventions, direct audit writes, no server-side dependency validation, no rollout read path, `search_path = public`). See §12.
+- Migration `20261130130000_billing_platform_feature_admin.sql` replaces the never-applied `20261129180000_platform_feature_admin.sql` and fixes all seven defects found in discovery (non-existent `plan_code` audit column, duplicate plan-feature RPC, missing owner/finance + rate-limit + lock conventions, direct audit writes, no server-side dependency validation, no rollout read path, `search_path = public`). See §12.
 - Server functions, Zod schemas, plan-feature editor, rollout administration and change history UI (§12).
 - Tests: `tests/integration/billing-11-feature-admin.sql` (75 checks, production permission map, includes kill-switch separation and grants); `src/lib/platform/feature-admin.test.ts` (17 unit tests); `e2e/ui/feature-admin.spec.ts` (12 browser fixtures incl. 375/1280px and axe). Billing Postgres suite added to CI.
 

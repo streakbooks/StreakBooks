@@ -1,4 +1,4 @@
--- Platform feature administration (20261130100000_billing_platform_feature_admin.sql):
+-- Platform feature administration (20261130130000_billing_platform_feature_admin.sql):
 -- plan-feature drafting and in-place editing, dependency validation, published immutability,
 -- feature rollouts, kill-switch separation, permissions, audit and grants.
 -- Runs last in the billing suite on the same database; uses its own users, features and plan rows.

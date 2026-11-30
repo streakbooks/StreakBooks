@@ -14,6 +14,7 @@ import { CheckoutForm } from "@/components/billing/CheckoutForm";
 import { Route as ContactImportRoute } from "@/routes/_authenticated/contacts/import";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { FirmStaffAssignments } from "@/components/firm/FirmStaffAssignments";
+import { PlatformFeatureCatalogue } from "@/components/platform/PlatformFeatureCatalogue";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Route as BatchRoute } from "@/routes/_authenticated/purchases/payments.batch";
 import { PortalInvoiceDetail } from "@/components/portals/customer-pages";
@@ -584,6 +585,18 @@ function Scenario() {
       </main>
     );
   if (params.get("flow") === "query-error") return <QueryFailureFixture />;
+  if (params.get("flow") === "feature-admin")
+    return (
+      <main className="p-4">
+        <PlatformFeatureCatalogue
+          permissions={
+            params.get("readonly") === "true"
+              ? ["features.view", "billing.view"]
+              : ["features.view", "features.manage", "billing.view", "billing.manage"]
+          }
+        />
+      </main>
+    );
   if (params.get("flow") === "staff")
     return (
       <main className="p-4">

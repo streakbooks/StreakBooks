@@ -214,11 +214,19 @@ Existing documentation **[V]**: `docs/` holds ~150 files, including `ARCHITECTUR
   - `platform_set_entitlement(_feature, _scope, _scope_id, _plan_code, _source, _effect, _starts, _expires, _reason, _notes)`.
   - `platform_set_entitlement_limit(_feature, _company_id, _limit_value, _expires, _reason, _notes)`.
 - **[V]** Plan limit drafting: `platform_draft_plan_limits(_plan_code, _changes jsonb, _reason)` — forks a new version from the published one, copies prices and limits, applies ≤100 validated changes, logs via `private.platform_log('plan.limits_drafted', …)`.
+- **Feature administration (PR #126, migration `20261130130000_billing_platform_feature_admin.sql`)** — all `SECURITY DEFINER`, `search_path ''`, audited through `private.platform_log` with before/after state and a required reason:
+  - `private.apply_plan_limit_changes(_version_id, _changes)` — the single validation/write path for plan-feature changes (known feature, no duplicates, boolean `enabled`, whole non-negative limit, no numeric limit on on/off features, dependency check). Used by both write RPCs below.
+  - `private.plan_dependency_issues(_version_id, _keys)` — `requires`/`conflicts` from `public.feature_dependencies`, limited to dependencies touching the changed features; missing limits rows fall back to the catalogue default (as `winning_entitlements` does).
+  - `platform_draft_plan_limits` — same signature and result; now also owner/finance-only, rate limited, serialised with price actions (`pg_advisory_xact_lock(47329212)`) and dependency validated.
+  - `platform_update_plan_version_limits(_version_id, _changes, _reason)` — edits a `draft`/`review` version in place; **only its creator** may edit it, so the four-eyes "another owner publishes what you drafted" rule cannot be bypassed. Published/archived → `55000`.
+  - `platform_plan_feature_matrix(_plan_code)` — `billing.view`; plans, versions, limits, catalogue, dependencies, recent audit; `editable` computed server-side.
+  - `platform_set_feature_rollout(…, _expected_current, _reason)` — `features.manage` (owner-only); append-only insert; per-feature advisory lock plus optimistic expected-current id (`40001` on a stale edit, proven with two concurrent sessions); refuses `killed`.
+  - `platform_list_feature_rollouts(_feature_key)` — `features.view`; current rollout (newest non-killed row), kill-switch state (killed rows or approved `kill_switch` overrides), history and audit.
+- **[V]** Rollout model: rows are append-only; the newest row per feature gates plan/default allows (`winning_entitlements`). Kill switches rank above rollouts and are requested only through `platform_set_entitlement(source => 'kill_switch')` → `approval_requests` → `platform_decide_approval` (second person).
+- **[V]** UI: Platform → Feature management has Catalogue, Plan features and Rollouts tabs (`src/components/platform/PlatformFeatureCatalogue.tsx`, `PlatformPlanFeatures.tsx`, `PlatformFeatureRollouts.tsx`); server functions in `src/lib/platform/feature-admin.functions.ts`; schemas and helpers in `src/lib/platform/feature-admin.ts`. Editors are lazy-loaded.
 - **[V]** Rollouts: `rollout_bucket`, `rollout_decision` (pure, non-definer) evaluate mode, percent, allowlist, region, trial, schedule.
 - **[V]** Approvals: `platform_list_approvals()`, `platform_decide_approval(_id, _decision, _reason)`, plus specialised approvers for commission rules, legal documents, tax rules.
-- **[V]** Global kill switches (`feature_rollouts.mode = 'killed'`) are intended to be approval-gated (PR #126 description and migration comments).
-- **[?]** Exact mechanism that writes `killed` rollouts through the approval workflow — no DB function writing to `feature_rollouts` was found in the remote database.
-- **[?]** No application or database code that **writes** `feature_rollouts` was found (GitHub code search for `feature_rollouts` in `src/` returned nothing; index may be incomplete).
+- **[V]** Before PR #126 nothing wrote `feature_rollouts` (none on the hosted project: 0 rows on 2026-11-30). `killed` rows are read by `winning_entitlements` but no RPC writes them; kill switches are entitlement overrides via approvals.
 
 ## 13. Payment integrations
 
@@ -244,8 +252,11 @@ Three build targets currently build from the repository **[V]** (from PR #126 bo
 - **[V]** `docs/VERCEL.md` (legacy, "friend testing") documents `https://streakbooks-navy.vercel.app`, deployed by `vercel --prod` from a `paxaris-repos` checkout.
 - **[V]** The Vercel integration (now authorized for team `streak-books`) lists one project in that team: `streak-books` (`prj_cKVnkkEV3dkcPvXzBK7JbpQPu3ll`).
 - **[V]** `docs/ENV_AND_DEPLOYMENT.md` prescribes separate Supabase projects for dev, staging (Preview) and production. That separation **does not exist today**: Preview and production both point at `qugoaaizclvkzesptovm` ([A] — inferred from the single project and no branches).
-- **[?]** **Which target serves `streakbooks.com`?** Three parallel targets is a risk (configuration drift, duplicated env vars, unclear source of truth). Needs an owner decision.
-- **[?]** Production deployment, domains, environment variable names and whether production matches `main` — **not yet inspected** (Vercel team access was authorized late in discovery; the `paxaris` team is not authorized).
+- **[V]** Vercel `streak-books` serves **`app.streakbooks.com`** (and `streak-books.vercel.app`) and **auto-deploys every push to `main` to production** (#128 → `378afe3` and #127 → `1c2d46f` both went to production as READY on 2026-11-30). **Merging to `main` is a production release.**
+- **[A]** The Supabase GitHub integration likely **applies migrations to the hosted project on every push to `main`**: its "Supabase Preview" check succeeds on `main` commits (linking to the production project) and is skipped on PRs, and the hosted migration history matches `main`'s files one-for-one by name. Confirm in Supabase → Project settings → Integrations → GitHub ("Deploy to production"). If enabled, merging a PR with a migration migrates production.
+- **[?]** The apex `streakbooks.com` (marketing site?) and the `paxaris/streakbooks` project's role — `paxaris` team not authorized for the integration.
+- **[?]** Three parallel build targets remain a risk (drift, duplicated env vars). Needs an owner decision on retiring `paxaris/streakbooks` and Cloudflare.
+- **[?]** Production environment variable names were not inspected.
 - **[?]** Cause of the Cloudflare Workers build failure — logs not accessible via the available integrations.
 
 ## 15. CI/CD process
@@ -255,11 +266,12 @@ Single workflow `.github/workflows/quality.yml` ("StreakBooks static and isolate
 | Job                 | Steps                                                                                                                                                                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `validate`          | `npm ci` → `check:repository` → `check:migrations` → `typecheck` → `lint --max-warnings=0` → `npm test` (vitest) → `check:modules` → section-18 gate tests → `check:ui` → UI route source tests → `check:navigation` → `check:lookups` → `build` → `check:bundle` |
-| `postgres` (matrix) | `test:firm-access`, `test:workflows`, `test:tax:master`, `test:platform`, `test:banking`, `test:pos`, `test:nonprofit` (`:postgres`)                                                                                                                              |
+| `postgres` (matrix) | `test:firm-access`, `test:workflows`, `test:tax:master`, `test:platform`, `test:banking`, `test:pos`, `test:nonprofit`, `test:billing` (`:postgres`; billing added by PR #126)                                                                                    |
 | `browser-fixtures`  | Playwright Chromium: `test:ui`, `test:banking:ui`                                                                                                                                                                                                                 |
 
+- **[V]** `check:bundle` budget is 1,050,000 raw bytes; `main` measured 1,049,782 and PR #126 1,049,940 — about 60 bytes of headroom. Any new Zod class or eager import in the bootstrap graph breaks it (PR #126 hit this with `z.lazy`).
 - **[V]** The workflow itself states it certifies **static and isolated tests only**; authenticated staging, full-schema upgrade, production approval and deployment are separate release gates.
-- **[V]** Not in CI: `test:billing:postgres`, `test:realestate:postgres`, `test:documents:postgres`, `test:purchase-orders:postgres`, billing E2E, `test:platform` (Playwright), Prettier check (`format` writes; no `--check` step).
+- **[V]** Not in CI: `test:realestate:postgres`, `test:documents:postgres`, `test:purchase-orders:postgres`, billing E2E, `test:platform` (Playwright), Prettier check (`format` writes; no `--check` step).
 - **[V]** No automated migration deployment workflow was found in `.github/workflows`.
 - **[V]** Decision 006: merge to `main` only via PR after required CI and the full suite pass (prompted by a direct push to `main` when branch protection was off).
 - **[V]** `AGENTS.md` standing exception (Operations, 2026-11-18): when CI jobs never start solely due to org billing/spending limits, merge after local gates pass with admin authorization. Real test/lint failures must not be skipped.
@@ -296,20 +308,21 @@ Working rules for contributors (from the project brief):
 
 ## 18. Known technical debt and risks
 
-| #   | Item                                                                                                                                                  | Evidence                                    |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| 1   | No staging database; only a single Supabase project/branch                                                                                            | **[V]** `list_branches`                     |
-| 2   | Three parallel deployment targets (2× Vercel across two teams, 1× Cloudflare)                                                                         | **[V]** PR #126 checks                      |
-| 3   | Cloudflare Workers build failing on every commit, including `main`                                                                                    | **[V]** check runs on `682c86e`, #127, #128 |
-| 4   | Migrations with missing / UUID names in remote history                                                                                                | **[V]** `list_migrations`                   |
-| 5   | Dual lockfiles (`bun.lock` + `package-lock.json`)                                                                                                     | **[V]** repo root                           |
-| 6   | Beta server runtime dependency (`nitro 3.0.260603-beta`)                                                                                              | **[V]** `package.json`                      |
-| 7   | Billing Postgres tests and billing E2E not in CI                                                                                                      | **[V]** `quality.yml`                       |
-| 8   | No Prettier check in CI                                                                                                                               | **[V]** `quality.yml`                       |
-| 9   | Large volume of historical status docs under `docs/` with LinkBooks naming; overlap with this file                                                    | **[V]** `docs/` listing                     |
-| 10  | No visible write path for `feature_rollouts`                                                                                                          | **[V]**/**[?]** §12                         |
-| 11  | Clock-dependent unit tests: the test-suite scan found 7 test files reading `new Date()`/`Date.now()`; one failed on `main` 2026-11-29 (fixed in #128) | **[V]**                                     |
-| 12  | `main` has no branch protection or required checks                                                                                                    | **[V]** GitHub API                          |
+| #   | Item                                                                                                                                                    | Evidence                                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| 1   | No staging database; only a single Supabase project/branch                                                                                              | **[V]** `list_branches`                       |
+| 2   | Three parallel deployment targets (2× Vercel across two teams, 1× Cloudflare)                                                                           | **[V]** PR #126 checks                        |
+| 3   | Cloudflare Workers build failing on every commit, including `main`                                                                                      | **[V]** check runs on `682c86e`, #127, #128   |
+| 4   | Migrations with missing / UUID names in remote history                                                                                                  | **[V]** `list_migrations`                     |
+| 5   | Dual lockfiles (`bun.lock` + `package-lock.json`)                                                                                                       | **[V]** repo root                             |
+| 6   | Beta server runtime dependency (`nitro 3.0.260603-beta`)                                                                                                | **[V]** `package.json`                        |
+| 7   | Billing E2E not in CI (billing Postgres suite added to CI by PR #126)                                                                                   | **[V]** `quality.yml`                         |
+| 8   | No Prettier check in CI                                                                                                                                 | **[V]** `quality.yml`                         |
+| 9   | Large volume of historical status docs under `docs/` with LinkBooks naming; overlap with this file                                                      | **[V]** `docs/` listing                       |
+| 10  | Client bootstrap bundle ~60 bytes under its budget                                                                                                      | **[V]** `check:bundle`                        |
+| 11  | Clock-dependent unit tests: the test-suite scan found 7 test files reading `new Date()`/`Date.now()`; one failed on `main` 2026-11-29 (fixed in #128)   | **[V]**                                       |
+| 12  | `main` has no branch protection or required checks, yet every push to `main` deploys to production                                                      | **[V]** GitHub API, Vercel deployments        |
+| 13  | Billing fixture's `private.platform_can` grants owner and finance every permission; suites needing the real map must override it (as `billing-11` does) | **[V]** `tests/fixtures/billing/baseline.sql` |
 
 ## 19. Active development work
 
@@ -326,51 +339,22 @@ Open PRs at baseline **[V]**:
 - **[?]** Status of CI on #113, #115, #123, #124 was not inspected.
 - **[V]** Remote DB already contains `real_estate_*` and `nonprofit_*` migrations; **[?]** whether all of PR #115's migrations are on `main` vs only applied remotely.
 
-### PR #126 — detailed status
+### PR #126 — status after rework (2026-11-30)
 
-**Head:** `ab45b90` · **Base:** `main` @ `682c86e` · 4 commits · 3 files · `mergeable_state: unstable` **[V]**
+**Branch:** `feat/platform-feature-catalogue-plan-experience` · `main` merged in (with #127, #128). **Not merged.**
 
-**Files [V]**
+**Delivered [V]**
 
-1. `src/components/platform/PlatformFeatureCatalogue.tsx` (new, read-only UI): search, category/module filters, upcoming toggle, summary metrics, dependency display from `FEATURE_REGISTRY` / `FEATURE_DEPENDENCIES`, links to `/platform/billing` and approvals.
-2. `src/routes/_authenticated/platform.index.tsx`: routes section `features` to the new catalogue.
-3. `supabase/migrations/20261129180000_platform_feature_admin.sql` (new): `platform_set_plan_feature(...)` and `platform_set_feature_rollout(...)`. **Not applied** to the remote DB.
+- Migration `20261130130000_billing_platform_feature_admin.sql` replaces the never-applied `20261129180000_platform_feature_admin.sql` and fixes all seven defects found in discovery (non-existent `plan_code` audit column, duplicate plan-feature RPC, missing owner/finance + rate-limit + lock conventions, direct audit writes, no server-side dependency validation, no rollout read path, `search_path = public`). See §12.
+- Server functions, Zod schemas, plan-feature editor, rollout administration and change history UI (§12).
+- Tests: `tests/integration/billing-11-feature-admin.sql` (75 checks, production permission map, includes kill-switch separation and grants); `src/lib/platform/feature-admin.test.ts` (17 unit tests); `e2e/ui/feature-admin.spec.ts` (12 browser fixtures incl. 375/1280px and axe). Billing Postgres suite added to CI.
 
-**CI on head [V]**
+**CI on `5cc22a4` [V]:** `validate` ✅ (typecheck, lint, 687 vitest files, build, bundle 1,049,940 B), 8 Postgres jobs ✅ (billing: 561 checks), browser fixtures ✅ (110 + 7), both Vercel previews ✅. Cloudflare Workers ❌ (also fails on `main`).
 
-| Check                      | Result                                                                                                                                                              |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `validate`                 | ❌ failure — inherited from `main`: 25 Prettier lint errors plus a clock-dependent unit test, both fixed on `main` by #128 (`378afe3`); #126 needs `main` merged in |
-| Cloudflare Workers build   | ❌ failure — also fails on `main` and on docs-only PRs, so the cause is in the Cloudflare project's setup, not the app code                                         |
-| `postgres` matrix (7 jobs) | ✅                                                                                                                                                                  |
-| `browser-fixtures`         | ✅                                                                                                                                                                  |
-| Vercel previews (both)     | ✅ Ready                                                                                                                                                            |
-| Supabase Preview           | skipped                                                                                                                                                             |
+**Not done / blockers [V]**
 
-**Defects in the migration (verified against live schema) [V]**
-
-1. **Runtime failure:** `platform_set_plan_feature` inserts `platform_billing_audit(actor_user_id, action, plan_code, …)`. The table has no `plan_code` column and `entity_type` is NOT NULL. PL/pgSQL defers column resolution, so `CREATE` succeeds and CI stays green, but every call fails.
-2. **Duplicate write path:** overlaps `platform_draft_plan_limits`. Two ways to change plan limits with different semantics (in-place edit vs fork-from-published).
-3. **Weaker authorization than the existing billing path:** only `require_platform('billing.manage')`; missing the `platform_owner`/`platform_finance` role check, `platform_rate_limit()`, advisory lock, and the finance → `review` approval routing.
-4. **Bypasses the shared audit helper:** writes audit rows directly rather than via `private.platform_log(...)`.
-5. **No server-side dependency validation** (requires/conflicts) for plan feature changes.
-6. **Rollouts:** mode list correctly excludes `killed`, but there is no read RPC for rollout history and the table has no SELECT policy, so the UI cannot display it. No rate limit or lock.
-7. `SET search_path = public` differs from the repository convention `SET search_path TO ''` with fully qualified names.
-
-**Outstanding implementation work**
-
-- Merge `main` (with #128) into the #126 branch and re-run `validate`.
-- Investigate the Cloudflare Workers build (logs not reachable from the agent session) or retire that target.
-- Rework the migration per defects 1–7 (reuse `platform_draft_plan_limits`; add an in-place draft/review edit only if justified; route audit through `platform_log`).
-- Add `platform_list_feature_rollouts` (definer, `features.view`).
-- Plan-feature editor and rollout administration UI with loading/empty/error states.
-- Postgres tests in `test:platform:postgres`: published immutability, unknown feature, negative limit, dependency violation, `killed` rejected, permission denied (`42501`), audit row written.
-- Unit + Playwright fixture coverage.
-
-**Blockers to completion [V]**
-
-- The agent session cannot reach the npm registry, so `npm ci` and every local gate (typecheck, lint, Prettier, vitest, Postgres tests, Playwright, build) cannot run there. _(GitHub push and Vercel `streak-books` access were resolved on 2026-11-29.)_
-- No staging database for pre-merge smoke tests.
+- Migration **not applied** to the hosted project. Merging deploys production code and, very likely, the migration itself (Supabase GitHub integration, §14). Release order: confirm a restore point → validate on staging → merge (or, if auto-deploy is off: apply, verify, then merge).
+- No staging database for authenticated smoke tests (owner/finance sessions with MFA against real RLS).
 
 ## 20. Important architectural decisions
 
@@ -404,11 +388,11 @@ Other records (002–004, 007–012, `docs/decisions.md`) are not yet summarised
 
 ## Unresolved questions (consolidated)
 
-1. Which deployment target serves `streakbooks.com`: Vercel `streak-books`, Vercel `paxaris/streakbooks`, or Cloudflare Workers?
+1. Should `paxaris/streakbooks` and the Cloudflare Workers build be retired, given `app.streakbooks.com` is served by Vercel `streak-books`? What serves the apex `streakbooks.com`?
 2. Where should staging live: a Supabase branch on `qugoaaizclvkzesptovm`, or a separate project (as `docs/ENV_AND_DEPLOYMENT.md` prescribes)?
-3. How are migrations applied to the hosted project today? Should branch protection with required `quality.yml` checks be enabled on `main`?
+3. How are migrations applied to the hosted project today (CLI, dashboard or MCP), and who signs off the restore point?
 4. Is there a parity test between `FEATURE_REGISTRY` and `billing_features`?
-5. What writes `feature_rollouts` today, and how are `killed` rollouts approval-gated?
+5. Should `main` get branch protection with the `quality.yml` jobs required, now that every merge deploys production?
 6. Where is webhook signature verification implemented and tested?
 7. Which lockfile is authoritative (npm vs bun)?
 8. Why does the Cloudflare Workers build fail on every commit, including `main`? Is it still a live target?

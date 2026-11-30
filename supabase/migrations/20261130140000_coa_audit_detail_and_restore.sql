@@ -9,6 +9,16 @@
 --    INSERT/UPDATE/DELETE/TRUNCATE grants (RLS already refused them; this removes the grant
 --    itself, the SEC-09 pattern). Rows are written only by the SECURITY DEFINER trigger.
 -- Additive and idempotent. No data is changed or removed.
+--
+-- Rollback (verified on the full replay: restores the previous audit function byte-for-byte):
+--   DROP TRIGGER IF EXISTS trg_accounts_guard_restore ON public.accounts;
+--   DROP FUNCTION IF EXISTS public.accounts_guard_restore();
+--   DROP INDEX IF EXISTS public.coa_audit_log_account_created_idx;
+--   -- then re-create public.accounts_write_audit() exactly as in
+--   -- 20261022230000_chart_of_accounts_enterprise.sql (code/name/kind/active snapshot), and:
+--   DROP FUNCTION IF EXISTS private.coa_account_snapshot(public.accounts);
+--   The grant revocation (SEC-10) is deliberately not reverted; audit rows written in the new
+--   format stay valid for the old reader (extra keys are ignored).
 
 CREATE OR REPLACE FUNCTION private.coa_account_snapshot(_a public.accounts)
 RETURNS jsonb

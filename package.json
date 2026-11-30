@@ -41,6 +41,7 @@
     "test:ui": "playwright test --config playwright.ui.config.ts",
     "test:workpaper-items:postgres": "node scripts/test-accountant-workpaper-items-postgres.mjs",
     "test:billing:postgres": "node scripts/test-billing-postgres.mjs",
+    "test:security-grants:postgres": "node scripts/test-security-grants-postgres.mjs",
     "check:ui": "node scripts/check-ui-contracts.mjs",
     "audit:ui": "node scripts/check-ui-contracts.mjs --write-audit",
     "check:modules": "node scripts/check-module-permissions.mjs && node scripts/check-module-contracts.mjs && node scripts/check-workspace-adoption.mjs && node scripts/check-empty-state-honesty.mjs && node scripts/check-error-state-retry.mjs",

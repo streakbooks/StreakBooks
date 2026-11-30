@@ -128,11 +128,11 @@ export function FixtureShell() {
   const located = locateAdminPage({ pathname, search });
   const area = located ? areas.find((a) => a.id === located.area.id) : undefined;
   return (
-    <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
-      <aside>
+    <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-4">
+      <aside className="min-w-0">
         <PlatformSidebarNav areas={areas} activeAreaId={area?.id} />
       </aside>
-      <div className="space-y-4 p-4">
+      <div className="min-w-0 space-y-4">
         {area ? (
           <PlatformAreaHeader
             area={area}

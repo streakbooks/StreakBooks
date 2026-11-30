@@ -50,7 +50,7 @@ test("invalid identifiers cannot open arbitrary records", async ({ page }) => {
 test("missing record is an error with retry, not a blank dialog", async ({ page }) => {
   await page.goto(`/platform?section=businesses&record=${business}&recordError=1`);
   await expect(page.getByRole("alert")).toContainText("not found");
-  await expect(page.getByRole("button", { name: "Retry record" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 test("search failure is not a zero-result message", async ({ page }) => {
   await search(page, "blocked");

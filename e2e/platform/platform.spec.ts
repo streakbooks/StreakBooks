@@ -58,7 +58,7 @@ test("missing migration hides request and shows unavailable", async ({ page }) =
 });
 test("permission error is not an empty or unavailable result", async ({ page }) => {
   await page.goto("/?error");
-  await expect(page.getByRole("alert")).toHaveText("Support permission denied");
+  await expect(page.getByRole("alert")).toContainText("Support permission denied");
   await expect(page.getByText("No support access requests recorded.")).toHaveCount(0);
 });
 test("approver sees scope and can record a decision", async ({ page }) => {

@@ -250,3 +250,14 @@ export function parseIndustryDetailSearch(raw: Record<string, unknown>): {
   const tab = raw["tab"];
   return { tab: tab === "features" || tab === "history" ? tab : undefined };
 }
+
+/** A permanent industry code suggested from its name, e.g. "Health clinics" → health_clinics. */
+export function suggestIndustryCode(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 40);
+  return /^[a-z]/.test(slug) ? slug : slug ? `i_${slug}`.slice(0, 40) : "";
+}

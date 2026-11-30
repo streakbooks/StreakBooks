@@ -12,21 +12,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { friendlyAuthError } from "@/lib/auth-helpers";
-import { industryInput, type Industry } from "@/lib/platform/product-catalogue";
+import {
+  industryInput,
+  suggestIndustryCode,
+  type Industry,
+} from "@/lib/platform/product-catalogue";
 import { saveIndustry } from "@/lib/platform/product-catalogue.functions";
 
 const fieldClass =
   "mt-1 flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
-export function suggestIndustryCode(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 40);
-  return /^[a-z]/.test(slug) ? slug : slug ? `i_${slug}`.slice(0, 40) : "";
-}
 
 /**
  * Create an industry, or edit its name, description and order. Status changes are separate,

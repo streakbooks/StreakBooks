@@ -18,7 +18,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { RecordWorkspace } from "@/components/workspace/RecordWorkspace";
-import { Fact, Panel, RecordTabs, recordTabClass } from "@/components/platform/admin-ui";
+import { Fact, Panel, RecordTabs } from "@/components/platform/admin-ui";
+import { recordTabClass } from "@/lib/platform/admin-ui-classes";
 import { getPlatformSubscriptionAdminDetail } from "@/lib/billing/subscription-admin.functions";
 import { getPlatformContext } from "@/lib/platform/platform.functions";
 import { getPlatformSubscriptionHistory } from "@/lib/platform/subscriptions.functions";

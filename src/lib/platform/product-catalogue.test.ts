@@ -9,6 +9,7 @@ import {
   planInclusion,
   previewDependencyIssues,
   ruleChanges,
+  suggestIndustryCode,
   type CatalogueDependency,
 } from "./product-catalogue";
 
@@ -190,5 +191,14 @@ describe("inputs", () => {
       module: undefined,
       availability: undefined,
     });
+  });
+});
+
+describe("industry codes", () => {
+  it("suggests a valid permanent code from a name", () => {
+    expect(suggestIndustryCode("Health clinics")).toBe("health_clinics");
+    expect(suggestIndustryCode("  Café & Bar  ")).toBe("cafe_bar");
+    expect(suggestIndustryCode("3D printing")).toBe("i_3d_printing");
+    expect(suggestIndustryCode("!!!")).toBe("");
   });
 });

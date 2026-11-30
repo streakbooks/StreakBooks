@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -18,6 +19,7 @@ import {
   listChartAccounts,
   mergeChartAccounts,
   previewMergeChartAccounts,
+  restoreChartAccount,
   saveChartAccount,
   suggestChartAccount,
   type ChartAccount,
@@ -87,6 +89,7 @@ export function ChartAccountsPanel({
   const fetchChart = useServerFn(listChartAccounts);
   const fetchAccountingSettings = useServerFn(getOrganisationConfig);
   const archive = useServerFn(archiveChartAccount);
+  const restore = useServerFn(restoreChartAccount);
   const merge = useServerFn(mergeChartAccounts);
   const previewMerge = useServerFn(previewMergeChartAccounts);
   const importRows = useServerFn(importChartAccounts);
@@ -222,6 +225,15 @@ export function ChartAccountsPanel({
     onSuccess: async () => {
       await refresh();
       toast.success("Account archived");
+    },
+    onError: (error) => toast.error(friendlyAuthError(error)),
+  });
+
+  const restoreMutation = useMutation({
+    mutationFn: (accountId: string) => restore({ data: { companyId, accountId } }),
+    onSuccess: async () => {
+      await refresh();
+      toast.success("Account restored");
     },
     onError: (error) => toast.error(friendlyAuthError(error)),
   });
@@ -685,17 +697,20 @@ export function ChartAccountsPanel({
                           }}
                         />
                       ) : (
-                        <span
-                          className="truncate"
-                          title={account.name}
-                          onDoubleClick={() => {
+                        <Link
+                          to="/accounting/accounts/$accountId"
+                          params={{ accountId: account.id }}
+                          className="truncate hover:underline"
+                          title={`Open ${account.name}`}
+                          onDoubleClick={(event: MouseEvent<HTMLAnchorElement>) => {
                             if (canManageAccounts && account.accountKind && !account.isLocked) {
+                              event.preventDefault();
                               setInline({ id: account.id, name: account.name });
                             }
                           }}
                         >
                           {account.name}
-                        </span>
+                        </Link>
                       )}
                       {!account.isActive ? <Badge variant="secondary">Archived</Badge> : null}
                       {account.isSystem ? <Badge variant="outline">System</Badge> : null}
@@ -731,6 +746,22 @@ export function ChartAccountsPanel({
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                            <DropdownMenuItem asChild>
+                              <Link
+                                to="/accounting/accounts/$accountId"
+                                params={{ accountId: account.id }}
+                              >
+                                View details
+                              </Link>
+                            </DropdownMenuItem>
+                            {!account.isActive ? (
+                              <DropdownMenuItem
+                                disabled={restoreMutation.isPending}
+                                onClick={() => restoreMutation.mutate(account.id)}
+                              >
+                                Restore
+                              </DropdownMenuItem>
+                            ) : null}
                             <DropdownMenuItem onClick={() => setEditing(account)}>
                               Edit
                             </DropdownMenuItem>

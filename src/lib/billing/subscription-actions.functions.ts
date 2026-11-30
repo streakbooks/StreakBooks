@@ -658,6 +658,14 @@ export const changePlanFor = createServerOnlyFn(
           }
           const { startUpiSubscriptionMigration } =
             await import("@/lib/billing/upi-migration.server");
+          let customerEmail: string | null = null;
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+            customerEmail = authUser.user?.email?.trim() || null;
+          } catch {
+            customerEmail = null;
+          }
           const started = await startUpiSubscriptionMigration({
             companyId: data.companyId,
             userId: context.userId,
@@ -676,6 +684,7 @@ export const changePlanFor = createServerOnlyFn(
             periodEndIso: unixToIso(inspected.current_end) ?? change.periodEnd,
             chargeAtUnix: inspected.charge_at,
             origin: data.origin,
+            customerEmail,
           });
           return {
             kind: "upgrade",
@@ -929,6 +938,14 @@ export const resumeOrganisationUpiMigration = createServerFn({ method: "POST" })
       await import("@/lib/billing/razorpay-hosted-checkout");
     const { planByCode } = await import("@/lib/billing/pricing");
     const planName = planByCode(migration.toPlanCode)?.name ?? migration.toPlanCode;
+    let email: string | undefined;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+      email = authUser.user?.email?.trim() || undefined;
+    } catch {
+      email = undefined;
+    }
     return {
       checkoutUrl: razorpayHostedCheckoutUrl({
         origin: data.origin,
@@ -937,6 +954,7 @@ export const resumeOrganisationUpiMigration = createServerFn({ method: "POST" })
         successUrl: razorpaySubscriptionReturnUrl(data.origin),
         cancelUrl: `${data.origin}/settings?section=subscription&checkout=cancel`,
         planName,
+        ...(email ? { email } : {}),
       }),
       migrationId: migration.id,
     };

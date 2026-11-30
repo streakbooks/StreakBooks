@@ -57,9 +57,20 @@ jobs:
             "test:firm-access:postgres",
             "test:workflows:postgres",
             "test:tax:master:postgres",
+            "test:tax:gl-review:postgres",
             "test:platform:postgres",
             "test:banking:postgres",
             "test:pos:postgres",
+            "test:nonprofit:postgres",
+            "test:purchase-orders:postgres",
+            "test:documents:postgres",
+            "test:accountant:postgres",
+            "test:correction-approvals:postgres",
+            "test:workpaper-items:postgres",
+            "test:realestate:postgres",
+            "test:security-grants:postgres",
+            "test:full-replay:postgres",
+            "test:billing:postgres",
           ]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

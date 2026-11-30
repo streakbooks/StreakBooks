@@ -32,6 +32,10 @@ export default defineConfig({
         "@/lib/messaging/messaging.functions",
         "@/lib/firm/firm-assignments.functions",
       ].map((find) => ({ find, replacement: path.resolve(import.meta.dirname, "functions.ts") })),
+      {
+        find: "@/lib/platform/feature-admin.functions",
+        replacement: path.resolve(import.meta.dirname, "feature-admin-functions.ts"),
+      },
       ...[
         "@/components/accounting/CashClassificationPanel",
         "@/components/accounting/DeferralsPanel",

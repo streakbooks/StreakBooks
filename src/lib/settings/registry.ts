@@ -107,6 +107,15 @@ export const categoryMeta: CategoryMeta[] = [
     availability: "partial",
   },
   {
+    id: "nonprofit",
+    label: "Nonprofit fund accounting",
+    description:
+      "Manage the accounting framework, country and ledger accounts for nonprofit transactions.",
+    synonyms: ["fund accounting", "donations", "grants", "restricted funds"],
+    moduleLinks: [{ label: "Fund accounting setup", to: "/nonprofit/settings" }],
+    availability: "partial",
+  },
+  {
     id: "pos",
     label: "Point of Sale",
     description:
@@ -314,11 +323,8 @@ export const categoryMeta: CategoryMeta[] = [
   },
 ];
 
-export function resolveSettingsCategory(value: unknown): SettingsCategory {
-  return typeof value === "string" && SETTINGS_CATEGORIES.includes(value as SettingsCategory)
-    ? (value as SettingsCategory)
-    : "overview";
-}
+// Lives in ./categories so route search parsing does not load the Zod settings schemas.
+export { resolveSettingsCategory } from "./categories";
 
 export const searchSynonyms: Record<string, SettingsCategory[]> = {
   vat: ["tax"],

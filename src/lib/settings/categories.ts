@@ -9,6 +9,7 @@ export const SETTINGS_CATEGORIES = [
   "purchases",
   "banking",
   "pos",
+  "nonprofit",
   "dimensions",
   "tax",
   "products",
@@ -39,4 +40,11 @@ export function assertSettingsCategory(value: unknown): SettingsCategory {
     throw new Error("Unknown settings category");
   }
   return value as SettingsCategory;
+}
+
+/** Unknown or missing section values fall back to the Settings overview. */
+export function resolveSettingsCategory(value: unknown): SettingsCategory {
+  return typeof value === "string" && SETTINGS_CATEGORIES.includes(value as SettingsCategory)
+    ? (value as SettingsCategory)
+    : "overview";
 }

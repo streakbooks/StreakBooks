@@ -18,7 +18,20 @@ import {
 import { isMissingRpcError, postJournal } from "@/lib/accounting/posting-engine";
 import type { MergePlan } from "@/lib/accounting/account-merge";
 import { fiscalYearContaining, todayIso } from "@/lib/accounting/fiscal-year";
-import { fetchLedgerBalances, loadCompanyMeta, type Sb } from "@/lib/accounting/ledger-data";
+import {
+  fetchAccountBalanceAsOf,
+  fetchAccountTransactionsPage,
+  fetchLedgerBalances,
+  loadCompanyMeta,
+  type AccountTxnPageRow,
+  type Sb,
+} from "@/lib/accounting/ledger-data";
+import {
+  auditChanges,
+  isCoaAuditAction,
+  toSnapshot,
+  type CoaAuditEntry,
+} from "@/lib/accounting/chart-audit";
 
 export type ChartAccount = {
   id: string;
@@ -400,6 +413,281 @@ export const suggestChartAccount = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     return { suggestions: suggestAccountFromDescription(data.description) };
   });
+
+export type ChartAccountRef = { id: string; code: string; name: string; isActive: boolean };
+
+export type ChartAccountDetail = {
+  account: ChartAccount;
+  archivedAt: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  parent: ChartAccountRef | null;
+  children: ChartAccountRef[];
+  taxCodeName: string | null;
+  baseCurrency: string;
+  balanceMinor: number;
+  fiscalYear: { start: string; end: string };
+  history: CoaAuditEntry[];
+  historyTruncated: boolean;
+};
+
+const HISTORY_LIMIT = 100;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** One account with its hierarchy, balance and full audit history (members only). */
+export const getChartAccountDetail = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { companyId: string; accountId: string }) => ({
+    companyId: assertUuid(input.companyId),
+    accountId: assertUuid(input.accountId, "account"),
+  }))
+  .handler(async ({ data, context }): Promise<ChartAccountDetail> => {
+    await assertCompanyMember(context.supabase, data.companyId);
+    const sb = context.supabase as unknown as Sb;
+    const { data: row, error } = await context.supabase
+      .from("accounts" as never)
+      .select(`${ACCOUNT_COLUMNS}, archived_at, created_at, updated_at` as never)
+      .eq("company_id" as never, data.companyId as never)
+      .eq("id" as never, data.accountId as never)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("Account was not found.");
+    const raw = record(row);
+    const meta = await loadCompanyMeta(sb, data.companyId);
+    const fy = fiscalYearContaining(todayIso(), meta.fyEndMonth, meta.fyEndDay);
+    const parentId = text(raw, "parent_id");
+    const taxCodeId = text(raw, "default_tax_code_id");
+
+    const [totals, balance, related, taxCode, audit] = await Promise.all([
+      accountTotals(context.supabase, data.companyId, data.accountId),
+      fetchAccountBalanceAsOf(sb, data.companyId, meta.baseCurrency, data.accountId, todayIso()),
+      context.supabase
+        .from("accounts" as never)
+        .select("id, code, name, is_active, parent_id" as never)
+        .eq("company_id" as never, data.companyId as never)
+        .or(
+          (parentId
+            ? `parent_id.eq.${data.accountId},id.eq.${parentId}`
+            : `parent_id.eq.${data.accountId}`) as never,
+        )
+        .order("code" as never),
+      taxCodeId
+        ? context.supabase
+            .from("tax_codes" as never)
+            .select("name" as never)
+            .eq("company_id" as never, data.companyId as never)
+            .eq("id" as never, taxCodeId as never)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      context.supabase
+        .from("coa_audit_log" as never)
+        .select("id, action, actor_id, old_values, new_values, created_at" as never)
+        .eq("company_id" as never, data.companyId as never)
+        .eq("account_id" as never, data.accountId as never)
+        .order("created_at" as never, { ascending: false } as never)
+        .limit(HISTORY_LIMIT + 1),
+    ]);
+    if (related.error) throw new Error(related.error.message);
+    if (audit.error) throw new Error(audit.error.message);
+
+    const refs = records(related.data).map((r) => ({
+      id: text(r, "id"),
+      code: text(r, "code"),
+      name: text(r, "name"),
+      isActive: flag(r, "is_active"),
+      parentId: text(r, "parent_id"),
+    }));
+    const toRef = ({ id, code, name, isActive }: (typeof refs)[number]): ChartAccountRef => ({
+      id,
+      code,
+      name,
+      isActive,
+    });
+    const parent = refs.find((r) => r.id === parentId);
+    const auditRows = records(audit.data);
+    const actorIds = [...new Set(auditRows.map((r) => text(r, "actor_id")).filter(Boolean))];
+    const actors = await actorNames(context.supabase, actorIds);
+
+    // Parent ids in history resolve against accounts this member can already see.
+    const historyParentIds = new Set<string>();
+    for (const r of auditRows) {
+      for (const side of ["old_values", "new_values"]) {
+        const value = toSnapshot(r[side])?.["parent_id"];
+        if (typeof value === "string") historyParentIds.add(value);
+      }
+    }
+    const labels = await accountLabels(context.supabase, data.companyId, [...historyParentIds]);
+    if (taxCodeId && record(taxCode.data)["name"]) {
+      labels.set(taxCodeId, text(record(taxCode.data), "name"));
+    }
+
+    const history: CoaAuditEntry[] = auditRows.slice(0, HISTORY_LIMIT).map((r) => {
+      const action = text(r, "action");
+      const actorId = text(r, "actor_id");
+      return {
+        id: text(r, "id"),
+        action: isCoaAuditAction(action) ? action : "UPDATE",
+        actorName: actorId ? (actors.get(actorId) ?? "A team member") : "System",
+        createdAt: text(r, "created_at"),
+        changes: auditChanges(toSnapshot(r["old_values"]), toSnapshot(r["new_values"]), (_f, id) =>
+          labels.get(id),
+        ),
+      };
+    });
+
+    return {
+      account: toChartAccount(raw, totals),
+      archivedAt: text(raw, "archived_at") || null,
+      createdAt: text(raw, "created_at") || null,
+      updatedAt: text(raw, "updated_at") || null,
+      parent: parent ? toRef(parent) : null,
+      children: refs.filter((r) => r.parentId === data.accountId).map(toRef),
+      taxCodeName: taxCodeId ? text(record(taxCode.data), "name") || null : null,
+      baseCurrency: meta.baseCurrency,
+      balanceMinor: Number(balance),
+      fiscalYear: { start: fy.start, end: fy.end },
+      history,
+      historyTruncated: auditRows.length > HISTORY_LIMIT,
+    };
+  });
+
+export type ChartAccountActivityRow = {
+  lineId: string;
+  journalId: string;
+  journalNumber: number;
+  date: string;
+  memo: string;
+  description: string;
+  sourceType: string;
+  debitMinor: number;
+  creditMinor: number;
+  runningBalanceMinor: number;
+};
+
+/** A page of posted lines on one account, with SQL-computed opening and running balances. */
+export const getChartAccountActivity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: { companyId: string; accountId: string; from: string; to: string; page?: number }) => {
+      if (!ISO_DATE.test(input.from) || !ISO_DATE.test(input.to)) {
+        throw new Error("Choose a valid date range.");
+      }
+      if (input.from > input.to) throw new Error("The start date must be before the end date.");
+      const page = Number.isInteger(input.page) && (input.page ?? 0) >= 0 ? input.page! : 0;
+      if (page > 10_000) throw new Error("That page is out of range.");
+      return {
+        companyId: assertUuid(input.companyId),
+        accountId: assertUuid(input.accountId, "account"),
+        from: input.from,
+        to: input.to,
+        page,
+      };
+    },
+  )
+  .handler(async ({ data, context }) => {
+    await assertCompanyMember(context.supabase, data.companyId);
+    const sb = context.supabase as unknown as Sb;
+    const meta = await loadCompanyMeta(sb, data.companyId);
+    const pageSize = 25;
+    const result = await fetchAccountTransactionsPage(sb, data.companyId, meta.baseCurrency, {
+      accountId: data.accountId,
+      from: data.from,
+      to: data.to,
+      limit: pageSize,
+      offset: data.page * pageSize,
+    });
+    return {
+      openingBalanceMinor: Number(result.opening_balance_minor),
+      closingBalanceMinor: Number(result.closing_balance_minor),
+      totalCount: result.total_count,
+      page: data.page,
+      pageSize,
+      rows: result.rows.map(toActivityRow),
+    };
+  });
+
+function toActivityRow(r: AccountTxnPageRow): ChartAccountActivityRow {
+  return {
+    lineId: r.line_id,
+    journalId: r.journal_id,
+    journalNumber: r.journal_number,
+    date: r.journal_date,
+    memo: r.memo ?? "",
+    description: r.description ?? "",
+    sourceType: r.source_type,
+    debitMinor: Number(r.debit_minor),
+    creditMinor: Number(r.credit_minor),
+    runningBalanceMinor: Number(r.running_balance_minor),
+  };
+}
+
+/** Reactivates an archived account. The database refuses it while the parent is archived. */
+export const restoreChartAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { companyId: string; accountId: string }) => ({
+    companyId: assertUuid(input.companyId),
+    accountId: assertUuid(input.accountId, "account"),
+  }))
+  .handler(async ({ data, context }) => {
+    await assertCompanyPermission(context.supabase, data.companyId, "accounts.manage");
+    const account = await loadAccount(context.supabase, data.companyId, data.accountId);
+    if (account.isActive) throw new Error("This account is already active.");
+    const { data: updated, error } = await context.supabase
+      .from("accounts" as never)
+      .update({ is_active: true, updated_by: context.userId } as never)
+      .eq("id" as never, data.accountId as never)
+      .eq("company_id" as never, data.companyId as never)
+      .eq("is_active" as never, false as never)
+      .select("id" as never);
+    if (error) throw new Error(restoreError(error.message));
+    if (records(updated).length === 0) {
+      throw new Error("The account could not be restored. Refresh and try again.");
+    }
+    return { ok: true as const };
+  });
+
+function restoreError(message: string): string {
+  if (message.includes("Restore blocked")) {
+    return "Restore the parent account first: this account sits under an archived parent.";
+  }
+  return accountWriteError(message);
+}
+
+async function actorNames(
+  supabase: Parameters<typeof assertCompanyMember>[0],
+  ids: string[],
+): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  if (ids.length === 0) return names;
+  const { data, error } = await supabase
+    .from("profiles" as never)
+    .select("id, full_name, email" as never)
+    .in("id" as never, ids as never);
+  // Profiles outside the member's visibility are shown as "A team member", never as an id.
+  if (error) return names;
+  for (const r of records(data)) {
+    const label = text(r, "full_name") || text(r, "email");
+    if (label) names.set(text(r, "id"), label);
+  }
+  return names;
+}
+
+async function accountLabels(
+  supabase: Parameters<typeof assertCompanyMember>[0],
+  companyId: string,
+  ids: string[],
+): Promise<Map<string, string>> {
+  const labels = new Map<string, string>();
+  if (ids.length === 0) return labels;
+  const { data, error } = await supabase
+    .from("accounts" as never)
+    .select("id, code, name" as never)
+    .eq("company_id" as never, companyId as never)
+    .in("id" as never, ids as never);
+  if (error) throw new Error(error.message);
+  for (const r of records(data)) labels.set(text(r, "id"), `${text(r, "code")} ${text(r, "name")}`);
+  return labels;
+}
 
 async function loadAccount(
   supabase: Parameters<typeof assertCompanyMember>[0],

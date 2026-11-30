@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { parseSettingsSearch } from "@/lib/settings/search";
+import { parseSettingsSearch } from "@/lib/settings/search-params";
 
 import { SettingsPage } from "@/screens/settings";
 

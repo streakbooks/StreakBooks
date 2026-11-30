@@ -11,6 +11,8 @@ function AutomationPage() {
   const navigate = Route.useNavigate();
   return (
     <PlatformAutomation
+      key={search.module}
+      embedded
       {...search}
       onOpen={(item) => void navigate({ search: { ...search, item } })}
       onClose={() => void navigate({ search: { ...search, item: undefined }, replace: true })}

@@ -48,7 +48,17 @@ const required = [
   ["src/routes/_authenticated/files.tsx", ['to="/files"', "folder: folder.id", "file: f.id"]],
   ["src/routes/_authenticated/notifications.tsx", ['to="/notifications"', "href={path}"]],
   ["src/components/platform/PlatformOverview.tsx", ['to="/platform"']],
-  ["src/routes/_authenticated/platform.tsx", ['to="/platform"']],
+  ["src/routes/_authenticated/platform.tsx", ["<PlatformSidebarNav", "<PlatformAreaHeader"]],
+  [
+    "src/components/platform/PlatformAreaNav.tsx",
+    [
+      'to="/platform"',
+      'to="/platform/billing"',
+      'to="/platform/operations"',
+      'to="/platform/automation"',
+      "aria-current",
+    ],
+  ],
   ["src/lib/navigation/native-tab.ts", ["handleNativeTabKeyDown", "nativeTabLinkClass"]],
 ];
 for (const [file, markers] of required) {

@@ -11,6 +11,8 @@ function OperationsPage() {
   const navigate = Route.useNavigate();
   return (
     <PlatformOperations
+      key={search.module}
+      embedded
       {...search}
       onOpen={(item) => void navigate({ search: { ...search, item } })}
       onModule={(module) => void navigate({ search: { module } })}

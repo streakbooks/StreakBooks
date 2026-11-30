@@ -38,6 +38,7 @@ export function PlatformOperations({
   onOpen,
   onModule,
   onClose,
+  embedded = false,
 }: {
   module: OpsModule;
   item?: string | undefined;
@@ -45,6 +46,8 @@ export function PlatformOperations({
   onOpen: (id: string) => void;
   onModule: (module: OpsModule) => void;
   onClose: () => void;
+  /** Inside the Platform Admin shell, area tabs replace the workspace switcher. */
+  embedded?: boolean;
 }) {
   const load = useServerFn(getOpsContext);
   const list = useServerFn(listOps);
@@ -88,12 +91,18 @@ export function PlatformOperations({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Operations workspace</h1>
+        <h1 className="text-2xl font-semibold">
+          {embedded ? labels[module] : "Operations workspace"}
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Customer support and platform change history · {viewerTimeZone()}
         </p>
       </div>
-      <nav aria-label="Operations workspaces" className="flex flex-wrap gap-2 border-b pb-3">
+      <nav
+        aria-label="Operations workspaces"
+        hidden={embedded}
+        className="flex flex-wrap gap-2 border-b pb-3"
+      >
         {context.data?.modules.map((m) => (
           <Button
             key={m.key}
@@ -113,7 +122,10 @@ export function PlatformOperations({
       </nav>
       {!access ? (
         <div role="alert" className="rounded-lg border p-6">
-          Your role cannot open {labels[module]}. Choose an authorized workspace above.
+          Your role cannot open {labels[module]}.{" "}
+          {embedded
+            ? "Choose another page you are authorised to use."
+            : "Choose an authorized workspace above."}
         </div>
       ) : (
         <>

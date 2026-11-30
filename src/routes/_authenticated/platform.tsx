@@ -1,26 +1,10 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  Activity,
-  ArrowLeft,
-  Bell,
-  Blocks,
-  Building2,
-  CreditCard,
-  LayoutDashboard,
-  LogOut,
-  Plug,
-  ScrollText,
-  Settings2,
-  ShieldCheck,
-  SlidersHorizontal,
-  Users,
-  Workflow,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { ArrowLeft, LogOut, ShieldCheck } from "lucide-react";
 import { getPlatformContext } from "@/lib/platform/platform.functions";
-import { visibleSections } from "@/lib/platform/catalog";
+import { locateAdminPage, visibleAreas } from "@/lib/platform/admin-areas";
+import { PlatformAreaHeader, PlatformSidebarNav } from "@/components/platform/PlatformAreaNav";
 import { PlatformSearch } from "@/components/platform/PlatformSearch";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { Button } from "@/components/ui/button";
@@ -31,36 +15,6 @@ export const Route = createFileRoute("/_authenticated/platform")({
   head: () => ({ meta: [{ title: "Platform Control Centre — StreakBooks" }] }),
 });
 
-const sectionIcons: Record<string, LucideIcon> = {
-  overview: LayoutDashboard,
-  businesses: Building2,
-  firms: Building2,
-  users: Users,
-  roles: ShieldCheck,
-  subscriptions: CreditCard,
-  billing: CreditCard,
-  accounting: Settings2,
-  features: Blocks,
-  integrations: Plug,
-  api: Workflow,
-  monitoring: Activity,
-  audit: ScrollText,
-  support: Users,
-  notifications: Bell,
-  settings: Settings2,
-  approvals: ShieldCheck,
-};
-
-const navigationGroups = [
-  { label: "WORKSPACE", ids: ["overview", "businesses", "firms", "users"] },
-  { label: "ACCESS & PRODUCT", ids: ["roles", "features", "integrations", "api"] },
-  { label: "COMMERCE", ids: ["subscriptions", "billing"] },
-  {
-    label: "OPERATIONS",
-    ids: ["accounting", "monitoring", "support", "notifications", "audit", "approvals", "settings"],
-  },
-] as const;
-
 function PlatformLayout() {
   const load = useServerFn(getPlatformContext);
   const cache = useQueryClient();
@@ -70,19 +24,8 @@ function PlatformLayout() {
     retry: false,
     staleTime: 30000,
   });
-  const inAutomation = useRouterState({
-    select: (s) =>
-      s.location.pathname === "/platform/automation" ||
-      s.location.pathname.startsWith("/platform/automation/"),
-  });
-  const inOperations = useRouterState({
-    select: (s) =>
-      s.location.pathname === "/platform/operations" ||
-      s.location.pathname.startsWith("/platform/operations/"),
-  });
-  const section = useRouterState({
-    select: (s) => (s.location.search as { section?: string }).section ?? "overview",
-  });
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
 
   if (query.isPending) {
     return (
@@ -121,13 +64,10 @@ function PlatformLayout() {
     );
   }
 
-  const allowed = visibleSections(query.data.permissions);
-  const sectionLinks = navigationGroups
-    .map((group) => ({
-      ...group,
-      items: allowed.filter(([id]) => (group.ids as readonly string[]).includes(id)),
-    }))
-    .filter((group) => group.items.length > 0);
+  const areas = visibleAreas(query.data.permissions);
+  const located = locateAdminPage({ pathname, search });
+  const activeArea = located ? areas.find((area) => area.id === located.area.id) : undefined;
+  const activePage = activeArea?.pages.find((page) => page.id === located?.page.id);
 
   return (
     <div className="min-h-screen bg-muted/30 text-foreground">
@@ -160,71 +100,7 @@ function PlatformLayout() {
           </div>
         </div>
 
-        <nav
-          aria-label="Platform navigation"
-          className="flex gap-1 overflow-x-auto px-3 py-3 lg:flex-1 lg:flex-col lg:overflow-y-auto"
-        >
-          {query.data.permissions.some((p) =>
-            ["support.view", "businesses.view", "settings.view"].includes(p),
-          ) ? (
-            <Link
-              to="/platform/operations"
-              search={{
-                module: query.data.permissions.includes("support.view")
-                  ? "cases"
-                  : query.data.permissions.includes("businesses.view")
-                    ? "segments"
-                    : "releases",
-              }}
-              aria-current={inOperations ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${inOperations ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-sm" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"}`}
-            >
-              <Activity className="size-4" /> Operations workspace
-            </Link>
-          ) : null}
-          {query.data.permissions.some((p) =>
-            ["settings.view", "monitoring.view", "notifications.view"].includes(p),
-          ) ? (
-            <Link
-              to="/platform/automation"
-              search={{
-                module: query.data.permissions.some((p) =>
-                  ["settings.view", "monitoring.view"].includes(p),
-                )
-                  ? "jobs"
-                  : "rules",
-              }}
-              aria-current={inAutomation ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${inAutomation ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-sm" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"}`}
-            >
-              <Workflow className="size-4" /> Jobs and alerts
-            </Link>
-          ) : null}
-
-          {sectionLinks.map((group) => (
-            <div key={group.label} className="min-w-max pt-4 first:pt-1 lg:min-w-0">
-              <p className="hidden px-3 pb-2 text-[10px] font-semibold tracking-[0.16em] text-sidebar-foreground/40 lg:block">
-                {group.label}
-              </p>
-              {group.items.map(([id, label]) => {
-                const Icon = sectionIcons[id] ?? Blocks;
-                const active = !inOperations && !inAutomation && section === id;
-                return (
-                  <Link
-                    key={id}
-                    to="/platform"
-                    search={{ section: id }}
-                    aria-current={active ? "page" : undefined}
-                    className={`relative flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${active ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-sm before:absolute before:bottom-2 before:left-0 before:top-2 before:w-[3px] before:rounded-r-full before:bg-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"}`}
-                  >
-                    <Icon className="size-4 shrink-0 opacity-80" />
-                    <span>{label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
+        <PlatformSidebarNav areas={areas} activeAreaId={activeArea?.id} />
 
         <div className="hidden border-t border-sidebar-border p-4 lg:block">
           <p className="text-[11px] leading-relaxed text-sidebar-foreground/50">
@@ -282,6 +158,7 @@ function PlatformLayout() {
           tabIndex={-1}
           className="mx-auto max-w-[1680px] space-y-6 p-4 outline-none md:p-7 xl:p-8"
         >
+          {activeArea ? <PlatformAreaHeader area={activeArea} activePage={activePage} /> : null}
           <Outlet />
         </main>
       </div>

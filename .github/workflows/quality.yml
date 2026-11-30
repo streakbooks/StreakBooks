@@ -99,5 +99,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
       - run: npm run test:banking:ui
+      - run: npm run test:platform
       - name: Scope of browser evidence
         run: echo "These are isolated UI fixtures. Real Auth/RLS and hosted staging acceptance remain separate gates."

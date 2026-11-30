@@ -242,7 +242,8 @@ BEGIN
         FROM public.billing_features f
     ), '[]'::jsonb),
     'activePlans', coalesce((
-      SELECT jsonb_agg(jsonb_build_object('code', bp.code, 'name', bp.name) ORDER BY bp.sort_order, bp.code)
+      SELECT jsonb_agg(jsonb_build_object('code', bp.code, 'name', bp.name, 'pricingSource', bp.pricing_source)
+        ORDER BY bp.sort_order, bp.code)
         FROM public.billing_plans bp
        WHERE bp.is_active
     ), '[]'::jsonb),

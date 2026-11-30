@@ -25,6 +25,10 @@ export default defineConfig({
         replacement: path.resolve(import.meta.dirname, "subscription-functions.ts"),
       },
       {
+        find: "@/lib/billing/platform-commerce.functions",
+        replacement: path.resolve(import.meta.dirname, "subscription-functions.ts"),
+      },
+      {
         find: "@/lib/billing/subscription-lifecycle.functions",
         replacement: path.resolve(import.meta.dirname, "subscription-functions.ts"),
       },

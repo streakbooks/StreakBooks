@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { canWithdrawCancellation, cancellationOptions } from "@/lib/billing/platform-commerce";
 
 /**
  * Platform subscription console: URL state, row shape and the lifecycle actions
@@ -138,7 +139,7 @@ export type SubscriptionHistory = {
   }[];
   usage: { metric: string; periodStart: string; quantity: number }[];
   features: { key: string; label: string }[];
-  activePlans: { code: string; name: string }[];
+  activePlans: { code: string; name: string; pricingSource?: string }[];
   billingVisible: boolean;
   payments:
     | {
@@ -231,6 +232,9 @@ export const providerLabels: Record<SubscriptionProvider, string> = {
 };
 
 export type SubscriptionAction =
+  | "change-plan"
+  | "cancel"
+  | "withdraw-cancellation"
   | "extend-trial"
   | "start-trial"
   | "end-trial"
@@ -243,6 +247,8 @@ export type SubscriptionAction =
 export type ActionSubject = {
   status: string;
   provider: string;
+  providerSubscriptionId?: string | null;
+  cancelAtPeriodEnd?: boolean | null;
 };
 
 /**
@@ -252,7 +258,10 @@ export type ActionSubject = {
  * - suspend/reactivate: platform_pause_subscription / platform_resume_subscription
  *   (no-card only; card subscriptions are paused at the provider);
  * - complimentary: platform_grant/revoke_subscription_access;
- * - limits: platform_set_entitlement_limit.
+ * - limits: platform_set_entitlement_limit;
+ * - plan change: platform_change_trial_plan (no-card trials only);
+ * - cancel / withdraw: platform_cancel_subscription / platform_reverse_cancellation
+ *   (provider subscriptions only at period end, through the provider; Razorpay is final).
  * All of these RPCs require billing.manage.
  */
 export function availableActions(
@@ -263,6 +272,15 @@ export function availableActions(
   if (!subject || !permissions.includes("billing.manage")) return [];
   const manual = subject.provider === "none";
   const actions: SubscriptionAction[] = [];
+  const cancellation = {
+    status: subject.status,
+    provider: subject.provider,
+    providerSubscriptionId: subject.providerSubscriptionId ?? null,
+    cancelAtPeriodEnd: subject.cancelAtPeriodEnd ?? false,
+  };
+  if (manual && subject.status === "trialing" && !subject.cancelAtPeriodEnd) {
+    actions.push("change-plan");
+  }
   if (manual && subject.status === "trialing") actions.push("extend-trial", "end-trial");
   if (manual && (subject.status === "expired" || subject.status === "cancelled")) {
     actions.push("start-trial");
@@ -273,6 +291,8 @@ export function availableActions(
   if (subject.status === "paused") actions.push("reactivate");
   actions.push(hasActiveGrant ? "revoke-complimentary" : "grant-complimentary");
   actions.push("set-limit");
+  if (cancellationOptions(cancellation).length > 0) actions.push("cancel");
+  if (canWithdrawCancellation(cancellation)) actions.push("withdraw-cancellation");
   return actions;
 }
 

@@ -15,8 +15,14 @@ import {
   pauseSubscription,
   resumeSubscription,
 } from "@/lib/billing/subscription-lifecycle.functions";
-import { formatDay } from "@/lib/platform/subscription-format";
+import { formatDay, formatMoney } from "@/lib/platform/subscription-format";
 import type { SubscriptionAction } from "@/lib/platform/subscriptions";
+import {
+  platformCancelSubscription,
+  platformChangeTrialPlan,
+  platformReverseCancellation,
+} from "@/lib/billing/platform-commerce.functions";
+import { cancellationOptions, type CancellationSubject } from "@/lib/billing/platform-commerce";
 
 const fieldClass =
   "mt-1 flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -25,6 +31,25 @@ const copy: Record<
   SubscriptionAction,
   { title: string; description: string; confirm: string; destructive?: boolean }
 > = {
+  "change-plan": {
+    title: "Change trial plan",
+    description:
+      "Moves the no-card trial to another plan or billing period now. Access follows the new plan immediately; the price shown is what the customer pays when they subscribe.",
+    confirm: "Change plan",
+  },
+  cancel: {
+    title: "Cancel subscription",
+    description:
+      "Ends the subscription. Records stay available to the customer to view and export.",
+    confirm: "Cancel subscription",
+    destructive: true,
+  },
+  "withdraw-cancellation": {
+    title: "Withdraw cancellation",
+    description:
+      "Keeps the subscription running. Stripe subscriptions are updated at Stripe before this is recorded.",
+    confirm: "Keep subscription",
+  },
   "extend-trial": {
     title: "Extend trial",
     description:
@@ -99,6 +124,7 @@ export function SubscriptionActionDialog({
   plans,
   features,
   paidOverlap,
+  subject,
   onClose,
   onDone,
 }: {
@@ -106,9 +132,10 @@ export function SubscriptionActionDialog({
   companyId: string;
   companyName: string;
   currentPlanCode: string | null;
-  plans: { code: string; name: string }[];
+  plans: { code: string; name: string; pricingSource?: string }[];
   features: { key: string; label: string }[];
   paidOverlap: boolean;
+  subject: (CancellationSubject & { billingInterval: string | null }) | null;
   onClose: () => void;
   onDone: (result: ActionResult) => void;
 }) {
@@ -119,6 +146,15 @@ export function SubscriptionActionDialog({
   const setLimit = useServerFn(setPlatformEntitlementLimit);
   const pause = useServerFn(pauseSubscription);
   const resume = useServerFn(resumeSubscription);
+  const cancel = useServerFn(platformCancelSubscription);
+  const withdraw = useServerFn(platformReverseCancellation);
+  const changePlan = useServerFn(platformChangeTrialPlan);
+  const timings = cancellationOptions(subject);
+  const [timing, setTiming] = useState<"period_end" | "now">("period_end");
+  const [interval, setInterval] = useState<"month" | "year">(
+    subject?.billingInterval === "year" ? "year" : "month",
+  );
+  const saleable = plans.filter((p) => !p.pricingSource || p.pricingSource === "price_book");
 
   const [reason, setReason] = useState("");
   const [notes, setNotes] = useState("");
@@ -153,6 +189,10 @@ export function SubscriptionActionDialog({
         return "Confirm that the provider subscription keeps charging separately.";
       }
     }
+    if (current === "change-plan" && !planCode) return "Choose a plan.";
+    if (current === "cancel" && !timings.includes(timing)) {
+      return "This subscription cannot be cancelled that way.";
+    }
     if (current === "set-limit") {
       if (!feature) return "Choose a feature.";
       if (!/^\d+$/.test(limit)) return "Enter the limit as a whole number.";
@@ -173,6 +213,31 @@ export function SubscriptionActionDialog({
     try {
       let message = "";
       switch (current) {
+        case "change-plan": {
+          const result = await changePlan({
+            data: { companyId, planCode, interval, reason: why },
+          });
+          message = `Trial moved to ${result.planName}, ${result.interval === "year" ? "yearly" : "monthly"} at ${formatMoney(result.amountMinor, result.currency)}.`;
+          break;
+        }
+        case "cancel": {
+          const result = await cancel({ data: { companyId, timing, reason: why } });
+          const by =
+            result.provider === "razorpay"
+              ? " Razorpay confirmed it."
+              : result.provider === "stripe"
+                ? " Stripe confirmed it."
+                : "";
+          message =
+            result.status === "effective"
+              ? "Subscription cancelled."
+              : `Cancellation scheduled for ${formatDay(result.effectiveAt)}.${by}`;
+          break;
+        }
+        case "withdraw-cancellation":
+          await withdraw({ data: { companyId, reason: why } });
+          message = "Cancellation withdrawn. The subscription continues.";
+          break;
         case "extend-trial":
         case "start-trial": {
           const result = await extend({
@@ -254,6 +319,72 @@ export function SubscriptionActionDialog({
       onConfirm={submit}
     >
       <div className="grid gap-3 text-sm">
+        {current === "change-plan" ? (
+          <>
+            <label>
+              New plan
+              <select
+                className={fieldClass}
+                value={planCode}
+                onChange={(event) => setPlanCode(event.target.value)}
+              >
+                {/* lookup-fixed-enum: Price-book plans returned with the subscription record. */}
+                {saleable.map((plan) => (
+                  <option key={plan.code} value={plan.code}>
+                    {plan.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Billing period
+              <select
+                className={fieldClass}
+                value={interval}
+                onChange={(event) => setInterval(event.target.value === "year" ? "year" : "month")}
+              >
+                <option value="month">Monthly</option>
+                <option value="year">Yearly</option>
+              </select>
+            </label>
+            <p className="text-xs text-muted-foreground">
+              The price comes from the published price book for this customer&apos;s country. The
+              server refuses plans that are not on sale there.
+            </p>
+          </>
+        ) : null}
+        {current === "cancel" ? (
+          <fieldset className="grid gap-2">
+            <legend className="mb-1">When should it end?</legend>
+            {timings.map((option) => (
+              <label key={option} className="flex items-start gap-2">
+                <input
+                  type="radio"
+                  name="cancel-timing"
+                  className="mt-1"
+                  checked={timing === option}
+                  onChange={() => setTiming(option)}
+                />
+                <span>
+                  {option === "now"
+                    ? "Now. Paid features stop immediately."
+                    : "At the end of the current period. The customer keeps access until then."}
+                </span>
+              </label>
+            ))}
+            {subject?.provider === "razorpay" ? (
+              <p className="rounded-md border border-warning/40 bg-warning-soft p-2 text-xs">
+                Razorpay cancels the subscription at the end of the cycle and the cancellation
+                cannot be undone. The customer would need to subscribe again.
+              </p>
+            ) : subject?.provider === "stripe" ? (
+              <p className="text-xs text-muted-foreground">
+                Stripe is asked to cancel at the period end first; nothing is recorded unless Stripe
+                accepts. Refunds for money already collected are handled under Billing.
+              </p>
+            ) : null}
+          </fieldset>
+        ) : null}
         {current === "extend-trial" || current === "start-trial" ? (
           <label>
             {current === "start-trial" ? "Trial length (days)" : "Add days"}
@@ -371,7 +502,10 @@ export function SubscriptionActionDialog({
         {current !== "suspend" &&
         current !== "reactivate" &&
         current !== "end-trial" &&
-        current !== "revoke-complimentary" ? (
+        current !== "revoke-complimentary" &&
+        current !== "cancel" &&
+        current !== "withdraw-cancellation" &&
+        current !== "change-plan" ? (
           <label>
             Internal notes (optional)
             <Textarea

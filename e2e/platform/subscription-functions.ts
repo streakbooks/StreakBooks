@@ -36,7 +36,7 @@ const subs: Sub[] = params.has("nosubs")
         countryCode: "GB",
         planCode: "growth",
         status: "active",
-        provider: "stripe",
+        provider: params.has("razorpay") ? "razorpay" : "stripe",
         providerSubscriptionId: "sub_acme_123",
         billingInterval: "month",
         currency: "GBP",
@@ -86,9 +86,14 @@ const subs: Sub[] = params.has("nosubs")
       },
     ];
 const plans = [
-  { code: "starter", name: "Starter" },
-  { code: "growth", name: "Growth" },
+  { code: "starter", name: "Starter", pricingSource: "price_book" },
+  { code: "growth", name: "Growth", pricingSource: "price_book" },
+  { code: "legacy_plus", name: "Legacy Plus", pricingSource: "legacy" },
 ];
+const prices: Record<string, Record<string, number>> = {
+  starter: { month: 1500, year: 15000 },
+  growth: { month: 3000, year: 30000 },
+};
 const events: Record<
   string,
   {
@@ -399,4 +404,73 @@ export async function resumeSubscription({
   s.status = "active";
   record(s.companyId, "resumed", data.reason, "paused", "active");
   return { ok: true as const };
+}
+
+export async function platformCancelSubscription({
+  data,
+}: {
+  data: { companyId: string; timing: "now" | "period_end"; reason: string };
+}) {
+  const s = find(data.companyId);
+  if (s.cancelAtPeriodEnd) throw new Error("Cancellation is already scheduled.");
+  if (s.provider !== "none" && data.timing === "now")
+    throw new Error("Card and mandate subscriptions end at the period end.");
+  if (params.has("providererror") && s.provider !== "none")
+    throw new Error("The payment provider did not cancel the subscription: card_declined");
+  if (data.timing === "now") {
+    record(s.companyId, "cancelled", data.reason, s.status, "cancelled");
+    s.status = "cancelled";
+    return {
+      status: "effective" as const,
+      effectiveAt: new Date().toISOString(),
+      provider: null,
+      reversible: true,
+    };
+  }
+  s.cancelAtPeriodEnd = true;
+  record(s.companyId, "cancellation_scheduled", data.reason, s.status, s.status);
+  return {
+    status: "scheduled" as const,
+    effectiveAt: renews(s) ?? new Date().toISOString(),
+    provider: s.provider === "none" ? null : s.provider,
+    reversible: s.provider !== "razorpay",
+  };
+}
+export async function platformReverseCancellation({
+  data,
+}: {
+  data: { companyId: string; reason: string };
+}) {
+  const s = find(data.companyId);
+  if (!s.cancelAtPeriodEnd) throw new Error("No cancellation is scheduled");
+  if (s.provider === "razorpay")
+    throw new Error("This payment provider cannot undo a cancellation.");
+  s.cancelAtPeriodEnd = false;
+  record(s.companyId, "cancellation_reversed", data.reason, s.status, s.status);
+  return { status: "reversed" as const };
+}
+export async function platformChangeTrialPlan({
+  data,
+}: {
+  data: { companyId: string; planCode: string; interval: "month" | "year"; reason: string };
+}) {
+  const s = find(data.companyId);
+  if (s.provider !== "none" || s.status !== "trialing")
+    throw new Error("Only a no-card trial can change plan here.");
+  const amount = prices[data.planCode]?.[data.interval];
+  if (amount == null) throw new Error("That plan is not on sale");
+  const from = s.planCode;
+  s.planCode = data.planCode;
+  s.billingInterval = data.interval;
+  s.unitAmountMinor = amount;
+  record(s.companyId, "plan_changed", data.reason, s.status, s.status);
+  void from;
+  return {
+    planCode: data.planCode,
+    planName: plans.find((p) => p.code === data.planCode)?.name ?? data.planCode,
+    interval: data.interval,
+    currency: s.currency,
+    amountMinor: amount,
+    trialEndsAt: s.trialEndsAt,
+  };
 }

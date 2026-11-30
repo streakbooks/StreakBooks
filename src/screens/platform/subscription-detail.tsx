@@ -46,7 +46,16 @@ const tabLabels: Record<SubscriptionDetailTab, string> = {
   history: "History",
 };
 
+const destructiveActions = new Set<SubscriptionAction>([
+  "end-trial",
+  "suspend",
+  "revoke-complimentary",
+  "cancel",
+]);
 const actionLabels: Record<SubscriptionAction, string> = {
+  "change-plan": "Change plan",
+  cancel: "Cancel subscription",
+  "withdraw-cancellation": "Withdraw cancellation",
   "extend-trial": "Extend trial",
   "start-trial": "Start trial",
   "end-trial": "End trial",
@@ -148,7 +157,14 @@ export function PlatformSubscriptionDetailScreen({
   const permissions = context.data.permissions;
   const name = company?.name ?? "Unknown business";
   const actions = availableActions(
-    sub ? { status: sub.status, provider: sub.provider } : null,
+    sub
+      ? {
+          status: sub.status,
+          provider: sub.provider,
+          providerSubscriptionId: sub.providerSubscriptionId,
+          cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+        }
+      : null,
     !!activeGrant,
     permissions,
   );
@@ -204,15 +220,8 @@ export function PlatformSubscriptionDetailScreen({
                 key={item}
                 type="button"
                 size="sm"
-                variant={
-                  item === "end-trial" || item === "suspend" || item === "revoke-complimentary"
-                    ? "outline"
-                    : "secondary"
-                }
-                className={cn(
-                  (item === "end-trial" || item === "suspend" || item === "revoke-complimentary") &&
-                    "text-destructive-ink",
-                )}
+                variant={destructiveActions.has(item) ? "outline" : "secondary"}
+                className={cn(destructiveActions.has(item) && "text-destructive-ink")}
                 disabled={!historyData}
                 title={historyData ? undefined : "Loading plans and features…"}
                 onClick={() => setAction(item)}
@@ -262,6 +271,19 @@ export function PlatformSubscriptionDetailScreen({
           title="This business has no subscription record"
           description="A subscription record is created when the business starts a trial or subscribes. Complimentary access and trials need that record first."
         />
+      ) : null}
+
+      {sub?.cancelAtPeriodEnd ? (
+        <div
+          role="status"
+          className="rounded-xl border border-warning/40 bg-warning-soft p-3 text-sm text-warning-ink"
+        >
+          Cancellation scheduled. Access ends on{" "}
+          {formatDay(sub.status === "trialing" ? sub.trialEndsAt : sub.currentPeriodEnd)}.
+          {sub.provider === "razorpay"
+            ? " Razorpay cancellations cannot be withdrawn."
+            : " It can be withdrawn until then."}
+        </div>
       ) : null}
 
       <nav aria-label="Subscription sections" className="flex gap-1 overflow-x-auto border-b">
@@ -329,9 +351,11 @@ export function PlatformSubscriptionDetailScreen({
               {sub.provider !== "none" ? (
                 <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
                   This subscription is billed by{" "}
-                  {providerLabels[sub.provider as keyof typeof providerLabels]}. Plan changes,
-                  renewals and cancellations follow verified provider webhooks; the console does not
-                  change them directly.
+                  {providerLabels[sub.provider as keyof typeof providerLabels]}. Renewals and
+                  payments follow verified provider webhooks. Staff can cancel it at the period end
+                  through the provider. Upgrades and downgrades charge or credit the customer&apos;s
+                  payment method, so the customer&apos;s billing admin makes them in Settings →
+                  Subscription.
                 </p>
               ) : null}
             </Panel>
@@ -731,6 +755,13 @@ export function PlatformSubscriptionDetailScreen({
           plans={plans}
           features={historyData?.features ?? []}
           paidOverlap={paidProviderOverlap({ status: sub.status, provider: sub.provider })}
+          subject={{
+            status: sub.status,
+            provider: sub.provider,
+            providerSubscriptionId: sub.providerSubscriptionId,
+            cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+            billingInterval: sub.billingInterval,
+          }}
           onClose={() => setAction(null)}
           onDone={(result) => void refresh(result.message)}
         />

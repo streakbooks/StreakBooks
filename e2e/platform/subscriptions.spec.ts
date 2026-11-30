@@ -85,7 +85,7 @@ test("a customer opens a detail page with plan, renewal and billing history", as
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Subscriptions");
   await expect(page.getByText("Plan and price")).toBeVisible();
   await expect(
-    page.getByText("Plan changes, renewals and cancellations follow verified provider webhooks"),
+    page.getByText(/Renewals and\s+payments follow verified provider webhooks/),
   ).toBeVisible();
   // Card subscriptions cannot be suspended or have trials changed from the console.
   await expect(page.getByRole("button", { name: "Suspend" })).toHaveCount(0);
@@ -185,4 +185,72 @@ test("the subscription list fits a phone screen", async ({ page }) => {
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2),
   ).toBe(true);
+});
+
+test("staff cancel a Stripe subscription at period end and can withdraw it", async ({ page }) => {
+  await page.goto(`/platform/subscriptions/${acme}`);
+  await page.getByRole("button", { name: "Cancel subscription" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByRole("radio")).toHaveCount(1);
+  await expect(dialog.getByText(/Stripe is asked to cancel at the period end first/)).toBeVisible();
+  await dialog.getByLabel("Reason (recorded in the audit log)").fill("Customer emailed support");
+  await dialog.getByRole("button", { name: "Cancel subscription" }).click();
+  await expect(page.getByText(/Cancellation scheduled for .*Stripe confirmed it\./)).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Cancellation scheduled. Access ends on" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel subscription" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Withdraw cancellation" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByLabel("Reason (recorded in the audit log)")
+    .fill("Customer changed their mind");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Keep subscription" }).click();
+  await expect(page.getByText("Cancellation withdrawn. The subscription continues.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel subscription" })).toBeVisible();
+});
+
+test("Razorpay cancellations warn that they are final and cannot be withdrawn", async ({
+  page,
+}) => {
+  await page.goto(`/platform/subscriptions/${acme}?razorpay=1`);
+  await page.getByRole("button", { name: "Cancel subscription" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByText(/cannot be undone/)).toBeVisible();
+  await dialog.getByLabel("Reason (recorded in the audit log)").fill("Business closed");
+  await dialog.getByRole("button", { name: "Cancel subscription" }).click();
+  await expect(page.getByText(/Razorpay confirmed it\./)).toBeVisible();
+  await expect(page.getByText(/Razorpay cancellations cannot be withdrawn/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Withdraw cancellation" })).toHaveCount(0);
+});
+
+test("a provider refusal leaves the subscription unchanged", async ({ page }) => {
+  await page.goto(`/platform/subscriptions/${acme}?providererror=1`);
+  await page.getByRole("button", { name: "Cancel subscription" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByLabel("Reason (recorded in the audit log)").fill("Customer emailed support");
+  await dialog.getByRole("button", { name: "Cancel subscription" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("did not cancel the subscription");
+  await expect(page.getByText(/Cancellation scheduled for/)).toHaveCount(0);
+});
+
+test("a no-card trial changes plan from the price book and can end now", async ({ page }) => {
+  await page.goto(`/platform/subscriptions/${bloom}`);
+  await page.getByRole("button", { name: "Change plan" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByLabel("New plan").getByRole("option")).toHaveText(["Starter", "Growth"]);
+  await dialog.getByLabel("New plan").selectOption("growth");
+  await dialog.getByLabel("Billing period").selectOption("year");
+  await dialog.getByLabel("Reason (recorded in the audit log)").fill("Sales-assisted trial");
+  await dialog.getByRole("button", { name: "Change plan" }).click();
+  await expect(page.getByText(/Trial moved to Growth, yearly at/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Cancel subscription" }).click();
+  const cancel = page.getByRole("alertdialog");
+  await cancel.getByRole("radio", { name: /Now\./ }).check();
+  await cancel.getByLabel("Reason (recorded in the audit log)").fill("Duplicate organisation");
+  await cancel.getByRole("button", { name: "Cancel subscription" }).click();
+  await expect(page.getByText("Subscription cancelled.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start trial" })).toBeVisible();
 });

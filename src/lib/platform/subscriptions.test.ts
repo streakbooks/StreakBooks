@@ -83,22 +83,64 @@ describe("subscription actions", () => {
 
   it("manages no-card trials directly", () => {
     expect(availableActions({ status: "trialing", provider: "none" }, false, manage)).toEqual([
+      "change-plan",
       "extend-trial",
       "end-trial",
       "suspend",
       "grant-complimentary",
       "set-limit",
+      "cancel",
     ]);
     expect(availableActions({ status: "expired", provider: "none" }, false, manage)).toContain(
       "start-trial",
     );
   });
 
-  it("never offers trial or suspend changes for card subscriptions", () => {
-    const actions = availableActions({ status: "active", provider: "stripe" }, false, manage);
-    expect(actions).not.toContain("extend-trial");
-    expect(actions).not.toContain("suspend");
-    expect(actions).toEqual(["grant-complimentary", "set-limit"]);
+  it("never offers trial, suspend or direct plan changes for card subscriptions", () => {
+    const actions = availableActions(
+      { status: "active", provider: "stripe", providerSubscriptionId: "sub_1" },
+      false,
+      manage,
+    );
+    expect(actions).toEqual(["grant-complimentary", "set-limit", "cancel"]);
+    expect(
+      availableActions(
+        { status: "active", provider: "razorpay", providerSubscriptionId: null },
+        false,
+        manage,
+      ),
+    ).not.toContain("cancel");
+  });
+
+  it("withdraws scheduled cancellations except at Razorpay", () => {
+    const scheduled = {
+      status: "active",
+      providerSubscriptionId: "sub_1",
+      cancelAtPeriodEnd: true,
+    };
+    expect(availableActions({ ...scheduled, provider: "stripe" }, false, manage)).toContain(
+      "withdraw-cancellation",
+    );
+    expect(availableActions({ ...scheduled, provider: "stripe" }, false, manage)).not.toContain(
+      "cancel",
+    );
+    expect(availableActions({ ...scheduled, provider: "razorpay" }, false, manage)).not.toContain(
+      "withdraw-cancellation",
+    );
+    expect(
+      availableActions(
+        { status: "trialing", provider: "none", cancelAtPeriodEnd: true },
+        false,
+        manage,
+      ),
+    ).toEqual([
+      "extend-trial",
+      "end-trial",
+      "suspend",
+      "grant-complimentary",
+      "set-limit",
+      "withdraw-cancellation",
+    ]);
   });
 
   it("reactivates suspended subscriptions and revokes active grants", () => {

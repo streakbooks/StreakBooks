@@ -48,7 +48,7 @@ test("a new plan starts hidden as a draft that its author cannot publish", async
   await expect(
     page.getByText("Another platform owner must publish a version you drafted."),
   ).toBeVisible();
-  await expect(page.getByText("Plan created")).toBeVisible();
+  await expect(page.getByText("Plan created", { exact: true })).toBeVisible();
 });
 
 test("money is validated before it is sent", async ({ page }) => {

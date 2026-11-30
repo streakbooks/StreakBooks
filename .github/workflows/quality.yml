@@ -62,6 +62,7 @@ jobs:
             "test:banking:postgres",
             "test:pos:postgres",
             "test:nonprofit:postgres",
+            "test:education:postgres",
             "test:purchase-orders:postgres",
             "test:documents:postgres",
             "test:accountant:postgres",

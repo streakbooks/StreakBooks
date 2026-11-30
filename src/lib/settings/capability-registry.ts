@@ -1009,6 +1009,12 @@ export const MODULE_SETTINGS_COVERAGE: readonly ModuleSettingsCoverage[] = [
     status: "partial",
     expected: "Recognition policy, area unit and ledger account map inside Real Estate settings",
   },
+  {
+    moduleId: "education",
+    status: "partial",
+    expected:
+      "Institution and academic setup, grade scales and published assessment results in Education → Exams & Results, plus fee items, revenue-account/tax mapping and installment plans in Education → Fees; invoice posting and collection remain owned by Sales and accounting",
+  },
   { moduleId: "hr", status: "partial", expected: "Organisation, leave and workforce policy" },
   {
     moduleId: "contacts",

@@ -22,12 +22,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 
-export function Statements() {
+export function Statements({ initialContactId }: { initialContactId?: string | undefined } = {}) {
   const { company } = useActiveCompany();
   const companyId = company?.id;
   const fetchCustomers = useServerFn(listCustomers);
   const fetchStatement = useServerFn(getCustomerStatement);
-  const [contactId, setContactId] = useState("");
+  const [contactId, setContactId] = useState(initialContactId ?? "");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [emailOpen, setEmailOpen] = useState(false);

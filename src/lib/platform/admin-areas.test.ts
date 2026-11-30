@@ -5,6 +5,7 @@ import {
   billingViews,
   locateAdminPage,
   parseBillingSearch,
+  relocatedBillingViews,
   relocatedSections,
   visibleAreas,
 } from "./admin-areas";
@@ -31,6 +32,10 @@ describe("platform admin areas", () => {
       ).toHaveLength(1);
     }
     for (const view of billingViews) {
+      if (view in relocatedBillingViews) {
+        expect(allPages.some((p) => adminTargetKey(p.target) === `billing:${view}`)).toBe(false);
+        continue;
+      }
       expect(allPages.filter((p) => adminTargetKey(p.target) === `billing:${view}`)).toHaveLength(
         1,
       );

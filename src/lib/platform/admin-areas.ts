@@ -440,3 +440,6 @@ export function adminTargetKey(target: AdminTarget): string {
  * section view redirects to the page so old links and bookmarks keep working.
  */
 export const relocatedSections = { subscriptions: "/platform/subscriptions" } as const;
+
+/** Billing console views that moved to their own page; old `?view=` links redirect there. */
+export const relocatedBillingViews = { promotions: "/platform/promotions" } as const;

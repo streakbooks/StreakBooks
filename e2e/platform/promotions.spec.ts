@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+const tabs = (page: Page) => page.getByRole("navigation", { name: "Promo code sections" });
 const codes = (page: Page) => page.getByRole("table", { name: "Promo codes", exact: true });
 
 test("promotions list shows discount, eligibility, dates, usage and status", async ({ page }) => {
@@ -75,7 +76,7 @@ test("staff suspend and resume a code with a reason", async ({ page }) => {
     .fill("Rotated");
   await page.getByRole("alertdialog").getByRole("button", { name: "Turn on" }).click();
   await expect(page.getByRole("button", { name: "Suspend" })).toBeVisible();
-  await page.getByRole("link", { name: "History", exact: true }).click();
+  await tabs(page).getByRole("link", { name: "History", exact: true }).click();
   await expect(page.getByText("Leaked on a forum")).toBeVisible();
   await expect(page.getByText("Rotated")).toBeVisible();
 });
@@ -97,7 +98,7 @@ test("eligibility is limited to industries and named businesses", async ({ page 
   await expect(page.getByRole("alert")).toContainText("reason");
   await page.getByLabel("Reason (recorded in the audit log)").fill("Retail pilot");
   await page.getByRole("button", { name: "Save eligibility" }).click();
-  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await tabs(page).getByRole("link", { name: "Overview", exact: true }).click();
   await expect(page.getByText("Only Cedar Clinic · Industries: Retail").first()).toBeVisible();
 });
 
@@ -110,7 +111,7 @@ test("redemptions and provider links are listed and Razorpay offers can be linke
   });
   await expect(row).toContainText("Redeemed");
   await expect(row).toContainText("$2.90");
-  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await tabs(page).getByRole("link", { name: "Overview", exact: true }).click();
   await expect(page.getByRole("list", { name: "Provider links" })).toContainText("co_spring10");
   const form = page.getByRole("form", { name: "Link a provider offer" });
   await form.getByLabel("Provider offer id").fill("offer_ABC123");

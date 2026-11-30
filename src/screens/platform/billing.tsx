@@ -14,7 +14,7 @@ import { PlanVersionsAdmin } from "@/components/platform/billing/PlanVersionsAdm
 import { RazorpayStandardCheckout } from "@/components/platform/billing/RazorpayStandardCheckout";
 import { SubscriptionAccessAdmin } from "@/components/platform/billing/SubscriptionAccessAdmin";
 import { TrialManagementAdmin } from "@/components/platform/billing/TrialManagementAdmin";
-import { adminAreas, type BillingView } from "@/lib/platform/admin-areas";
+import { adminAreas, relocatedBillingViews, type BillingView } from "@/lib/platform/admin-areas";
 import { getPlatformContext } from "@/lib/platform/platform.functions";
 
 const pageLabels = new Map(
@@ -70,7 +70,7 @@ export function PlatformBillingScreen({ view }: { view: BillingView }) {
           <PlanVersionsAdmin canEdit={editor} isOwner={owner} />
         </>
       ) : view === "promotions" ? (
-        <Navigate to="/platform/promotions" replace />
+        <Navigate to={relocatedBillingViews.promotions} replace />
       ) : view === "partners" ? (
         <>
           <PartnerProgramAdmin canEdit={editor} isOwner={owner} />

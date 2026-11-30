@@ -41,3 +41,10 @@ export function assertSettingsCategory(value: unknown): SettingsCategory {
   }
   return value as SettingsCategory;
 }
+
+/** Unknown or missing section values fall back to the Settings overview. */
+export function resolveSettingsCategory(value: unknown): SettingsCategory {
+  return typeof value === "string" && SETTINGS_CATEGORIES.includes(value as SettingsCategory)
+    ? (value as SettingsCategory)
+    : "overview";
+}

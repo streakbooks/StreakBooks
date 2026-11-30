@@ -94,11 +94,26 @@
 | Modules with `premiumStatus: partial/in-progress`                        | All registry modules; none marked complete.                            |
 | Visual coverage gate                                                     | `check:visual-coverage` fails on `main` (KI-13).                       |
 
-## Sequence
+## Delivery sequence (2026-11-30)
 
-1. ~~Migration reconciliation and pending PRs~~ — #115 and #113 released; #124 stays draft (renumber before release).
-2. Journal Entries completion (drafts, duplicate, suite, grant hygiene).
-3. General Ledger → Trial Balance → Periods/closing → Financial reports → Bank reconciliation → Tax foundations.
-4. Entitlement engine unification and industry management.
-5. Customer-facing module completion by lifecycle journeys; inventory design.
-6. Staging (when the owner approves a plan or frees a project) and authenticated walkthroughs for every released module.
+Assessment: [PRODUCT_CAPABILITY_MATRIX](../product/PRODUCT_CAPABILITY_MATRIX.md) · [ENTITLEMENTS_AND_PLATFORM_ADMIN](../architecture/ENTITLEMENTS_AND_PLATFORM_ADMIN.md) · [DESIGN_SYSTEM_SPEC](../premium-ui/DESIGN_SYSTEM_SPEC.md).
+
+Every slice ships as its own PR through the release gates below; slices with migrations wait for owner approval.
+
+| Phase | Slice                                                                                                            | Depends on  | Delivers                                                             |
+| ----- | ---------------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------- |
+| 1     | Current release                                                                                                  | —           | #140 Journal drafts (awaiting approval); #124 Education stays draft  |
+| 2     | D1 `AccessState` + typography tokens; D2 `FinancialTable` + `PeriodPicker`                                       | —           | Shared pieces needed by phases 3–4                                   |
+| 3.1   | **Industries foundation** (tables, `general_business` default, industry eligibility in `winning_entitlements`)   | —           | Industry model with zero change to current access                    |
+| 3.2   | **One evaluator**: `platform_write_allowed` delegates to the evaluator for module feature keys                   | 3.1         | Kill switch, grants, add-ons, trials, expiry enforced on every write |
+| 3.3   | `getEffectiveEntitlements` + `useEntitlements` → navigation, page guards, `AccessState`                          | 3.2, D1     | Customers see exactly what the database enforces                     |
+| 3.4   | Platform Admin: `PlatformShell`, Industries screen, effective-entitlement + history per customer                 | 3.1–3.3, D3 | Admin controls industries and sees why a customer has access         |
+| 3.5   | Add-ons → features, activation/expiry; promotion and trial rules by industry                                     | 3.1         | Complete commercial controls                                         |
+| 4     | General Ledger → Trial Balance → Periods/closing → P&L/BS/Cash flow → Bank reconciliation                        | #140, D2    | Accounting foundation complete                                       |
+| 5     | Sales, purchases, payments, banking lifecycle journeys                                                           | 4           | End-to-end document → ledger journeys                                |
+| 6     | Tax foundations; **inventory design** (valuation, COGS) then stock; POS on stock                                 | 4–5         | Inventory goes from N to W                                           |
+| 7     | Industry packages: Education (#124), Real Estate, Gym, Retail, Hospitality, Professional Services, Manufacturing | 3, 6        | Industry workflows on shared foundations                             |
+| 8     | HR, payroll (SEC-09), projects (timesheets), documents, approvals engine                                         | 3           | Operational modules                                                  |
+| 9     | Analytics (feature adoption, industry distribution), integrations, hardening (MFA-1, NUM-1, SEC-04/05)           | —           | Production readiness                                                 |
+
+**Release gates per PR:** type check, lint, unit, full migration replay + module Postgres suite (RLS, two companies, roles, MFA), browser tests desktop/mobile + axe, bundle budget, both Vercel previews, rollback on a disposable database, upgrade-from-production comparison, docs (this roadmap + MIGRATION_STATUS), owner approval for migrations.

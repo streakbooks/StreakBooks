@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -701,7 +702,7 @@ export function ChartAccountsPanel({
                           params={{ accountId: account.id }}
                           className="truncate hover:underline"
                           title={`Open ${account.name}`}
-                          onDoubleClick={(event) => {
+                          onDoubleClick={(event: MouseEvent<HTMLAnchorElement>) => {
                             if (canManageAccounts && account.accountKind && !account.isLocked) {
                               event.preventDefault();
                               setInline({ id: account.id, name: account.name });

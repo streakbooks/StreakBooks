@@ -47,6 +47,7 @@ const SUITES = [
   "action-center-cursor-readonly.sql",
   "messaging-cross-tenant-rls-security.sql",
   "messaging-rls-scenarios.sql",
+  "coa-accounts-security.sql",
   "platform-feature-admin-replay-smoke.sql",
 ];
 

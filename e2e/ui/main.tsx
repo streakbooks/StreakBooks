@@ -1,4 +1,5 @@
 import { Route as AccountingRoute } from "@/routes/_authenticated/accounting";
+import { ChartAccountDetailPage } from "@/screens/accounting/account-detail";
 import { useCaptcha } from "@/hooks/use-captcha";
 import { SettingsCommandPalette } from "@/components/settings/SettingsCommandPalette";
 import { MoneyField } from "@/components/banking/MoneyField";
@@ -647,8 +648,16 @@ const accounting = createRoute({
   validateSearch: AccountingRoute.options.validateSearch,
   component: AccountingRoute.options.component,
 });
+const accountDetail = createRoute({
+  getParentRoute: () => app,
+  path: "/accounting/accounts/$accountId",
+  component: function AccountDetailFixture() {
+    const { accountId } = accountDetail.useParams();
+    return <ChartAccountDetailPage accountId={accountId} />;
+  },
+});
 const router = createRouter({
-  routeTree: root.addChildren([child, app.addChildren([accounting])]),
+  routeTree: root.addChildren([child, app.addChildren([accounting, accountDetail])]),
 });
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

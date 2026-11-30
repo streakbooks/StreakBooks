@@ -1,6 +1,6 @@
 /**
  * Local, isolated PostgreSQL verification of tax GL review permissions and audit events.
- * Runs only when manually invoked: never starts GitHub Actions or touches Supabase.
+ * Isolated, network-less container; never touches Supabase. Runs in CI (quality.yml postgres matrix).
  *
  * node scripts/test-tax-gl-review-postgres.mjs
  */

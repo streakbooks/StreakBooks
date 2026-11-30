@@ -141,10 +141,13 @@ export function SubscriptionPanel({
   companyId,
   initialPlan,
   initialInterval,
+  initialCode,
 }: {
   companyId: string;
   initialPlan?: string;
   initialInterval?: BillingInterval;
+  /** Promo code pre-applied at checkout, e.g. from an accepted commercial offer. */
+  initialCode?: string;
 }) {
   const fetchOverview = useServerFn(getBillingOverview);
   const confirmCheckout = useServerFn(confirmBillingCheckout);
@@ -175,9 +178,9 @@ export function SubscriptionPanel({
     },
   });
   const [interval, setInterval] = useState<BillingInterval>(initialInterval ?? "month");
-  const [offerCode, setOfferCode] = useState("");
-  const [appliedCode, setAppliedCode] = useState("");
-  const [showPromo, setShowPromo] = useState(false);
+  const [offerCode, setOfferCode] = useState(initialCode ?? "");
+  const [appliedCode, setAppliedCode] = useState(initialCode ?? "");
+  const [showPromo, setShowPromo] = useState(Boolean(initialCode));
   const [quotes, setQuotes] = useState<Record<string, PriceQuote>>({});
   const [target, setTarget] = useState<BillingPlanView | null>(null);
   const [intent, setIntent] = useState<"subscribe" | "switch">("subscribe");

@@ -3,13 +3,9 @@ import { ChartAccountDetailPage } from "@/screens/accounting/account-detail";
 
 export const Route = createFileRoute("/_authenticated/accounting/accounts/$accountId")({
   head: () => ({
-    meta: [{ title: "Account — Chart of accounts — StreakBooks" }],
+    meta: [{ title: "Account — StreakBooks" }],
   }),
   component: ChartAccountDetailRoute,
-  staticData: {
-    moduleId: "accounting",
-    pageKind: "record",
-  },
 });
 
 function ChartAccountDetailRoute() {

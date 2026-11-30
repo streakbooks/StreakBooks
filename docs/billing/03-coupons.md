@@ -1,7 +1,8 @@
 # Billing platform — coupons
 
-Phase 7. Migration `20261105223023_billing_coupons.sql`; admin `src/components/platform/billing/CouponsAdmin.tsx`
-(Superadmin → Platform billing → Promo codes); checkout in `billing.functions.ts`.
+Phase 7. Migration `20261105223023_billing_coupons.sql`; admin `src/screens/platform/promotions.tsx` and `promotion-detail.tsx`
+(Platform Admin → Plans and pricing → Promotions; eligibility and suspend/resume from
+`20261130240000_platform_promotions.sql`); checkout in `billing.functions.ts`.
 
 Coupons extend the existing `billing_offers` table. No code or discount value is seeded; the
 existing `WELCOME20` row (inactive) is unchanged.

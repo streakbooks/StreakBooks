@@ -32,10 +32,10 @@ test("sidebar lists one entry per admin area and opens the first page", async ({
 test("area tabs are native links that survive reload and Back", async ({ page }) => {
   await page.goto("/platform/billing?view=pricing");
   const tabs = page.getByRole("navigation", { name: "Plans and pricing pages", exact: true });
-  await tabs.getByRole("link", { name: "Promotions", exact: true }).click();
-  await expect(page.getByText("Billing console: promotions")).toBeVisible();
+  await tabs.getByRole("link", { name: "Partner programmes", exact: true }).click();
+  await expect(page.getByText("Billing console: partners")).toBeVisible();
   await page.reload();
-  await expect(tabs.getByRole("link", { name: "Promotions", exact: true })).toHaveAttribute(
+  await expect(tabs.getByRole("link", { name: "Partner programmes", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );

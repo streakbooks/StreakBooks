@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { Navigate } from "@tanstack/react-router";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { ApiKeysAdmin } from "@/components/platform/billing/ApiKeysAdmin";
 import { BillingAnalyticsAdmin } from "@/components/platform/billing/BillingAnalyticsAdmin";
 import { CountryPricingAdmin } from "@/components/platform/billing/CountryPricingAdmin";
-import { CouponsAdmin } from "@/components/platform/billing/CouponsAdmin";
 import { FinanceAdmin } from "@/components/platform/billing/FinanceAdmin";
 import { FirmPartnerTiersAdmin } from "@/components/platform/billing/FirmPartnerTiersAdmin";
 import { LegalDocumentsAdmin } from "@/components/platform/billing/LegalDocumentsAdmin";
@@ -70,7 +70,7 @@ export function PlatformBillingScreen({ view }: { view: BillingView }) {
           <PlanVersionsAdmin canEdit={editor} isOwner={owner} />
         </>
       ) : view === "promotions" ? (
-        <CouponsAdmin canEdit={editor} />
+        <Navigate to="/platform/promotions" replace />
       ) : view === "partners" ? (
         <>
           <PartnerProgramAdmin canEdit={editor} isOwner={owner} />

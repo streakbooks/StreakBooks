@@ -110,6 +110,10 @@ import { Route as AuthenticatedPayrollSettingsRouteImport } from './routes/_auth
 import { Route as AuthenticatedPlatformIndexRouteImport } from './routes/_authenticated/platform.index'
 import { Route as AuthenticatedPlatformAutomationRouteImport } from './routes/_authenticated/platform.automation'
 import { Route as AuthenticatedPlatformBillingRouteImport } from './routes/_authenticated/platform.billing'
+import { Route as AuthenticatedPlatformFeaturesFeatureKeyRouteImport } from './routes/_authenticated/platform.features.$featureKey'
+import { Route as AuthenticatedPlatformFeaturesIndexRouteImport } from './routes/_authenticated/platform.features.index'
+import { Route as AuthenticatedPlatformIndustriesCodeRouteImport } from './routes/_authenticated/platform.industries.$code'
+import { Route as AuthenticatedPlatformIndustriesIndexRouteImport } from './routes/_authenticated/platform.industries.index'
 import { Route as AuthenticatedPlatformSubscriptionsIndexRouteImport } from './routes/_authenticated/platform.subscriptions.index'
 import { Route as AuthenticatedPlatformSubscriptionsCompanyIdRouteImport } from './routes/_authenticated/platform.subscriptions.$companyId'
 import { Route as AuthenticatedPlatformOperationsRouteImport } from './routes/_authenticated/platform.operations'
@@ -791,6 +795,30 @@ const AuthenticatedPlatformBillingRoute =
   AuthenticatedPlatformBillingRouteImport.update({
     id: '/billing',
     path: '/billing',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformFeaturesFeatureKeyRoute =
+  AuthenticatedPlatformFeaturesFeatureKeyRouteImport.update({
+    id: '/features/$featureKey',
+    path: '/features/$featureKey',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformFeaturesIndexRoute =
+  AuthenticatedPlatformFeaturesIndexRouteImport.update({
+    id: '/features/',
+    path: '/features/',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformIndustriesCodeRoute =
+  AuthenticatedPlatformIndustriesCodeRouteImport.update({
+    id: '/industries/$code',
+    path: '/industries/$code',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformIndustriesIndexRoute =
+  AuthenticatedPlatformIndustriesIndexRouteImport.update({
+    id: '/industries/',
+    path: '/industries/',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformSubscriptionsIndexRoute =
@@ -1544,6 +1572,10 @@ export interface FileRoutesByFullPath {
   '/payroll/settings': typeof AuthenticatedPayrollSettingsRoute
   '/platform/automation': typeof AuthenticatedPlatformAutomationRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/platform/features/$featureKey': typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
+  '/platform/features/': typeof AuthenticatedPlatformFeaturesIndexRoute
+  '/platform/industries/$code': typeof AuthenticatedPlatformIndustriesCodeRoute
+  '/platform/industries/': typeof AuthenticatedPlatformIndustriesIndexRoute
   '/platform/subscriptions/': typeof AuthenticatedPlatformSubscriptionsIndexRoute
   '/platform/subscriptions/$companyId': typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   '/platform/operations': typeof AuthenticatedPlatformOperationsRoute
@@ -1752,6 +1784,10 @@ export interface FileRoutesByTo {
   '/payroll/settings': typeof AuthenticatedPayrollSettingsRoute
   '/platform/automation': typeof AuthenticatedPlatformAutomationRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/platform/features/$featureKey': typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
+  '/platform/features': typeof AuthenticatedPlatformFeaturesIndexRoute
+  '/platform/industries/$code': typeof AuthenticatedPlatformIndustriesCodeRoute
+  '/platform/industries': typeof AuthenticatedPlatformIndustriesIndexRoute
   '/platform/subscriptions': typeof AuthenticatedPlatformSubscriptionsIndexRoute
   '/platform/subscriptions/$companyId': typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   '/platform/operations': typeof AuthenticatedPlatformOperationsRoute
@@ -1967,6 +2003,10 @@ export interface FileRoutesById {
   '/_authenticated/payroll/settings': typeof AuthenticatedPayrollSettingsRoute
   '/_authenticated/platform/automation': typeof AuthenticatedPlatformAutomationRoute
   '/_authenticated/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/_authenticated/platform/features/$featureKey': typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
+  '/_authenticated/platform/features/': typeof AuthenticatedPlatformFeaturesIndexRoute
+  '/_authenticated/platform/industries/$code': typeof AuthenticatedPlatformIndustriesCodeRoute
+  '/_authenticated/platform/industries/': typeof AuthenticatedPlatformIndustriesIndexRoute
   '/_authenticated/platform/subscriptions/': typeof AuthenticatedPlatformSubscriptionsIndexRoute
   '/_authenticated/platform/subscriptions/$companyId': typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   '/_authenticated/platform/operations': typeof AuthenticatedPlatformOperationsRoute
@@ -2185,6 +2225,10 @@ export interface FileRouteTypes {
     | '/payroll/settings'
     | '/platform/automation'
     | '/platform/billing'
+    | '/platform/features/$featureKey'
+    | '/platform/features/'
+    | '/platform/industries/$code'
+    | '/platform/industries/'
     | '/platform/subscriptions/'
     | '/platform/subscriptions/$companyId'
     | '/platform/operations'
@@ -2393,6 +2437,10 @@ export interface FileRouteTypes {
     | '/payroll/settings'
     | '/platform/automation'
     | '/platform/billing'
+    | '/platform/features/$featureKey'
+    | '/platform/features'
+    | '/platform/industries/$code'
+    | '/platform/industries'
     | '/platform/subscriptions'
     | '/platform/subscriptions/$companyId'
     | '/platform/operations'
@@ -2607,6 +2655,10 @@ export interface FileRouteTypes {
     | '/_authenticated/payroll/settings'
     | '/_authenticated/platform/automation'
     | '/_authenticated/platform/billing'
+    | '/_authenticated/platform/features/$featureKey'
+    | '/_authenticated/platform/features/'
+    | '/_authenticated/platform/industries/$code'
+    | '/_authenticated/platform/industries/'
     | '/_authenticated/platform/subscriptions/'
     | '/_authenticated/platform/subscriptions/$companyId'
     | '/_authenticated/platform/operations'
@@ -3468,6 +3520,34 @@ declare module '@tanstack/react-router' {
       path: '/billing'
       fullPath: '/platform/billing'
       preLoaderRoute: typeof AuthenticatedPlatformBillingRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/features/$featureKey': {
+      id: '/_authenticated/platform/features/$featureKey'
+      path: '/features/$featureKey'
+      fullPath: '/platform/features/$featureKey'
+      preLoaderRoute: typeof AuthenticatedPlatformFeaturesFeatureKeyRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/features/': {
+      id: '/_authenticated/platform/features/'
+      path: '/features'
+      fullPath: '/platform/features/'
+      preLoaderRoute: typeof AuthenticatedPlatformFeaturesIndexRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/industries/$code': {
+      id: '/_authenticated/platform/industries/$code'
+      path: '/industries/$code'
+      fullPath: '/platform/industries/$code'
+      preLoaderRoute: typeof AuthenticatedPlatformIndustriesCodeRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/industries/': {
+      id: '/_authenticated/platform/industries/'
+      path: '/industries'
+      fullPath: '/platform/industries/'
+      preLoaderRoute: typeof AuthenticatedPlatformIndustriesIndexRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/subscriptions/': {
@@ -4670,6 +4750,10 @@ const AuthenticatedAdvisorsAdminRouteWithChildren =
 interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformAutomationRoute: typeof AuthenticatedPlatformAutomationRoute
   AuthenticatedPlatformBillingRoute: typeof AuthenticatedPlatformBillingRoute
+  AuthenticatedPlatformFeaturesFeatureKeyRoute: typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
+  AuthenticatedPlatformFeaturesIndexRoute: typeof AuthenticatedPlatformFeaturesIndexRoute
+  AuthenticatedPlatformIndustriesCodeRoute: typeof AuthenticatedPlatformIndustriesCodeRoute
+  AuthenticatedPlatformIndustriesIndexRoute: typeof AuthenticatedPlatformIndustriesIndexRoute
   AuthenticatedPlatformSubscriptionsIndexRoute: typeof AuthenticatedPlatformSubscriptionsIndexRoute
   AuthenticatedPlatformSubscriptionsCompanyIdRoute: typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   AuthenticatedPlatformOperationsRoute: typeof AuthenticatedPlatformOperationsRoute
@@ -4679,6 +4763,10 @@ interface AuthenticatedPlatformRouteChildren {
 const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
   AuthenticatedPlatformAutomationRoute: AuthenticatedPlatformAutomationRoute,
   AuthenticatedPlatformBillingRoute: AuthenticatedPlatformBillingRoute,
+  AuthenticatedPlatformFeaturesFeatureKeyRoute: AuthenticatedPlatformFeaturesFeatureKeyRoute,
+  AuthenticatedPlatformFeaturesIndexRoute: AuthenticatedPlatformFeaturesIndexRoute,
+  AuthenticatedPlatformIndustriesCodeRoute: AuthenticatedPlatformIndustriesCodeRoute,
+  AuthenticatedPlatformIndustriesIndexRoute: AuthenticatedPlatformIndustriesIndexRoute,
   AuthenticatedPlatformSubscriptionsIndexRoute: AuthenticatedPlatformSubscriptionsIndexRoute,
   AuthenticatedPlatformSubscriptionsCompanyIdRoute: AuthenticatedPlatformSubscriptionsCompanyIdRoute,
   AuthenticatedPlatformOperationsRoute: AuthenticatedPlatformOperationsRoute,

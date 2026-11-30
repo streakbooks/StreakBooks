@@ -78,6 +78,14 @@ describe("platform admin areas", () => {
     expect(locateAdminPage({ pathname: "/platform/subscriptions", search: {} })?.area.id).toBe(
       "subscriptions",
     );
+    expect(
+      locateAdminPage({ pathname: "/platform/industries/education", search: {} })?.page.id,
+    ).toBe("industries");
+    expect(
+      locateAdminPage({ pathname: "/platform/features/bank_feeds", search: {} })?.area.id,
+    ).toBe("product");
+    // A path prefix must be a whole segment.
+    expect(locateAdminPage({ pathname: "/platform/featuresx", search: {} })).toBeUndefined();
     expect(locateAdminPage({ pathname: "/accounting", search: {} })).toBeUndefined();
   });
 

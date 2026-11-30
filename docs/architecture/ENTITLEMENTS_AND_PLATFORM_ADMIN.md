@@ -60,6 +60,13 @@ industry_plan_recommendations(industry_code, plan_code, rank)
 - `general_business` makes every feature eligible, so introducing industries changes no current customer's access.
 - Industry workflows (Gym, Real Estate, Education…) stay real modules; the industry package decides eligibility and defaults, never module code.
 
+## 2.5 Owner decisions (2026-11-30)
+
+- **No subscription → catalogue defaults.** When writes move to the single evaluator (slice 3.2), a company with no plan gets exactly the catalogue defaults; no special case. Measured impact on production: one company (`78250720…`) loses Projects writes (catalogue default off).
+- **Company module switch-offs stay a customer preference.** `organisation_features` remains a separate gate applied after entitlements: a company may switch off a module it is entitled to, never switch on one it is not.
+- Measured before slice 3.2 (read-only, production, after #142): 40 company × module write decisions, 38 identical between today's write check and the evaluator; the 2 differences are the two cases above.
+- Slice 3.2 constraints: write guards also run for portal users (not company members), so the guard must call an internal evaluator without the membership check; guards run per row, so a single-feature evaluator with a proven-equivalence test is required for performance.
+
 ## 3. Platform Administration application
 
 Its own navigation, same design system. Sections and the data they own:

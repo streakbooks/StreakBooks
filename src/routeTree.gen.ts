@@ -110,6 +110,8 @@ import { Route as AuthenticatedPayrollSettingsRouteImport } from './routes/_auth
 import { Route as AuthenticatedPlatformIndexRouteImport } from './routes/_authenticated/platform.index'
 import { Route as AuthenticatedPlatformAutomationRouteImport } from './routes/_authenticated/platform.automation'
 import { Route as AuthenticatedPlatformBillingRouteImport } from './routes/_authenticated/platform.billing'
+import { Route as AuthenticatedPlatformPlansPlanCodeRouteImport } from './routes/_authenticated/platform.plans.$planCode'
+import { Route as AuthenticatedPlatformPlansIndexRouteImport } from './routes/_authenticated/platform.plans.index'
 import { Route as AuthenticatedPlatformFeaturesFeatureKeyRouteImport } from './routes/_authenticated/platform.features.$featureKey'
 import { Route as AuthenticatedPlatformFeaturesIndexRouteImport } from './routes/_authenticated/platform.features.index'
 import { Route as AuthenticatedPlatformIndustriesCodeRouteImport } from './routes/_authenticated/platform.industries.$code'
@@ -795,6 +797,18 @@ const AuthenticatedPlatformBillingRoute =
   AuthenticatedPlatformBillingRouteImport.update({
     id: '/billing',
     path: '/billing',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformPlansPlanCodeRoute =
+  AuthenticatedPlatformPlansPlanCodeRouteImport.update({
+    id: '/plans/$planCode',
+    path: '/plans/$planCode',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformPlansIndexRoute =
+  AuthenticatedPlatformPlansIndexRouteImport.update({
+    id: '/plans/',
+    path: '/plans/',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformFeaturesFeatureKeyRoute =
@@ -1572,6 +1586,8 @@ export interface FileRoutesByFullPath {
   '/payroll/settings': typeof AuthenticatedPayrollSettingsRoute
   '/platform/automation': typeof AuthenticatedPlatformAutomationRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/platform/plans/$planCode': typeof AuthenticatedPlatformPlansPlanCodeRoute
+  '/platform/plans/': typeof AuthenticatedPlatformPlansIndexRoute
   '/platform/features/$featureKey': typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
   '/platform/features/': typeof AuthenticatedPlatformFeaturesIndexRoute
   '/platform/industries/$code': typeof AuthenticatedPlatformIndustriesCodeRoute
@@ -1784,6 +1800,8 @@ export interface FileRoutesByTo {
   '/payroll/settings': typeof AuthenticatedPayrollSettingsRoute
   '/platform/automation': typeof AuthenticatedPlatformAutomationRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/platform/plans/$planCode': typeof AuthenticatedPlatformPlansPlanCodeRoute
+  '/platform/plans': typeof AuthenticatedPlatformPlansIndexRoute
   '/platform/features/$featureKey': typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
   '/platform/features': typeof AuthenticatedPlatformFeaturesIndexRoute
   '/platform/industries/$code': typeof AuthenticatedPlatformIndustriesCodeRoute
@@ -2003,6 +2021,8 @@ export interface FileRoutesById {
   '/_authenticated/payroll/settings': typeof AuthenticatedPayrollSettingsRoute
   '/_authenticated/platform/automation': typeof AuthenticatedPlatformAutomationRoute
   '/_authenticated/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/_authenticated/platform/plans/$planCode': typeof AuthenticatedPlatformPlansPlanCodeRoute
+  '/_authenticated/platform/plans/': typeof AuthenticatedPlatformPlansIndexRoute
   '/_authenticated/platform/features/$featureKey': typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
   '/_authenticated/platform/features/': typeof AuthenticatedPlatformFeaturesIndexRoute
   '/_authenticated/platform/industries/$code': typeof AuthenticatedPlatformIndustriesCodeRoute
@@ -2225,6 +2245,8 @@ export interface FileRouteTypes {
     | '/payroll/settings'
     | '/platform/automation'
     | '/platform/billing'
+    | '/platform/plans/$planCode'
+    | '/platform/plans/'
     | '/platform/features/$featureKey'
     | '/platform/features/'
     | '/platform/industries/$code'
@@ -2437,6 +2459,8 @@ export interface FileRouteTypes {
     | '/payroll/settings'
     | '/platform/automation'
     | '/platform/billing'
+    | '/platform/plans/$planCode'
+    | '/platform/plans'
     | '/platform/features/$featureKey'
     | '/platform/features'
     | '/platform/industries/$code'
@@ -2655,6 +2679,8 @@ export interface FileRouteTypes {
     | '/_authenticated/payroll/settings'
     | '/_authenticated/platform/automation'
     | '/_authenticated/platform/billing'
+    | '/_authenticated/platform/plans/$planCode'
+    | '/_authenticated/platform/plans/'
     | '/_authenticated/platform/features/$featureKey'
     | '/_authenticated/platform/features/'
     | '/_authenticated/platform/industries/$code'
@@ -3520,6 +3546,20 @@ declare module '@tanstack/react-router' {
       path: '/billing'
       fullPath: '/platform/billing'
       preLoaderRoute: typeof AuthenticatedPlatformBillingRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/plans/$planCode': {
+      id: '/_authenticated/platform/plans/$planCode'
+      path: '/plans/$planCode'
+      fullPath: '/platform/plans/$planCode'
+      preLoaderRoute: typeof AuthenticatedPlatformPlansPlanCodeRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/plans/': {
+      id: '/_authenticated/platform/plans/'
+      path: '/plans'
+      fullPath: '/platform/plans/'
+      preLoaderRoute: typeof AuthenticatedPlatformPlansIndexRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/features/$featureKey': {
@@ -4750,6 +4790,8 @@ const AuthenticatedAdvisorsAdminRouteWithChildren =
 interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformAutomationRoute: typeof AuthenticatedPlatformAutomationRoute
   AuthenticatedPlatformBillingRoute: typeof AuthenticatedPlatformBillingRoute
+  AuthenticatedPlatformPlansPlanCodeRoute: typeof AuthenticatedPlatformPlansPlanCodeRoute
+  AuthenticatedPlatformPlansIndexRoute: typeof AuthenticatedPlatformPlansIndexRoute
   AuthenticatedPlatformFeaturesFeatureKeyRoute: typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
   AuthenticatedPlatformFeaturesIndexRoute: typeof AuthenticatedPlatformFeaturesIndexRoute
   AuthenticatedPlatformIndustriesCodeRoute: typeof AuthenticatedPlatformIndustriesCodeRoute
@@ -4763,6 +4805,8 @@ interface AuthenticatedPlatformRouteChildren {
 const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
   AuthenticatedPlatformAutomationRoute: AuthenticatedPlatformAutomationRoute,
   AuthenticatedPlatformBillingRoute: AuthenticatedPlatformBillingRoute,
+  AuthenticatedPlatformPlansPlanCodeRoute: AuthenticatedPlatformPlansPlanCodeRoute,
+  AuthenticatedPlatformPlansIndexRoute: AuthenticatedPlatformPlansIndexRoute,
   AuthenticatedPlatformFeaturesFeatureKeyRoute: AuthenticatedPlatformFeaturesFeatureKeyRoute,
   AuthenticatedPlatformFeaturesIndexRoute: AuthenticatedPlatformFeaturesIndexRoute,
   AuthenticatedPlatformIndustriesCodeRoute: AuthenticatedPlatformIndustriesCodeRoute,

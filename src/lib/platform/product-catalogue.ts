@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { JsonValue } from "./catalog";
 import type { LimitCell, PlanFeatureMatrix } from "./feature-admin";
 
 /**
@@ -34,7 +35,7 @@ export type Industry = {
   description: string | null;
   status: IndustryStatus;
   sortOrder: number;
-  defaultSettings: Record<string, unknown>;
+  defaultSettings: { [key: string]: JsonValue };
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -55,8 +56,8 @@ export type CatalogueHistoryEntry = {
   entityId: string;
   reason: string;
   actor: string | null;
-  before: unknown;
-  after: unknown;
+  before: JsonValue;
+  after: JsonValue;
   at: string;
 };
 export type ProductCatalogue = {

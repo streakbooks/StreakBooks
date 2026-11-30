@@ -150,7 +150,7 @@ export function PlatformFeatureDetailScreen({ featureKey }: { featureKey: string
         { label: "Feature catalogue", to: "/platform/features" },
         { label: feature.label },
       ]}
-      description={details?.description || undefined}
+      {...(details?.description ? { description: details.description } : {})}
       meta={
         <span className="flex flex-wrap gap-1">
           <Pill>{availabilityLabels[feature.availability] ?? feature.availability}</Pill>

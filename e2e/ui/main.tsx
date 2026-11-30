@@ -1,5 +1,7 @@
 import { Route as AccountingRoute } from "@/routes/_authenticated/accounting";
 import { ChartAccountDetailPage } from "@/screens/accounting/account-detail";
+import { ManualJournalPanel } from "@/components/create-new/JournalPanels";
+import { JournalDraftsList } from "@/components/accounting/JournalDraftsList";
 import { useCaptcha } from "@/hooks/use-captcha";
 import { SettingsCommandPalette } from "@/components/settings/SettingsCommandPalette";
 import { MoneyField } from "@/components/banking/MoneyField";
@@ -656,8 +658,34 @@ const accountDetail = createRoute({
     return <ChartAccountDetailPage accountId={accountId} />;
   },
 });
+const journalDraft = createRoute({
+  getParentRoute: () => app,
+  path: "/accounting/journals/drafts/$draftId",
+  component: function JournalDraftFixture() {
+    const { draftId } = journalDraft.useParams();
+    return <ManualJournalPanel draftId={draftId} />;
+  },
+});
+const journalNew = createRoute({
+  getParentRoute: () => app,
+  path: "/accounting/journals/new",
+  component: function JournalNewFixture() {
+    return <ManualJournalPanel />;
+  },
+});
+const journalDraftList = createRoute({
+  getParentRoute: () => app,
+  path: "/accounting/journal-drafts",
+  component: function JournalDraftListFixture() {
+    const readonly = new URLSearchParams(window.location.search).get("readonly") === "true";
+    return <JournalDraftsList companyId="fixture-company" currency="GBP" canManage={!readonly} />;
+  },
+});
 const router = createRouter({
-  routeTree: root.addChildren([child, app.addChildren([accounting, accountDetail])]),
+  routeTree: root.addChildren([
+    child,
+    app.addChildren([accounting, accountDetail, journalDraft, journalNew, journalDraftList]),
+  ]),
 });
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

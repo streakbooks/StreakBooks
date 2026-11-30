@@ -9,6 +9,12 @@ import {
 import { JournalQualityReviewPanel } from "@/components/accountant/JournalQualityReviewPanel";
 import { BulkJournalImportPanel } from "@/components/accountant/BulkJournalImportPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  JournalDraftsList,
+  PostedJournalDraftHistory,
+} from "@/components/accounting/JournalDraftsList";
+import { duplicateJournalAsDraft } from "@/lib/accounting/journal-drafts.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
@@ -129,6 +135,8 @@ export function JournalsPanel({
   const fetchJournals = useServerFn(listJournals);
   const fetchDetail = useServerFn(getJournalDetail);
   const reverse = useServerFn(reversePostedJournal);
+  const duplicateJournal = useServerFn(duplicateJournalAsDraft);
+  const navigate = useNavigate();
   const canReverse =
     company?.permissions?.includes("journals.manual") ??
     roleHasPermission(company?.role ?? "read_only", "journals.manual");
@@ -210,6 +218,17 @@ export function JournalsPanel({
     queryFn: () => fetchDetail({ data: { companyId, journalId: open! } }),
   });
 
+  const duplicateM = useMutation({
+    mutationFn: (journalId: string) =>
+      duplicateJournal({ data: { companyId, sourceKind: "journal", sourceId: journalId } }),
+    onSuccess: async (copy) => {
+      await qc.invalidateQueries({ queryKey: ["journal-drafts", companyId] });
+      toast.success("Copied into a new draft dated today. Nothing was posted.");
+      await navigate({ to: "/accounting/journals/drafts/$draftId", params: { draftId: copy.id } });
+    },
+    onError: (e) => toast.error(friendlyAuthError(e)),
+  });
+
   const reverseM = useMutation({
     mutationFn: (journalId: string) => reverse({ data: { companyId, journalId } }),
     onSuccess: async () => {
@@ -277,6 +296,7 @@ export function JournalsPanel({
     <div className="space-y-4">
       <JournalQualityReviewPanel companyId={companyId} />
       <BulkJournalImportPanel companyId={companyId} currency={currency} />
+      <JournalDraftsList companyId={companyId} currency={currency} canManage={canReverse} />
       <div className="flex flex-wrap items-end gap-2">
         <Input
           aria-label="Search journals"
@@ -451,6 +471,18 @@ export function JournalsPanel({
                         {j.reversed_by_journal_id ? <StatusBadge status="reversed" /> : null}
                       </TableCell>
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                        {canReverse && j.status === "posted" ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="mr-1"
+                            disabled={duplicateM.isPending}
+                            onClick={() => duplicateM.mutate(j.id)}
+                            aria-label={`Duplicate journal ${j.journal_number} as a draft`}
+                          >
+                            Duplicate
+                          </Button>
+                        ) : null}
                         {canReverse && canReverseHere(j) ? (
                           <Button
                             size="sm"
@@ -491,6 +523,7 @@ export function JournalsPanel({
                           ) : detail.data ? (
                             <div className="space-y-3">
                               <JournalLineReviewNotice journal={j} detail={detail.data} />
+                              <PostedJournalDraftHistory companyId={companyId} journalId={j.id} />
                               <JournalPostedGlEvidence
                                 companyId={companyId}
                                 journalId={j.id}

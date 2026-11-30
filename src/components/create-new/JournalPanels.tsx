@@ -1,12 +1,19 @@
 "use client";
 
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { listAccounts, postManualJournal } from "@/lib/accounting/accounting.functions";
+import {
+  getJournalDraft,
+  postJournalDraft,
+  saveJournalDraft,
+} from "@/lib/accounting/journal-drafts.functions";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
 import { backdatedJournalWarning } from "@/lib/settings/backdated-journal-warning";
 import {
@@ -59,15 +66,21 @@ type AccountRow = {
 
 const emptyLine = (): Line => ({ accountId: "", description: "", debit: "", credit: "" });
 
-export function ManualJournalPanel() {
-  return <JournalLines mode="post" />;
+export function ManualJournalPanel({ draftId }: { draftId?: string } = {}) {
+  return <JournalLines mode="post" draftId={draftId} />;
 }
 
 export function RecurringJournalPanel() {
   return <JournalLines mode="template" />;
 }
 
-function JournalLines({ mode }: { mode: "post" | "template" }) {
+function JournalLines({
+  mode,
+  draftId,
+}: {
+  mode: "post" | "template";
+  draftId?: string | undefined;
+}) {
   const { company } = useActiveCompany();
   const companyId = company?.id;
   const currency = company?.base_currency ?? "GBP";
@@ -103,6 +116,47 @@ function JournalLines({ mode }: { mode: "post" | "template" }) {
   const recordRef = useRef<DocumentRecordHandle>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [importedCount, setImportedCount] = useState(0);
+  const [reference, setReference] = useState("");
+  const [draftVersion, setDraftVersion] = useState<number | null>(null);
+  const [draftStatus, setDraftStatus] = useState<"draft" | "posted" | "deleted" | null>(null);
+  const [postedJournal, setPostedJournal] = useState<{ id: string; number: number | null } | null>(
+    null,
+  );
+  const [loadedDraft, setLoadedDraft] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const navigate = useNavigate();
+  const fetchDraft = useServerFn(getJournalDraft);
+  const saveDraft = useServerFn(saveJournalDraft);
+  const postDraft = useServerFn(postJournalDraft);
+  const draftQ = useQuery({
+    queryKey: ["journal-draft", companyId, draftId],
+    enabled: Boolean(companyId && draftId),
+    retry: false,
+    queryFn: () => fetchDraft({ data: { companyId: companyId!, draftId: draftId! } }),
+  });
+  const readOnlyDraft = draftStatus !== null && draftStatus !== "draft";
+
+  useEffect(() => {
+    const d = draftQ.data;
+    if (!d || loadedDraft === `${d.id}:${d.version}`) return;
+    setLoadedDraft(`${d.id}:${d.version}`);
+    setDate(d.journalDate);
+    setMemo(d.memo);
+    setReference(d.reference);
+    setDraftVersion(d.version);
+    setDraftStatus(d.status);
+    setPostedJournal(
+      d.postedJournalId ? { id: d.postedJournalId, number: d.postedJournalNumber } : null,
+    );
+    const loaded = d.lines.map((line) => ({
+      accountId: line.accountId,
+      description: line.description,
+      debit: line.debitMinor > 0 ? fromMinorUnits(line.debitMinor, currency) : "",
+      credit: line.creditMinor > 0 ? fromMinorUnits(line.creditMinor, currency) : "",
+    }));
+    while (loaded.length < 5) loaded.push(emptyLine());
+    setLines(loaded);
+  }, [draftQ.data, loadedDraft, currency]);
 
   const allAccounts = (accountsQ.data ?? []) as unknown as AccountRow[];
   // Control accounts (receivables, payables, tax) are written by their own documents, not by hand.
@@ -194,6 +248,94 @@ function JournalLines({ mode }: { mode: "post" | "template" }) {
     setIdempotencyKey(crypto.randomUUID());
   }
 
+  /** Lines for a draft: incomplete or unbalanced is fine, but every amount must parse exactly. */
+  function draftLines() {
+    return lines.flatMap((line, index) => {
+      const used = Boolean(
+        line.accountId || line.description.trim() || line.debit.trim() || line.credit.trim(),
+      );
+      if (!used) return [];
+      const debit = line.debit.trim() ? tryParseMinor(line.debit, currency) : 0n;
+      const credit = line.credit.trim() ? tryParseMinor(line.credit, currency) : 0n;
+      if (debit === null || credit === null || debit < 0n || credit < 0n) {
+        throw new Error(`Line ${index + 1} has an amount that is not a valid ${currency} value.`);
+      }
+      return [
+        {
+          accountId: line.accountId,
+          description: line.description,
+          debitMinor: toSafeMinorNumber(debit, "Journal debit"),
+          creditMinor: toSafeMinorNumber(credit, "Journal credit"),
+        },
+      ];
+    });
+  }
+
+  async function persistDraft() {
+    return saveDraft({
+      data: {
+        companyId: companyId!,
+        draftId: draftId ?? null,
+        expectedVersion: draftVersion,
+        journalDate: date,
+        memo,
+        reference,
+        lines: draftLines(),
+      },
+    });
+  }
+
+  const saveDraftM = useMutation({
+    mutationFn: persistDraft,
+    onSuccess: async (saved) => {
+      setError(null);
+      setDraftVersion(saved.version);
+      setDraftStatus("draft");
+      setLoadedDraft(`${saved.id}:${saved.version}`);
+      await qc.invalidateQueries({ queryKey: ["journal-drafts", companyId] });
+      toast.success("Draft saved. Nothing was posted.");
+      if (autoReverseOn && !draftId) {
+        toast.message("Auto-reversal is applied only when a journal is posted directly.");
+      }
+      if (!draftId) {
+        await navigate({
+          to: "/accounting/journals/drafts/$draftId",
+          params: { draftId: saved.id },
+          replace: true,
+        });
+      }
+    },
+    onError: (e) => setError(friendlyAuthError(e)),
+  });
+
+  const postDraftM = useMutation({
+    mutationFn: async () => {
+      const saved = await persistDraft();
+      setDraftVersion(saved.version);
+      return postDraft({
+        data: { companyId: companyId!, draftId: saved.id, expectedVersion: saved.version },
+      });
+    },
+    onSuccess: async (posted) => {
+      setError(null);
+      setDraftStatus("posted");
+      setPostedJournal({ id: posted.journalId, number: posted.journalNumber });
+      toast.success(
+        posted.alreadyPosted
+          ? `This draft was already posted as journal ${posted.journalNumber}.`
+          : `Journal ${posted.journalNumber} posted.`,
+      );
+      await qc.invalidateQueries({ queryKey: ["journals", companyId] });
+      await qc.invalidateQueries({ queryKey: ["journal-drafts", companyId] });
+      await qc.invalidateQueries({ queryKey: ["accounts", companyId] });
+      await navigate({ to: "/accounting", search: { tab: "journals", journal: posted.journalId } });
+    },
+    onError: async (e) => {
+      setError(friendlyAuthError(e));
+      await qc.invalidateQueries({ queryKey: ["journal-draft", companyId, draftId] });
+    },
+  });
+
   const saveM = useMutation({
     mutationFn: async () => {
       const journalLines = payloadLines();
@@ -257,7 +399,16 @@ function JournalLines({ mode }: { mode: "post" | "template" }) {
   });
 
   if (!companyId) return null;
-  if (accountsQ.isPending) return <LoadingState />;
+  if (accountsQ.isPending || (draftId && draftQ.isPending)) return <LoadingState />;
+  if (draftId && draftQ.isError) {
+    return (
+      <QueryErrorState
+        queries={[draftQ]}
+        title="Could not load this draft"
+        description="It may have been removed, or you may not have access to it."
+      />
+    );
+  }
   if (accountsQ.isError) {
     return <QueryErrorState queries={[accountsQ]} title="Could not load chart of accounts" />;
   }
@@ -334,16 +485,9 @@ function JournalLines({ mode }: { mode: "post" | "template" }) {
         setError(null);
         if (!canSubmit) return;
         if (mode === "post") {
-          const reverseText = autoReverseOn
-            ? ` It will be scheduled for auto-reversal on ${autoReverseOn}.`
-            : "";
-          const accepted = window.confirm(
-            `Post ${review.filledCount} journal lines dated ${date}? Debits ${fromMinorUnits(
-              totals.debit,
-              currency,
-            )} ${currency}; credits ${fromMinorUnits(totals.credit, currency)} ${currency}.${reverseText}`,
-          );
-          if (!accepted) return;
+          if (readOnlyDraft) return;
+          setConfirmOpen(true);
+          return;
         }
         saveM.mutate();
       }}
@@ -359,11 +503,31 @@ function JournalLines({ mode }: { mode: "post" | "template" }) {
           { label: "Accounting", to: "/accounting" },
           { label: mode === "template" ? "Recurring journal" : "Manual journal" },
         ]}
-        meta={<StatusBadge status={recordId ? "posted" : "draft"} />}
+        meta={<StatusBadge status={draftStatus ?? (recordId ? "posted" : "draft")} />}
         stickyActions={
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={!canSubmit || saveM.isPending}>
-              {saveM.isPending ? "Saving…" : mode === "template" ? "Save template" : "Post journal"}
+            {mode === "post" ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={readOnlyDraft || saveDraftM.isPending || postDraftM.isPending}
+                onClick={() => {
+                  setError(null);
+                  saveDraftM.mutate();
+                }}
+              >
+                {saveDraftM.isPending ? "Saving draft…" : "Save draft"}
+              </Button>
+            ) : null}
+            <Button
+              type="submit"
+              disabled={!canSubmit || readOnlyDraft || saveM.isPending || postDraftM.isPending}
+            >
+              {saveM.isPending || postDraftM.isPending
+                ? "Posting…"
+                : mode === "template"
+                  ? "Save template"
+                  : "Post journal"}
             </Button>
             {mode === "template" && templateId ? (
               <Button
@@ -382,6 +546,25 @@ function JournalLines({ mode }: { mode: "post" | "template" }) {
             {error ? (
               <p role="alert" className="text-sm text-destructive">
                 {error}
+              </p>
+            ) : null}
+            {readOnlyDraft ? (
+              <p role="status" className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+                {draftStatus === "posted" && postedJournal ? (
+                  <>
+                    This draft was posted as{" "}
+                    <Link
+                      to="/accounting"
+                      search={{ tab: "journals", journal: postedJournal.id }}
+                      className="font-medium underline-offset-4 hover:underline"
+                    >
+                      journal {postedJournal.number ?? ""}
+                    </Link>
+                    . Posted journals cannot be edited; reverse or duplicate it instead.
+                  </>
+                ) : (
+                  "This draft was deleted and can no longer be edited or posted."
+                )}
               </p>
             ) : null}
             <FormGrid columns={4}>
@@ -416,6 +599,17 @@ function JournalLines({ mode }: { mode: "post" | "template" }) {
                 <Input id="journal-memo" value={memo} onChange={(e) => setMemo(e.target.value)} />
               </FormControlShell>
               {mode === "post" ? (
+                <FormControlShell>
+                  <Label htmlFor="journal-reference">Reference (optional)</Label>
+                  <Input
+                    id="journal-reference"
+                    maxLength={100}
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                  />
+                </FormControlShell>
+              ) : null}
+              {mode === "post" && !draftId ? (
                 <FormControlShell width="date">
                   <Label htmlFor="journal-auto-reverse">Reverse automatically on (optional)</Label>
                   <Input
@@ -649,6 +843,26 @@ function JournalLines({ mode }: { mode: "post" | "template" }) {
             audience="internal"
           />
         }
+      />
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={`Post ${review.filledCount} journal lines dated ${date}?`}
+        description={`Debits ${fromMinorUnits(totals.debit, currency)} ${currency} and credits ${fromMinorUnits(
+          totals.credit,
+          currency,
+        )} ${currency}. Posting assigns a journal number and cannot be edited afterwards; corrections are made by reversal.${
+          autoReverseOn && !draftId
+            ? ` It will be scheduled for auto-reversal on ${autoReverseOn}.`
+            : ""
+        }`}
+        confirmLabel="Post journal"
+        pending={saveM.isPending || postDraftM.isPending}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          if (draftId) postDraftM.mutate();
+          else saveM.mutate();
+        }}
       />
     </form>
   );

@@ -49,6 +49,7 @@ const SUITES = [
   "messaging-rls-scenarios.sql",
   "coa-accounts-security.sql",
   "journal-drafts-security.sql",
+  "industries-entitlements.sql",
   "platform-feature-admin-replay-smoke.sql",
 ];
 

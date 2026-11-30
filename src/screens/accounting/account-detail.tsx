@@ -43,7 +43,14 @@ const CLASS_LABELS = {
 export function ChartAccountDetailPage({ accountId }: { accountId: string }) {
   const { company, isPending } = useActiveCompany();
   if (isPending) return <LoadingState rows={6} />;
-  if (!company) return <CompanyEmptyState />;
+  if (!company) {
+    return (
+      <CompanyEmptyState
+        title="No organisation"
+        description="Choose an organisation to view its chart of accounts."
+      />
+    );
+  }
   return (
     <AccountDetail
       accountId={accountId}

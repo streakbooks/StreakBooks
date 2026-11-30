@@ -184,17 +184,22 @@ export const updateAssignmentInput = z
 export const cancelAssignmentInput = z.object({ id: z.string().uuid(), reason }).strict();
 export const companyAddonsInput = z.object({ companyId: z.string().uuid() }).strict();
 
-export type AddonListSearch = { q?: string; status?: AddonStatus };
+export type AddonListSearch = { q?: string | undefined; status?: AddonStatus | undefined };
 export function parseAddonListSearch(raw: Record<string, unknown>): AddonListSearch {
-  const q = typeof raw.q === "string" && raw.q.trim() ? raw.q.trim().slice(0, 80) : undefined;
-  const status = addonStatuses.find((s) => s === raw.status);
+  const rawQ = raw["q"];
+  const q = typeof rawQ === "string" && rawQ.trim() ? rawQ.trim().slice(0, 80) : undefined;
+  const status = addonStatuses.find((s) => s === raw["status"]);
   return { ...(q ? { q } : {}), ...(status ? { status } : {}) };
 }
 
 export const addonDetailTabs = ["overview", "customers", "history"] as const;
 export type AddonDetailTab = (typeof addonDetailTabs)[number];
-export function parseAddonDetailSearch(raw: Record<string, unknown>): { tab?: AddonDetailTab } {
-  const tab = addonDetailTabs.find((t) => t === raw.tab && t !== "overview");
+export function parseAddonDetailSearch(raw: Record<string, unknown>): {
+  tab?: Exclude<AddonDetailTab, "overview"> | undefined;
+} {
+  const tab = addonDetailTabs.find(
+    (t): t is Exclude<AddonDetailTab, "overview"> => t === raw["tab"] && t !== "overview",
+  );
   return tab ? { tab } : {};
 }
 

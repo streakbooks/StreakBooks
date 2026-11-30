@@ -11,6 +11,7 @@ Use for every PR that will be merged to `main` (a merge deploys production — s
 - [ ] New screens: loading/empty/error states, permission-aware actions, 375 px and 1280 px checked, axe clean (`docs/engineering/NEW-MODULE-DEFINITION-OF-DONE.md`).
 - [ ] `docs/architecture/PROJECT_CONTEXT.md`, `docs/product/*` and `docs/operations/KNOWN_ISSUES.md` updated if behaviour changed.
 - [ ] Final report per `docs/engineering/FINAL-REPORT-STANDARD.md`.
+- [ ] After merge: add a row to [RELEASE_LOG.md](./RELEASE_LOG.md) with the merge SHA, deployment and migration result.
 
 ## PRs with migrations (production database change)
 

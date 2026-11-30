@@ -149,8 +149,8 @@ export function buildUpiMigrationPreviewAmounts(input: {
   periodStartIso: string | null;
   periodEndIso: string | null;
   currency: string;
-  now?: Date | undefined;
   env?: Record<string, string | undefined>;
+  now?: Date;
 }) {
   const estimate = estimateProratedDifferenceMinor({
     currentAmountMinor: input.currentAmountMinor,

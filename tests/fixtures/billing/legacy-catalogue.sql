@@ -1237,3 +1237,22 @@ INSERT INTO public.company_subscriptions (company_id, plan_code, status, provide
 VALUES ('10000000-0000-0000-0000-00000000000a', 'growth', 'trialing', 'none', 'GBP', now() - interval '5 days', now() + interval '9 days');
 INSERT INTO public.company_subscriptions (company_id, plan_code, status, provider, currency, unit_amount_minor, current_period_end)
 VALUES ('10000000-0000-0000-0000-00000000000b', 'starter', 'active', 'razorpay', 'INR', 99900, now() + interval '20 days');
+
+-- Feature dependency graph as hosted (20261102120000_entitlement_price_book.sql plus the
+-- reporting rows present on the hosted project). Rows whose keys are not in this fixture's
+-- catalogue are skipped.
+CREATE TABLE public.feature_dependencies (
+    feature_key text NOT NULL REFERENCES public.billing_features(key),
+    other_key text NOT NULL REFERENCES public.billing_features(key),
+    kind text NOT NULL CHECK (kind IN ('requires', 'conflicts', 'optional')),
+    PRIMARY KEY (feature_key, other_key, kind)
+);
+ALTER TABLE public.feature_dependencies ENABLE ROW LEVEL SECURITY;
+INSERT INTO public.feature_dependencies (feature_key, other_key, kind)
+SELECT d.feature_key, d.other_key, d.kind
+  FROM (VALUES ('bank_feeds', 'bank_import', 'requires'), ('white_label', 'client_portal', 'requires'),
+               ('inventory', 'purchases', 'requires'), ('inventory', 'projects', 'optional'),
+               ('reporting', 'accounting', 'requires'), ('reporting', 'budgeting', 'optional'))
+       AS d(feature_key, other_key, kind)
+ WHERE EXISTS (SELECT 1 FROM public.billing_features f WHERE f.key = d.feature_key)
+   AND EXISTS (SELECT 1 FROM public.billing_features f WHERE f.key = d.other_key);

@@ -1,3 +1,8 @@
+-- Renumbered from 20261128281000 (never applied anywhere) so it sorts after production's latest
+-- migration 20261130140000. Replaces two functions; no tables, data or grants change.
+-- Rollback (verified on a disposable replay): re-create public.realestate_create_structure(uuid, jsonb)
+-- and public.realestate_internal_insert_unit(uuid, jsonb) exactly as defined before this migration
+-- (pg_get_functiondef on production before applying); CREATE OR REPLACE keeps the existing grants.
 -- A structure may only use a phase from its own project, and a unit floor
 -- must belong to the structure selected with it.
 

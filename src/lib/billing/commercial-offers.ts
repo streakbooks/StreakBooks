@@ -6,13 +6,15 @@ import { z } from "zod";
  * offer completes when provider-confirmed subscription state matches it (database trigger).
  */
 
-export type OfferStatus =
-  | "pending"
-  | "accepted"
-  | "rejected"
-  | "withdrawn"
-  | "expired"
-  | "completed";
+export const offerStatuses = [
+  "pending",
+  "accepted",
+  "rejected",
+  "withdrawn",
+  "expired",
+  "completed",
+] as const;
+export type OfferStatus = (typeof offerStatuses)[number];
 export const offerStatusLabels: Record<OfferStatus, string> = {
   pending: "Awaiting your decision",
   accepted: "Accepted — payment step pending",

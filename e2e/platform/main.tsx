@@ -26,6 +26,9 @@ import { PlatformFeaturesScreen } from "../../src/screens/platform/features";
 import { PlatformFeatureDetailScreen } from "../../src/screens/platform/feature-detail";
 import { PlatformPlansScreen } from "../../src/screens/platform/plans";
 import { PlatformPlanDetailScreen } from "../../src/screens/platform/plan-detail";
+import { PlatformAddonsScreen } from "../../src/screens/platform/addons";
+import { PlatformAddonDetailScreen } from "../../src/screens/platform/addon-detail";
+import { parseAddonDetailSearch, parseAddonListSearch } from "../../src/lib/platform/addons";
 import { parsePlanDetailSearch, parsePlanListSearch } from "../../src/lib/platform/plan-catalogue";
 import {
   parseFeatureListSearch,
@@ -337,6 +340,32 @@ function FixturePlan() {
   const { tab } = planRoute.useSearch();
   return <PlatformPlanDetailScreen key={planCode} planCode={planCode} tab={tab ?? "overview"} />;
 }
+const addonsRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/addons",
+  validateSearch: parseAddonListSearch,
+  component: FixtureAddons,
+});
+function FixtureAddons() {
+  const search = addonsRoute.useSearch();
+  const navigate = addonsRoute.useNavigate();
+  return (
+    <PlatformAddonsScreen search={search} onSearch={(next) => void navigate({ search: next })} />
+  );
+}
+const addonRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/addons/$addonCode",
+  validateSearch: parseAddonDetailSearch,
+  component: FixtureAddon,
+});
+function FixtureAddon() {
+  const { addonCode } = addonRoute.useParams();
+  const { tab } = addonRoute.useSearch();
+  return (
+    <PlatformAddonDetailScreen key={addonCode} addonCode={addonCode} tab={tab ?? "overview"} />
+  );
+}
 const router = createRouter({
   routeTree: root.addChildren([
     home,
@@ -352,6 +381,8 @@ const router = createRouter({
     featureRoute,
     plansRoute,
     planRoute,
+    addonsRoute,
+    addonRoute,
   ]),
 });
 createRoot(document.getElementById("root")!).render(

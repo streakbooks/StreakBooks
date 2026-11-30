@@ -189,14 +189,20 @@ export type SubscriptionHistory = {
   providerEvents: { id: string; provider: string; eventType: string; createdAt: string }[] | null;
 };
 
-export const subscriptionDetailTabs = ["overview", "entitlements", "billing", "history"] as const;
+export const subscriptionDetailTabs = [
+  "overview",
+  "entitlements",
+  "addons",
+  "billing",
+  "history",
+] as const;
 export type SubscriptionDetailTab = (typeof subscriptionDetailTabs)[number];
 
 /** `?tab=` for a subscription record; Overview is the default and stays out of the URL. */
 export function parseSubscriptionDetailSearch(raw: Record<string, unknown>): {
   tab?: Exclude<SubscriptionDetailTab, "overview"> | undefined;
 } {
-  const parsed = z.enum(["entitlements", "billing", "history"]).safeParse(raw["tab"]);
+  const parsed = z.enum(["entitlements", "addons", "billing", "history"]).safeParse(raw["tab"]);
   return { tab: parsed.success ? parsed.data : undefined };
 }
 

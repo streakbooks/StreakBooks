@@ -3469,6 +3469,7 @@ declare module '@tanstack/react-router' {
       fullPath: '/platform/billing'
       preLoaderRoute: typeof AuthenticatedPlatformBillingRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
+    }
     '/_authenticated/platform/subscriptions/': {
       id: '/_authenticated/platform/subscriptions/'
       path: '/subscriptions'
@@ -3482,7 +3483,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/platform/subscriptions/$companyId'
       preLoaderRoute: typeof AuthenticatedPlatformSubscriptionsCompanyIdRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
-    }
     }
     '/_authenticated/platform/operations': {
       id: '/_authenticated/platform/operations'

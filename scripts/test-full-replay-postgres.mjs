@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -48,6 +48,7 @@ const SUITES = [
   "messaging-cross-tenant-rls-security.sql",
   "messaging-rls-scenarios.sql",
   "coa-accounts-security.sql",
+  "journal-drafts-security.sql",
   "industries-entitlements.sql",
   "platform-feature-admin-replay-smoke.sql",
 ];
@@ -143,6 +144,82 @@ try {
       );
     } else {
       console.log(`${suite}: passed on the fully migrated schema`);
+    }
+  }
+
+  // Two real sessions submit the same draft at once: exactly one journal may result.
+  {
+    const db = "concurrency_drafts";
+    psql(`CREATE DATABASE ${db} TEMPLATE replay_template`);
+    psql(read("tests/integration/journal-drafts-concurrency-setup.sql"), db);
+    const claims = JSON.stringify({
+      sub: "c2000000-0000-4000-8000-0000000000a1",
+      role: "authenticated",
+      aal: "aal1",
+    });
+    const session = (delayMs) =>
+      new Promise((resolve) => {
+        setTimeout(() => {
+          const child = spawn(
+            "docker",
+            dockerArgs([
+              "exec",
+              "-i",
+              name,
+              "psql",
+              "-X",
+              "-q",
+              "-A",
+              "-t",
+              "-U",
+              "postgres",
+              "-d",
+              db,
+              "-v",
+              "ON_ERROR_STOP=1",
+            ]),
+            { env },
+          );
+          let out = "";
+          let err = "";
+          child.stdout.on("data", (d) => (out += d));
+          child.stderr.on("data", (d) => (err += d));
+          child.on("close", (code) => resolve({ code, out, err }));
+          child.stdin.end(
+            `SET ROLE authenticated; SELECT set_config('request.jwt.claims', '${claims}', false); BEGIN; ` +
+              `SELECT public.post_journal_draft('c2000000-0000-4000-8000-00000000c0a1', 'c2000000-0000-4000-8000-0000000d0001', 1) ->> 'already_posted'; ` +
+              `SELECT pg_sleep(1.5); COMMIT;`,
+          );
+        }, delayMs);
+      });
+    const results = await Promise.all([session(0), session(300)]);
+    const flags = results
+      .map((r) =>
+        r.out
+          .split("\n")
+          .map((l) => l.trim())
+          .filter((l) => l === "true" || l === "false"),
+      )
+      .flat()
+      .sort();
+    const journals = psql(
+      "SELECT count(*) FROM public.journals WHERE idempotency_key = 'journal-draft:c2000000-0000-4000-8000-0000000d0001'",
+      db,
+    );
+    const ok =
+      results.every((r) => r.code === 0) &&
+      flags.join(",") === "false,true" &&
+      /\b1\b/.test(journals);
+    if (ok) {
+      console.log(
+        "journal-drafts concurrency: two simultaneous posts produced exactly one journal",
+      );
+    } else {
+      failed = true;
+      console.error(
+        "journal-drafts concurrency: FAILED",
+        JSON.stringify({ flags, journals, errors: results.map((r) => r.err) }),
+      );
     }
   }
 } catch (error) {

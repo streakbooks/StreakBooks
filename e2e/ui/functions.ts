@@ -365,3 +365,30 @@ export {
   isolatedChartMutation as saveChartAccount,
   isolatedChartMutation as suggestChartAccount,
 };
+
+// Journal editor fixture accounts (accounting.functions is aliased to this module).
+export async function listAccounts() {
+  return [
+    {
+      id: "rent",
+      code: "6100",
+      name: "Rent",
+      is_postable: true,
+      is_active: true,
+      account_type: "expense",
+      account_kind: "expense",
+    },
+    {
+      id: "accruals",
+      code: "2300",
+      name: "Accruals",
+      is_postable: true,
+      is_active: true,
+      account_type: "liability",
+      account_kind: "current_liability",
+    },
+  ];
+}
+export async function postManualJournal() {
+  throw new Error("The fixture posts only through drafts.");
+}

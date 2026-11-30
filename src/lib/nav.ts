@@ -15,6 +15,7 @@ import {
   Building2,
   HeartHandshake,
   LandPlot,
+  Dumbbell,
   Handshake,
   Percent,
   FolderOpen,
@@ -123,6 +124,13 @@ export const navItems: NavItem[] = [
     icon: LandPlot,
     group: "records",
     description: "Development inventory, sales, collections and project costs",
+  },
+  {
+    label: "Gym & Fitness",
+    to: "/gym",
+    icon: Dumbbell,
+    group: "records",
+    description: "Memberships, scheduling, collections and deferred revenue",
   },
   {
     label: "Contacts",

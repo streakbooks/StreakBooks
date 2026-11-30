@@ -15,6 +15,7 @@ const REQUIRED_MODULES = [
   ["Property Management", "/property-management"],
   ["Nonprofit", "/nonprofit"],
   ["Real Estate", "/real-estate"],
+  ["Gym & Fitness", "/gym"],
   ["HR", "/hr"],
   ["Products & Services", "/products-services"],
   ["Files", "/files"],

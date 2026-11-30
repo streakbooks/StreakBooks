@@ -106,6 +106,7 @@ const EXPECTED_TOP_LEVEL = new Map([
   ["Property Management", "/property-management"],
   ["Nonprofit", "/nonprofit"],
   ["Real Estate", "/real-estate"],
+  ["Gym & Fitness", "/gym"],
   ["HR", "/hr"],
   ["Contacts", "/contacts"],
   ["Products & Services", "/products-services"],

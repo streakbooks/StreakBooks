@@ -24,6 +24,7 @@ const MODULE_NAMESPACES = {
   "property-management": "property",
   nonprofit: "nonprofit",
   "real-estate": "realestate",
+  gym: "gym",
   expenses: "expenses",
   payroll: "payroll",
   billing: "billing",

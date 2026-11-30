@@ -42,7 +42,7 @@ test("a new plan starts hidden as a draft that its author cannot publish", async
   await expect(page).toHaveURL(/\/platform\/plans\/growth_plus$/);
   await expect(page.getByRole("heading", { name: "Growth Plus", level: 1 })).toBeVisible();
   await expect(page.getByText("Not yet published").first()).toBeVisible();
-  await expect(page.getByText("$290.50")).toBeVisible();
+  await expect(page.getByText("$290.50", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Versions and history" }).click();
   await expect(page.getByRole("button", { name: "Publish v1" })).toBeDisabled();
   await expect(

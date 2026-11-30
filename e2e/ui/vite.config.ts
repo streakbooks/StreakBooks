@@ -33,6 +33,14 @@ export default defineConfig({
         "@/lib/firm/firm-assignments.functions",
       ].map((find) => ({ find, replacement: path.resolve(import.meta.dirname, "functions.ts") })),
       {
+        find: "@/lib/accounting/journal-drafts.functions",
+        replacement: path.resolve(import.meta.dirname, "journal-drafts-functions.ts"),
+      },
+      {
+        find: "@/components/documents/DocumentRecordPanel",
+        replacement: path.resolve(import.meta.dirname, "journal-stubs.tsx"),
+      },
+      {
         find: "@/lib/platform/feature-admin.functions",
         replacement: path.resolve(import.meta.dirname, "feature-admin-functions.ts"),
       },

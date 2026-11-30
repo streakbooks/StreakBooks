@@ -152,6 +152,7 @@ import { Route as PortalInviteTokenRouteImport } from './routes/portal/invite.$t
 import { Route as PortalPayIntentIdRouteImport } from './routes/portal/pay.$intentId'
 import { Route as ShareInvoiceTokenRouteImport } from './routes/share.invoice.$token'
 import { Route as AuthenticatedAccountingJournalsNewRouteImport } from './routes/_authenticated/accounting/journals.new'
+import { Route as AuthenticatedAccountingJournalsDraftsDraftIdRouteImport } from './routes/_authenticated/accounting/journals.drafts.$draftId'
 import { Route as AuthenticatedAccountingAccountsAccountIdRouteImport } from './routes/_authenticated/accounting/accounts.$accountId'
 import { Route as AuthenticatedAdvisorsAdminSettingsServicesPricingRouteImport } from './routes/_authenticated/advisors-admin.settings.services-pricing'
 import { Route as AuthenticatedAppStoreAppsAppCodeRouteImport } from './routes/_authenticated/app-store/apps.$appCode'
@@ -1023,6 +1024,12 @@ const AuthenticatedAccountingJournalsNewRoute =
     path: '/journals/new',
     getParentRoute: () => AuthenticatedAccountingRoute,
   } as any)
+const AuthenticatedAccountingJournalsDraftsDraftIdRoute =
+  AuthenticatedAccountingJournalsDraftsDraftIdRouteImport.update({
+    id: '/journals/drafts/$draftId',
+    path: '/journals/drafts/$draftId',
+    getParentRoute: () => AuthenticatedAccountingRoute,
+  } as any)
 const AuthenticatedAccountingAccountsAccountIdRoute =
   AuthenticatedAccountingAccountsAccountIdRouteImport.update({
     id: '/accounts/$accountId',
@@ -1581,6 +1588,7 @@ export interface FileRoutesByFullPath {
   '/sales/': typeof AuthenticatedSalesIndexRoute
   '/portal/app/': typeof PortalAppIndexRoute
   '/accounting/journals/new': typeof AuthenticatedAccountingJournalsNewRoute
+  '/accounting/journals/drafts/$draftId': typeof AuthenticatedAccountingJournalsDraftsDraftIdRoute
   '/accounting/accounts/$accountId': typeof AuthenticatedAccountingAccountsAccountIdRoute
   '/advisors-admin/settings/services-pricing': typeof AuthenticatedAdvisorsAdminSettingsServicesPricingRoute
   '/app-store/apps/$appCode': typeof AuthenticatedAppStoreAppsAppCodeRoute
@@ -1786,6 +1794,7 @@ export interface FileRoutesByTo {
   '/sales': typeof AuthenticatedSalesIndexRoute
   '/portal/app': typeof PortalAppIndexRoute
   '/accounting/journals/new': typeof AuthenticatedAccountingJournalsNewRoute
+  '/accounting/journals/drafts/$draftId': typeof AuthenticatedAccountingJournalsDraftsDraftIdRoute
   '/accounting/accounts/$accountId': typeof AuthenticatedAccountingAccountsAccountIdRoute
   '/advisors-admin/settings/services-pricing': typeof AuthenticatedAdvisorsAdminSettingsServicesPricingRoute
   '/app-store/apps/$appCode': typeof AuthenticatedAppStoreAppsAppCodeRoute
@@ -1998,6 +2007,7 @@ export interface FileRoutesById {
   '/_authenticated/sales/': typeof AuthenticatedSalesIndexRoute
   '/portal/app/': typeof PortalAppIndexRoute
   '/_authenticated/accounting/journals/new': typeof AuthenticatedAccountingJournalsNewRoute
+  '/_authenticated/accounting/journals/drafts/$draftId': typeof AuthenticatedAccountingJournalsDraftsDraftIdRoute
   '/_authenticated/accounting/accounts/$accountId': typeof AuthenticatedAccountingAccountsAccountIdRoute
   '/_authenticated/advisors-admin/settings/services-pricing': typeof AuthenticatedAdvisorsAdminSettingsServicesPricingRoute
   '/_authenticated/app-store/apps/$appCode': typeof AuthenticatedAppStoreAppsAppCodeRoute
@@ -2213,6 +2223,7 @@ export interface FileRouteTypes {
     | '/sales/'
     | '/portal/app/'
     | '/accounting/journals/new'
+    | '/accounting/journals/drafts/$draftId'
     | '/accounting/accounts/$accountId'
     | '/advisors-admin/settings/services-pricing'
     | '/app-store/apps/$appCode'
@@ -2418,6 +2429,7 @@ export interface FileRouteTypes {
     | '/sales'
     | '/portal/app'
     | '/accounting/journals/new'
+    | '/accounting/journals/drafts/$draftId'
     | '/accounting/accounts/$accountId'
     | '/advisors-admin/settings/services-pricing'
     | '/app-store/apps/$appCode'
@@ -2629,6 +2641,7 @@ export interface FileRouteTypes {
     | '/_authenticated/sales/'
     | '/portal/app/'
     | '/_authenticated/accounting/journals/new'
+    | '/_authenticated/accounting/journals/drafts/$draftId'
     | '/_authenticated/accounting/accounts/$accountId'
     | '/_authenticated/advisors-admin/settings/services-pricing'
     | '/_authenticated/app-store/apps/$appCode'
@@ -3725,6 +3738,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountingJournalsNewRouteImport
       parentRoute: typeof AuthenticatedAccountingRoute
     }
+    '/_authenticated/accounting/journals/drafts/$draftId': {
+      id: '/_authenticated/accounting/journals/drafts/$draftId'
+      path: '/journals/drafts/$draftId'
+      fullPath: '/accounting/journals/drafts/$draftId'
+      preLoaderRoute: typeof AuthenticatedAccountingJournalsDraftsDraftIdRouteImport
+      parentRoute: typeof AuthenticatedAccountingRoute
+    }
     '/_authenticated/accounting/accounts/$accountId': {
       id: '/_authenticated/accounting/accounts/$accountId'
       path: '/accounts/$accountId'
@@ -4542,6 +4562,7 @@ const AuthenticatedSalesRouteRouteWithChildren =
 
 interface AuthenticatedAccountingRouteChildren {
   AuthenticatedAccountingJournalsNewRoute: typeof AuthenticatedAccountingJournalsNewRoute
+  AuthenticatedAccountingJournalsDraftsDraftIdRoute: typeof AuthenticatedAccountingJournalsDraftsDraftIdRoute
   AuthenticatedAccountingAccountsAccountIdRoute: typeof AuthenticatedAccountingAccountsAccountIdRoute
 }
 
@@ -4549,6 +4570,8 @@ const AuthenticatedAccountingRouteChildren: AuthenticatedAccountingRouteChildren
   {
     AuthenticatedAccountingJournalsNewRoute:
       AuthenticatedAccountingJournalsNewRoute,
+    AuthenticatedAccountingJournalsDraftsDraftIdRoute:
+      AuthenticatedAccountingJournalsDraftsDraftIdRoute,
     AuthenticatedAccountingAccountsAccountIdRoute:
       AuthenticatedAccountingAccountsAccountIdRoute,
   }

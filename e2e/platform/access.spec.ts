@@ -49,7 +49,7 @@ test("an owner creates a role, assigns it and removes it with reasons", async ({
   await femi.getByRole("button", { name: "Assign role" }).click();
   await page
     .getByRole("alertdialog")
-    .getByLabel("Role", { exact: true })
+    .getByRole("combobox")
     .selectOption({ label: "Approvals desk" });
   await page
     .getByRole("alertdialog")

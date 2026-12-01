@@ -53,6 +53,7 @@ export const adminPaths = [
   "/platform/industries",
   "/platform/features",
   "/platform/plans",
+  "/platform/addons",
 ] as const;
 export type AdminPath = (typeof adminPaths)[number];
 
@@ -134,13 +135,20 @@ export const adminAreas: readonly AdminArea[] = [
   {
     id: "commercial",
     label: "Plans and pricing",
-    description: "Plans, country prices, promotions, partner programmes and customer terms.",
+    description:
+      "Plans, add-ons, country prices, promotions, partner programmes and customer terms.",
     pages: [
       {
         id: "plans",
         label: "Plans",
         anyOf: BILLING,
         target: { kind: "path", path: "/platform/plans" },
+      },
+      {
+        id: "addons",
+        label: "Add-ons",
+        anyOf: BILLING,
+        target: { kind: "path", path: "/platform/addons" },
       },
       {
         id: "pricing",

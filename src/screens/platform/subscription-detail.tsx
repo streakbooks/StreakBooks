@@ -8,6 +8,7 @@ import { EmptyState, LoadingState } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { TableCard } from "@/components/common/table-card";
 import { SubscriptionActionDialog } from "@/components/platform/subscriptions/SubscriptionActionDialog";
+import { CompanyAddonsPanel } from "@/components/platform/subscriptions/CompanyAddonsPanel";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -44,6 +45,7 @@ import { cn } from "@/lib/utils";
 const tabLabels: Record<SubscriptionDetailTab, string> = {
   overview: "Overview",
   entitlements: "Entitlements and usage",
+  addons: "Add-ons",
   billing: "Payments and invoices",
   history: "History",
 };
@@ -488,6 +490,14 @@ export function PlatformSubscriptionDetailScreen({
             )}
           </Panel>
         </div>
+      ) : null}
+
+      {tab === "addons" ? (
+        <CompanyAddonsPanel
+          companyId={companyId}
+          companyName={name}
+          canView={permissions.includes("subscriptions.view")}
+        />
       ) : null}
 
       {tab === "billing" ? (

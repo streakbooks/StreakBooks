@@ -17,6 +17,14 @@ export default defineConfig({
         replacement: path.resolve(import.meta.dirname, "operations-functions.ts"),
       },
       {
+        find: "@/lib/platform/promotions.functions",
+        replacement: path.resolve(import.meta.dirname, "promotions-functions.ts"),
+      },
+      {
+        find: "@/lib/billing/coupon-admin.functions",
+        replacement: path.resolve(import.meta.dirname, "promotions-functions.ts"),
+      },
+      {
         find: "@/lib/platform/addons.functions",
         replacement: path.resolve(import.meta.dirname, "addons-functions.ts"),
       },

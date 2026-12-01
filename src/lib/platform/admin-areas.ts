@@ -54,6 +54,7 @@ export const adminPaths = [
   "/platform/features",
   "/platform/plans",
   "/platform/addons",
+  "/platform/promotions",
 ] as const;
 export type AdminPath = (typeof adminPaths)[number];
 
@@ -160,7 +161,7 @@ export const adminAreas: readonly AdminArea[] = [
         id: "promotions",
         label: "Promotions",
         anyOf: BILLING,
-        target: { kind: "billing", view: "promotions" },
+        target: { kind: "path", path: "/platform/promotions" },
       },
       {
         id: "partners",
@@ -439,3 +440,6 @@ export function adminTargetKey(target: AdminTarget): string {
  * section view redirects to the page so old links and bookmarks keep working.
  */
 export const relocatedSections = { subscriptions: "/platform/subscriptions" } as const;
+
+/** Billing console views that moved to their own page; old `?view=` links redirect there. */
+export const relocatedBillingViews = { promotions: "/platform/promotions" } as const;

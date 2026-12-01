@@ -19,7 +19,7 @@ Providers therefore returned `trialing`, webhooks stored `trialing`, and Setting
 | ------------------------------------------------------ | ------------------------------------------------ |
 | Customer subscription admin (grants, trial, overrides) | `/platform/billing` → SubscriptionAccessAdmin    |
 | Plans / versions / country prices                      | `/platform/billing` (existing)                   |
-| Promotions / coupons                                   | `/platform/billing` → CouponsAdmin               |
+| Promotions / coupons                                   | `/platform/promotions` (list and record pages)   |
 | Feature catalogue / rollouts                           | `/platform` → Features                           |
 | Subscription list                                      | `/platform` → Subscriptions                      |
 | Entitlement precedence                                 | `winning_entitlements` + `entitlement_overrides` |

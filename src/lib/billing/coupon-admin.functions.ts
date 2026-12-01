@@ -53,7 +53,7 @@ const couponInput = z
     durationType: z.enum(["once", "repeating", "forever"]),
     durationMonths: z.number().int().min(1).max(36).nullable(),
     intervals: z.enum(["any", "month", "year"]),
-    planCodes: z.array(z.string().regex(/^[a-z_]{2,40}$/)).max(20),
+    planCodes: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,39}$/)).max(20),
     countries: z.array(z.string().regex(/^[A-Z]{2}$/)).max(250),
     startsOn: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/),
     endsOn: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/),

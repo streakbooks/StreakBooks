@@ -29,6 +29,12 @@ import { PlatformPlanDetailScreen } from "../../src/screens/platform/plan-detail
 import { PlatformAddonsScreen } from "../../src/screens/platform/addons";
 import { PlatformAddonDetailScreen } from "../../src/screens/platform/addon-detail";
 import { parseAddonDetailSearch, parseAddonListSearch } from "../../src/lib/platform/addons";
+import { PlatformPromotionsScreen } from "../../src/screens/platform/promotions";
+import { PlatformPromotionDetailScreen } from "../../src/screens/platform/promotion-detail";
+import {
+  parsePromotionDetailSearch,
+  parsePromotionListSearch,
+} from "../../src/lib/platform/promotions";
 import { parsePlanDetailSearch, parsePlanListSearch } from "../../src/lib/platform/plan-catalogue";
 import {
   parseFeatureListSearch,
@@ -366,6 +372,33 @@ function FixtureAddon() {
     <PlatformAddonDetailScreen key={addonCode} addonCode={addonCode} tab={tab ?? "overview"} />
   );
 }
+const promotionsRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/promotions",
+  validateSearch: parsePromotionListSearch,
+  component: FixturePromotions,
+});
+function FixturePromotions() {
+  const search = promotionsRoute.useSearch();
+  const navigate = promotionsRoute.useNavigate();
+  return (
+    <PlatformPromotionsScreen
+      search={search}
+      onSearch={(next) => void navigate({ search: next })}
+    />
+  );
+}
+const promotionRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/promotions/$code",
+  validateSearch: parsePromotionDetailSearch,
+  component: FixturePromotion,
+});
+function FixturePromotion() {
+  const { code } = promotionRoute.useParams();
+  const { tab } = promotionRoute.useSearch();
+  return <PlatformPromotionDetailScreen key={code} code={code} tab={tab ?? "overview"} />;
+}
 const router = createRouter({
   routeTree: root.addChildren([
     home,
@@ -383,6 +416,8 @@ const router = createRouter({
     planRoute,
     addonsRoute,
     addonRoute,
+    promotionsRoute,
+    promotionRoute,
   ]),
 });
 createRoot(document.getElementById("root")!).render(

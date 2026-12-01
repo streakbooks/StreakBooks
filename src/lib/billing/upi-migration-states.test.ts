@@ -90,6 +90,9 @@ describe("upi migration preview amounts", () => {
   it("labels prorated difference as estimate and can disable upfront", () => {
     const start = "2026-11-01T00:00:00.000Z";
     const end = "2026-12-01T00:00:00.000Z";
+    // Pin the clock inside the period; the estimate covers the days left, so a real clock
+    // after the period end makes it 0 and the test fails on dates after 2026-12-01.
+    const now = new Date("2026-11-16T00:00:00.000Z");
     const withUpfront = buildUpiMigrationPreviewAmounts({
       currentAmountMinor: 49900,
       targetAmountMinor: 99900,
@@ -97,6 +100,7 @@ describe("upi migration preview amounts", () => {
       periodEndIso: end,
       currency: "INR",
       env: { RAZORPAY_UPI_MIGRATION_UPFRONT: "1" },
+      now,
     });
     expect(withUpfront.amountDueIsEstimate).toBe(true);
     expect(withUpfront.proratedEstimateMinor).toBeGreaterThan(0);
@@ -109,6 +113,7 @@ describe("upi migration preview amounts", () => {
       periodEndIso: end,
       currency: "INR",
       env: { RAZORPAY_UPI_MIGRATION_UPFRONT: "0" },
+      now,
     });
     expect(noUpfront.upfrontAddonMinor).toBe(0);
     expect(noUpfront.proratedEstimateMinor).toBeGreaterThan(0);

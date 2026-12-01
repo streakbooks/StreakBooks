@@ -56,6 +56,8 @@ export const adminPaths = [
   "/platform/addons",
   "/platform/promotions",
   "/platform/customers",
+  "/platform/access",
+  "/platform/audit",
 ] as const;
 export type AdminPath = (typeof adminPaths)[number];
 
@@ -352,8 +354,14 @@ export const adminAreas: readonly AdminArea[] = [
     description: "Platform roles, approvals, announcements, system settings and audit history.",
     pages: [
       {
-        id: "roles",
+        id: "access",
         label: "Roles and permissions",
+        anyOf: ["roles.view"],
+        target: { kind: "path", path: "/platform/access" },
+      },
+      {
+        id: "roles",
+        label: "Firm and company roles",
         anyOf: ["roles.view"],
         target: { kind: "section", section: "roles" },
       },
@@ -379,7 +387,7 @@ export const adminAreas: readonly AdminArea[] = [
         id: "audit",
         label: "Audit log",
         anyOf: ["audit.view"],
-        target: { kind: "section", section: "audit" },
+        target: { kind: "path", path: "/platform/audit" },
       },
     ],
   },
@@ -446,7 +454,10 @@ export function adminTargetKey(target: AdminTarget): string {
  * Legacy `?section=` values that now live on a dedicated page. The generic
  * section view redirects to the page so old links and bookmarks keep working.
  */
-export const relocatedSections = { subscriptions: "/platform/subscriptions" } as const;
+export const relocatedSections = {
+  subscriptions: "/platform/subscriptions",
+  audit: "/platform/audit",
+} as const;
 
 /** Billing console views that moved to their own page; old `?view=` links redirect there. */
 export const relocatedBillingViews = { promotions: "/platform/promotions" } as const;

@@ -44,7 +44,8 @@ export type AdminTarget =
   | { kind: "section"; section: Section }
   | { kind: "billing"; view: BillingView }
   | { kind: "ops"; module: OpsModule }
-  | { kind: "automation"; module: AutomationModule };
+  | { kind: "automation"; module: AutomationModule }
+  | { kind: "subscriptions" };
 
 export type AdminPage = {
   id: string;
@@ -148,7 +149,7 @@ export const adminAreas: readonly AdminArea[] = [
         id: "subscriptions",
         label: "All subscriptions",
         anyOf: ["subscriptions.view"],
-        target: { kind: "section", section: "subscriptions" },
+        target: { kind: "subscriptions" },
       },
       {
         id: "trials",
@@ -365,6 +366,8 @@ function targetMatches(target: AdminTarget, location: AdminLocation): boolean {
       return path === "/platform/operations" && (value("module") ?? "cases") === target.module;
     case "automation":
       return path === "/platform/automation" && (value("module") ?? "jobs") === target.module;
+    case "subscriptions":
+      return path === "/platform/subscriptions" || path.startsWith("/platform/subscriptions/");
   }
 }
 
@@ -390,5 +393,13 @@ export function adminTargetKey(target: AdminTarget): string {
       return `ops:${target.module}`;
     case "automation":
       return `automation:${target.module}`;
+    case "subscriptions":
+      return "subscriptions";
   }
 }
+
+/**
+ * Legacy `?section=` values that now live on a dedicated page. The generic
+ * section view redirects to the page so old links and bookmarks keep working.
+ */
+export const relocatedSections = { subscriptions: "/platform/subscriptions" } as const;

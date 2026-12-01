@@ -194,6 +194,32 @@ async function cancelAtProvider(
   return { requestId: pending.requestId, effectiveAt: out.effectiveAt, status: out.status };
 }
 
+/** Only Stripe can withdraw a scheduled cancellation; the database refuses Razorpay. */
+async function reverseAtProvider(companyId: string, requestId: string, actor: string) {
+  const { admin, provider, subscriptionId } = await providerSubscription(companyId);
+  if (provider !== "stripe") throw new Error("This payment provider cannot undo a cancellation.");
+  const { createStripeClient, stripeSetCancelAtPeriodEnd } =
+    await import("@/lib/billing/providers/stripe.server");
+  await stripeSetCancelAtPeriodEnd(
+    createStripeClient(),
+    subscriptionId,
+    false,
+    `linkbooks-keep-${requestId}`,
+  );
+  const confirmed = await admin.rpc(
+    "billing_confirm_provider_reversal" as never,
+    { _request_id: requestId, _actor: actor } as never,
+  );
+  if (confirmed.error) throw new Error(confirmed.error.message);
+}
+
+/**
+ * Provider steps shared with platform staff actions. The database has already recorded and
+ * authorised the request; these only execute it at Stripe or Razorpay and confirm the result.
+ */
+export const cancelAtProviderFor = createServerOnlyFn(cancelAtProvider);
+export const reverseAtProviderFor = createServerOnlyFn(reverseAtProvider);
+
 async function sendCancellationNotice(
   context: { supabase: unknown; claims: Record<string, unknown> },
   companyId: string,
@@ -268,23 +294,7 @@ export const reverseCancellationFor = createServerOnlyFn(
       _company_id: data.companyId,
     })) as { requestId: string; status: "reversed" | "needs_provider" };
     if (result.status === "needs_provider") {
-      // Only Stripe can withdraw a scheduled cancellation; the database refuses Razorpay.
-      const { admin, provider, subscriptionId } = await providerSubscription(data.companyId);
-      if (provider !== "stripe")
-        throw new Error("This payment provider cannot undo a cancellation.");
-      const { createStripeClient, stripeSetCancelAtPeriodEnd } =
-        await import("@/lib/billing/providers/stripe.server");
-      await stripeSetCancelAtPeriodEnd(
-        createStripeClient(),
-        subscriptionId,
-        false,
-        `linkbooks-keep-${result.requestId}`,
-      );
-      const confirmed = await admin.rpc(
-        "billing_confirm_provider_reversal" as never,
-        { _request_id: result.requestId, _actor: context.userId } as never,
-      );
-      if (confirmed.error) throw new Error(confirmed.error.message);
+      await reverseAtProvider(data.companyId, result.requestId, context.userId);
     }
     return { ok: true as const };
   },

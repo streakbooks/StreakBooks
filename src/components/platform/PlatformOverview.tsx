@@ -70,8 +70,7 @@ export function PlatformOverview({ allowedSections }: { allowedSections: readonl
             ) : null}
             {allowedSections.includes("subscriptions") ? (
               <Link
-                to="/platform"
-                search={{ section: "subscriptions" }}
+                to="/platform/subscriptions"
                 className="inline-flex h-9 items-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted"
               >
                 Subscriptions

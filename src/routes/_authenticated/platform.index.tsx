@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getPlatformContext } from "@/lib/platform/platform.functions";
@@ -30,6 +30,8 @@ function PlatformHome() {
   if (query.isError)
     return <QueryErrorState queries={[query]} title="Could not load platform access" />;
   if (!query.isSuccess || !query.data) return <LoadingState rows={4} />;
+  // Subscriptions moved to a dedicated page; keep old ?section= links working.
+  if (section === "subscriptions") return <Navigate to="/platform/subscriptions" replace />;
   const allowed = visibleSections(query.data.permissions);
   const current = allowed.find(([id]) => id === section) ?? allowed[0];
   if (!current)

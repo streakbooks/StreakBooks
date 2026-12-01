@@ -50,6 +50,8 @@ const SUITES = [
   "coa-accounts-security.sql",
   "journal-drafts-security.sql",
   "industries-entitlements.sql",
+  "platform-subscription-console.sql",
+  "platform-subscription-commerce.sql",
   "platform-feature-admin-replay-smoke.sql",
   "p0-money-journey.sql",
 ];

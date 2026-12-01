@@ -110,6 +110,8 @@ import { Route as AuthenticatedPayrollSettingsRouteImport } from './routes/_auth
 import { Route as AuthenticatedPlatformIndexRouteImport } from './routes/_authenticated/platform.index'
 import { Route as AuthenticatedPlatformAutomationRouteImport } from './routes/_authenticated/platform.automation'
 import { Route as AuthenticatedPlatformBillingRouteImport } from './routes/_authenticated/platform.billing'
+import { Route as AuthenticatedPlatformSubscriptionsIndexRouteImport } from './routes/_authenticated/platform.subscriptions.index'
+import { Route as AuthenticatedPlatformSubscriptionsCompanyIdRouteImport } from './routes/_authenticated/platform.subscriptions.$companyId'
 import { Route as AuthenticatedPlatformOperationsRouteImport } from './routes/_authenticated/platform.operations'
 import { Route as AuthenticatedPosIndexRouteImport } from './routes/_authenticated/pos/index'
 import { Route as AuthenticatedPosRegistersRouteImport } from './routes/_authenticated/pos/registers'
@@ -789,6 +791,18 @@ const AuthenticatedPlatformBillingRoute =
   AuthenticatedPlatformBillingRouteImport.update({
     id: '/billing',
     path: '/billing',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformSubscriptionsIndexRoute =
+  AuthenticatedPlatformSubscriptionsIndexRouteImport.update({
+    id: '/subscriptions/',
+    path: '/subscriptions/',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformSubscriptionsCompanyIdRoute =
+  AuthenticatedPlatformSubscriptionsCompanyIdRouteImport.update({
+    id: '/subscriptions/$companyId',
+    path: '/subscriptions/$companyId',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformOperationsRoute =
@@ -1530,6 +1544,8 @@ export interface FileRoutesByFullPath {
   '/payroll/settings': typeof AuthenticatedPayrollSettingsRoute
   '/platform/automation': typeof AuthenticatedPlatformAutomationRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/platform/subscriptions/': typeof AuthenticatedPlatformSubscriptionsIndexRoute
+  '/platform/subscriptions/$companyId': typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   '/platform/operations': typeof AuthenticatedPlatformOperationsRoute
   '/pos/registers': typeof AuthenticatedPosRegistersRoute
   '/products-services/new': typeof AuthenticatedProductsServicesNewRoute
@@ -1736,6 +1752,8 @@ export interface FileRoutesByTo {
   '/payroll/settings': typeof AuthenticatedPayrollSettingsRoute
   '/platform/automation': typeof AuthenticatedPlatformAutomationRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/platform/subscriptions': typeof AuthenticatedPlatformSubscriptionsIndexRoute
+  '/platform/subscriptions/$companyId': typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   '/platform/operations': typeof AuthenticatedPlatformOperationsRoute
   '/pos/registers': typeof AuthenticatedPosRegistersRoute
   '/products-services/new': typeof AuthenticatedProductsServicesNewRoute
@@ -1949,6 +1967,8 @@ export interface FileRoutesById {
   '/_authenticated/payroll/settings': typeof AuthenticatedPayrollSettingsRoute
   '/_authenticated/platform/automation': typeof AuthenticatedPlatformAutomationRoute
   '/_authenticated/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/_authenticated/platform/subscriptions/': typeof AuthenticatedPlatformSubscriptionsIndexRoute
+  '/_authenticated/platform/subscriptions/$companyId': typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   '/_authenticated/platform/operations': typeof AuthenticatedPlatformOperationsRoute
   '/_authenticated/pos/registers': typeof AuthenticatedPosRegistersRoute
   '/_authenticated/products-services/new': typeof AuthenticatedProductsServicesNewRoute
@@ -2165,6 +2185,8 @@ export interface FileRouteTypes {
     | '/payroll/settings'
     | '/platform/automation'
     | '/platform/billing'
+    | '/platform/subscriptions/'
+    | '/platform/subscriptions/$companyId'
     | '/platform/operations'
     | '/pos/registers'
     | '/products-services/new'
@@ -2371,6 +2393,8 @@ export interface FileRouteTypes {
     | '/payroll/settings'
     | '/platform/automation'
     | '/platform/billing'
+    | '/platform/subscriptions'
+    | '/platform/subscriptions/$companyId'
     | '/platform/operations'
     | '/pos/registers'
     | '/products-services/new'
@@ -2583,6 +2607,8 @@ export interface FileRouteTypes {
     | '/_authenticated/payroll/settings'
     | '/_authenticated/platform/automation'
     | '/_authenticated/platform/billing'
+    | '/_authenticated/platform/subscriptions/'
+    | '/_authenticated/platform/subscriptions/$companyId'
     | '/_authenticated/platform/operations'
     | '/_authenticated/pos/registers'
     | '/_authenticated/products-services/new'
@@ -3442,6 +3468,20 @@ declare module '@tanstack/react-router' {
       path: '/billing'
       fullPath: '/platform/billing'
       preLoaderRoute: typeof AuthenticatedPlatformBillingRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/subscriptions/': {
+      id: '/_authenticated/platform/subscriptions/'
+      path: '/subscriptions'
+      fullPath: '/platform/subscriptions/'
+      preLoaderRoute: typeof AuthenticatedPlatformSubscriptionsIndexRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/subscriptions/$companyId': {
+      id: '/_authenticated/platform/subscriptions/$companyId'
+      path: '/subscriptions/$companyId'
+      fullPath: '/platform/subscriptions/$companyId'
+      preLoaderRoute: typeof AuthenticatedPlatformSubscriptionsCompanyIdRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/operations': {
@@ -4630,6 +4670,8 @@ const AuthenticatedAdvisorsAdminRouteWithChildren =
 interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformAutomationRoute: typeof AuthenticatedPlatformAutomationRoute
   AuthenticatedPlatformBillingRoute: typeof AuthenticatedPlatformBillingRoute
+  AuthenticatedPlatformSubscriptionsIndexRoute: typeof AuthenticatedPlatformSubscriptionsIndexRoute
+  AuthenticatedPlatformSubscriptionsCompanyIdRoute: typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   AuthenticatedPlatformOperationsRoute: typeof AuthenticatedPlatformOperationsRoute
   AuthenticatedPlatformIndexRoute: typeof AuthenticatedPlatformIndexRoute
 }
@@ -4637,6 +4679,8 @@ interface AuthenticatedPlatformRouteChildren {
 const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
   AuthenticatedPlatformAutomationRoute: AuthenticatedPlatformAutomationRoute,
   AuthenticatedPlatformBillingRoute: AuthenticatedPlatformBillingRoute,
+  AuthenticatedPlatformSubscriptionsIndexRoute: AuthenticatedPlatformSubscriptionsIndexRoute,
+  AuthenticatedPlatformSubscriptionsCompanyIdRoute: AuthenticatedPlatformSubscriptionsCompanyIdRoute,
   AuthenticatedPlatformOperationsRoute: AuthenticatedPlatformOperationsRoute,
   AuthenticatedPlatformIndexRoute: AuthenticatedPlatformIndexRoute,
 }

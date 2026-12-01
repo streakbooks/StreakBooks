@@ -24,6 +24,9 @@ import { PlatformIndustriesScreen } from "../../src/screens/platform/industries"
 import { PlatformIndustryDetailScreen } from "../../src/screens/platform/industry-detail";
 import { PlatformFeaturesScreen } from "../../src/screens/platform/features";
 import { PlatformFeatureDetailScreen } from "../../src/screens/platform/feature-detail";
+import { PlatformPlansScreen } from "../../src/screens/platform/plans";
+import { PlatformPlanDetailScreen } from "../../src/screens/platform/plan-detail";
+import { parsePlanDetailSearch, parsePlanListSearch } from "../../src/lib/platform/plan-catalogue";
 import {
   parseFeatureListSearch,
   parseIndustryDetailSearch,
@@ -310,6 +313,30 @@ function FixtureFeature() {
   const { featureKey } = featureRoute.useParams();
   return <PlatformFeatureDetailScreen key={featureKey} featureKey={featureKey} />;
 }
+const plansRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/plans",
+  validateSearch: parsePlanListSearch,
+  component: FixturePlans,
+});
+function FixturePlans() {
+  const search = plansRoute.useSearch();
+  const navigate = plansRoute.useNavigate();
+  return (
+    <PlatformPlansScreen search={search} onSearch={(next) => void navigate({ search: next })} />
+  );
+}
+const planRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/plans/$planCode",
+  validateSearch: parsePlanDetailSearch,
+  component: FixturePlan,
+});
+function FixturePlan() {
+  const { planCode } = planRoute.useParams();
+  const { tab } = planRoute.useSearch();
+  return <PlatformPlanDetailScreen key={planCode} planCode={planCode} tab={tab ?? "overview"} />;
+}
 const router = createRouter({
   routeTree: root.addChildren([
     home,
@@ -323,6 +350,8 @@ const router = createRouter({
     industryRoute,
     featuresRoute,
     featureRoute,
+    plansRoute,
+    planRoute,
   ]),
 });
 createRoot(document.getElementById("root")!).render(

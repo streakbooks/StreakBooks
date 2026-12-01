@@ -261,3 +261,6 @@ export function suggestIndustryCode(name: string): string {
     .slice(0, 40);
   return /^[a-z]/.test(slug) ? slug : slug ? `i_${slug}`.slice(0, 40) : "";
 }
+
+/** The same rule for any catalogue code (industries, plans). */
+export const suggestCatalogueCode = suggestIndustryCode;

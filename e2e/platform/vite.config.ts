@@ -17,6 +17,18 @@ export default defineConfig({
         replacement: path.resolve(import.meta.dirname, "operations-functions.ts"),
       },
       {
+        find: "@/lib/platform/plan-catalogue.functions",
+        replacement: path.resolve(import.meta.dirname, "plans-functions.ts"),
+      },
+      {
+        find: "@/lib/billing/country-pricing.functions",
+        replacement: path.resolve(import.meta.dirname, "plans-functions.ts"),
+      },
+      {
+        find: "@/lib/billing/platform-mutations.functions",
+        replacement: path.resolve(import.meta.dirname, "plans-functions.ts"),
+      },
+      {
         find: "@/lib/platform/product-catalogue.functions",
         replacement: path.resolve(import.meta.dirname, "catalogue-functions.ts"),
       },

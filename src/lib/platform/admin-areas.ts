@@ -30,7 +30,7 @@ export const billingViewSchema = z.enum(billingViews);
 
 /**
  * `view` stays optional so existing `/platform/billing` links keep working and
- * open Plans and prices. Rejected values are cleared explicitly because
+ * open Country pricing. Rejected values are cleared explicitly because
  * TanStack merges validated search with the raw URL.
  */
 export function parseBillingSearch(raw: Record<string, unknown>): {
@@ -52,6 +52,7 @@ export const adminPaths = [
   "/platform/subscriptions",
   "/platform/industries",
   "/platform/features",
+  "/platform/plans",
 ] as const;
 export type AdminPath = (typeof adminPaths)[number];
 
@@ -136,8 +137,14 @@ export const adminAreas: readonly AdminArea[] = [
     description: "Plans, country prices, promotions, partner programmes and customer terms.",
     pages: [
       {
+        id: "plans",
+        label: "Plans",
+        anyOf: BILLING,
+        target: { kind: "path", path: "/platform/plans" },
+      },
+      {
         id: "pricing",
-        label: "Plans and prices",
+        label: "Country pricing",
         anyOf: BILLING,
         target: { kind: "billing", view: "pricing" },
       },

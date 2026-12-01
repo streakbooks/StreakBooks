@@ -231,70 +231,12 @@ export async function listFeatureRollouts({ data }: { data: { featureKey: string
     audit: [],
   };
 }
-const version = (
-  no: number,
-  status: string,
-  limits: Record<string, { enabled: boolean; limit: number | null }>,
-) => ({
-  id: `v${no}-${status}`,
-  versionNo: no,
-  status,
-  visibility: "live",
-  reason: null,
-  createdBy: null,
-  createdAt: "2026-11-01T00:00:00Z",
-  publishedAt: null,
-  priceBook: true,
-  editable: status === "draft",
-  limits,
-});
-export async function getPlanFeatureMatrix() {
-  return {
-    canEdit: true,
-    plans: [
-      {
-        code: "standard",
-        name: "Standard",
-        rank: 10,
-        isPublic: true,
-        isActive: true,
-        versions: [version(1, "published", { bank_import: { enabled: true, limit: null } })],
-      },
-      {
-        code: "pro",
-        name: "Pro",
-        rank: 20,
-        isPublic: true,
-        isActive: true,
-        versions: [
-          version(2, "published", {
-            bank_import: { enabled: true, limit: null },
-            bank_feeds: { enabled: true, limit: 5 },
-          }),
-          version(3, "draft", { bank_feeds: { enabled: true, limit: 10 } }),
-        ],
-      },
-    ],
-    features: features.map((f) => ({
-      key: f.key,
-      label: f.label,
-      description: `${f.label} for StreakBooks.`,
-      category: "module",
-      module: f.module,
-      metering: "none",
-      availability: f.availability,
-      defaultEnabled: false,
-    })),
-    dependencies,
-    history: [],
-  };
-}
-export async function draftPlanFeatures() {
-  throw new Error("Not used in this fixture");
-}
-export async function updatePlanVersionFeatures() {
-  throw new Error("Not used in this fixture");
-}
+export {
+  getPlanFeatureMatrix,
+  draftPlanFeatures,
+  updatePlanVersionFeatures,
+} from "./plans-functions";
+
 export async function setFeatureRollout() {
   throw new Error("Not used in this fixture");
 }

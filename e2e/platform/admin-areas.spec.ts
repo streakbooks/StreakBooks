@@ -21,8 +21,8 @@ test("sidebar lists one entry per admin area and opens the first page", async ({
     await expect(nav.getByRole("link", { name: label, exact: true })).toBeVisible();
   }
   await nav.getByRole("link", { name: "Plans and pricing", exact: true }).click();
-  await expect(page).toHaveURL(/\/platform\/billing\?view=pricing$/);
-  await expect(page.getByText("Billing console: pricing")).toBeVisible();
+  await expect(page).toHaveURL(/\/platform\/plans$/);
+  await expect(page.getByRole("heading", { name: "Plans", level: 1 })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Plans and pricing", exact: true })).toHaveAttribute(
     "aria-current",
     "page",

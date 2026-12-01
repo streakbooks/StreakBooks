@@ -31,6 +31,13 @@ import { PlatformAddonDetailScreen } from "../../src/screens/platform/addon-deta
 import { parseAddonDetailSearch, parseAddonListSearch } from "../../src/lib/platform/addons";
 import { PlatformPromotionsScreen } from "../../src/screens/platform/promotions";
 import { CommercialOffersCard } from "../../src/components/billing/CommercialOffersCard";
+import { PlatformOverviewInsights } from "../../src/components/platform/PlatformOverviewInsights";
+import { PlatformCustomersScreen } from "../../src/screens/platform/customers";
+import { PlatformCustomerDetailScreen } from "../../src/screens/platform/customer-detail";
+import {
+  parseCustomerDetailSearch,
+  parseCustomerListSearch,
+} from "../../src/lib/platform/customers";
 import { parseSettingsSearch } from "../../src/lib/settings/search-params";
 import { PlatformPromotionDetailScreen } from "../../src/screens/platform/promotion-detail";
 import {
@@ -401,6 +408,37 @@ function FixturePromotion() {
   const { tab } = promotionRoute.useSearch();
   return <PlatformPromotionDetailScreen key={code} code={code} tab={tab ?? "overview"} />;
 }
+const insightsRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/insights",
+  component: PlatformOverviewInsights,
+});
+const customersRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/customers",
+  validateSearch: parseCustomerListSearch,
+  component: FixtureCustomers,
+});
+function FixtureCustomers() {
+  const search = customersRoute.useSearch();
+  const navigate = customersRoute.useNavigate();
+  return (
+    <PlatformCustomersScreen search={search} onSearch={(next) => void navigate({ search: next })} />
+  );
+}
+const customerRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/customers/$companyId",
+  validateSearch: parseCustomerDetailSearch,
+  component: FixtureCustomer,
+});
+function FixtureCustomer() {
+  const { companyId } = customerRoute.useParams();
+  const { tab } = customerRoute.useSearch();
+  return (
+    <PlatformCustomerDetailScreen key={companyId} companyId={companyId} tab={tab ?? "overview"} />
+  );
+}
 const customerOffersRoute = createRoute({
   getParentRoute: () => root,
   path: "/customer/offers",
@@ -443,6 +481,9 @@ const router = createRouter({
     promotionRoute,
     customerOffersRoute,
     settingsRoute,
+    insightsRoute,
+    customersRoute,
+    customerRoute,
   ]),
 });
 createRoot(document.getElementById("root")!).render(

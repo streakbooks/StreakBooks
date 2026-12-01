@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getPlatformContext } from "@/lib/platform/platform.functions";
 import { visibleSections } from "@/lib/platform/catalog";
 import { PlatformOverview } from "@/components/platform/PlatformOverview";
+import { PlatformOverviewInsights } from "@/components/platform/PlatformOverviewInsights";
 import { PlatformFeatureCatalogue } from "@/components/platform/PlatformFeatureCatalogue";
 import { PlatformResource } from "@/components/platform/PlatformResource";
 import { PlatformHealth } from "@/components/platform/PlatformHealth";
@@ -53,7 +54,10 @@ function PlatformHome() {
       ) : id === "features" ? (
         <PlatformFeatureCatalogue permissions={query.data.permissions} />
       ) : id === "overview" ? (
-        <PlatformOverview allowedSections={allowed.map(([id]) => id)} />
+        <div className="space-y-6">
+          <PlatformOverview allowedSections={allowed.map(([id]) => id)} />
+          <PlatformOverviewInsights />
+        </div>
       ) : id === "monitoring" ? (
         <PlatformHealth />
       ) : (

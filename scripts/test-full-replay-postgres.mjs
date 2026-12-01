@@ -51,6 +51,7 @@ const SUITES = [
   "journal-drafts-security.sql",
   "industries-entitlements.sql",
   "platform-feature-admin-replay-smoke.sql",
+  "p0-money-journey.sql",
 ];
 
 // Report-style suites print an is_ready column instead of raising; fail on any row that is not ready.

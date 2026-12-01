@@ -36,12 +36,15 @@ export function PlatformAutomation({
   onOpen,
   onClose,
   onModule,
+  embedded = false,
 }: {
   module: AutomationModule;
   item?: string | undefined;
   onOpen: (id: string) => void;
   onClose: () => void;
   onModule: (module: AutomationModule) => void;
+  /** Inside the Platform Admin shell, area tabs replace the workspace switcher. */
+  embedded?: boolean;
 }) {
   const load = useServerFn(getAutomationContext);
   const read = useServerFn(readAutomation);
@@ -87,7 +90,9 @@ export function PlatformAutomation({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Jobs and operational alerts</h1>
+        <h1 className="text-2xl font-semibold">
+          {embedded ? label[module] : "Jobs and operational alerts"}
+        </h1>
         <p className="text-sm text-muted-foreground">
           Measured platform operations · {viewerTimeZone()}
         </p>
@@ -108,7 +113,11 @@ export function PlatformAutomation({
           </p>
         ) : null}
       </section>
-      <nav className="flex flex-wrap gap-2 border-b pb-3" aria-label="Automation workspaces">
+      <nav
+        className="flex flex-wrap gap-2 border-b pb-3"
+        aria-label="Automation workspaces"
+        hidden={embedded}
+      >
         {context.data!.modules.map((m) => (
           <Button
             key={m.key}

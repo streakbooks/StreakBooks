@@ -14,6 +14,16 @@ import { PlatformSearch } from "../../src/components/platform/PlatformSearch";
 import { PlatformRecordDialog } from "../../src/components/platform/PlatformRecordDialog";
 import { parsePlatformSearch, recordResource } from "../../src/lib/platform/navigation";
 import { createRoot } from "react-dom/client";
+import { useRouterState } from "@tanstack/react-router";
+import {
+  locateAdminPage,
+  parseBillingSearch,
+  visibleAreas,
+} from "../../src/lib/platform/admin-areas";
+import {
+  PlatformAreaHeader,
+  PlatformSidebarNav,
+} from "../../src/components/platform/PlatformAreaNav";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PlatformCustomer360 } from "../../src/components/platform/PlatformCustomer360";
 import { PlatformSupport } from "../../src/components/platform/PlatformSupport";
@@ -90,7 +100,51 @@ const navigationContext = {
     ? ["support.view"]
     : [...context.permissions, "businesses.view", "users.view", "firms.view"],
 };
-const root = createRootRoute({ component: Outlet });
+const allPermissions = [
+  "overview.view",
+  "businesses.view",
+  "firms.view",
+  "users.view",
+  "roles.view",
+  "subscriptions.view",
+  "billing.view",
+  "accounting.view",
+  "features.view",
+  "integrations.view",
+  "api.view",
+  "monitoring.view",
+  "audit.view",
+  "support.view",
+  "notifications.view",
+  "settings.view",
+  "approvals.view",
+];
+const shellPermissions = readOnly ? ["support.view"] : allPermissions;
+/** The production sidebar and area tabs, driven by the real router location. */
+export function FixtureShell() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
+  const areas = visibleAreas(shellPermissions);
+  const located = locateAdminPage({ pathname, search });
+  const area = located ? areas.find((a) => a.id === located.area.id) : undefined;
+  return (
+    <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-4">
+      <aside className="min-w-0">
+        <PlatformSidebarNav areas={areas} activeAreaId={area?.id} />
+      </aside>
+      <div className="min-w-0 space-y-4">
+        {area ? (
+          <PlatformAreaHeader
+            area={area}
+            activePage={area.pages.find((p) => p.id === located?.page.id)}
+          />
+        ) : null}
+        <Outlet />
+      </div>
+    </div>
+  );
+}
+const root = createRootRoute({ component: FixtureShell });
 const home = createRoute({ getParentRoute: () => root, path: "/", component: FixtureHome });
 const platform = createRoute({
   getParentRoute: () => root,
@@ -159,8 +213,18 @@ function FixtureAutomation() {
     </main>
   );
 }
+const billing = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/billing",
+  validateSearch: parseBillingSearch,
+  component: FixtureBilling,
+});
+function FixtureBilling() {
+  const { view } = billing.useSearch();
+  return <p>Billing console: {view ?? "pricing"}</p>;
+}
 const router = createRouter({
-  routeTree: root.addChildren([home, platform, operations, automation]),
+  routeTree: root.addChildren([home, platform, operations, automation, billing]),
 });
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

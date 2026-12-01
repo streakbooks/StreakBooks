@@ -7,7 +7,7 @@ export const sections = [
   ["users", "Users", "Account access, MFA requirements and sessions"],
   ["roles", "Roles and permissions", "Scoped custom roles and assignments"],
   ["subscriptions", "Subscriptions", "Verified subscription state"],
-  ["billing", "Billing and payments", "Provider events and the existing billing console"],
+  ["billing", "Provider event log", "Events recorded from the configured payment providers"],
   [
     "accounting",
     "Accounting configuration",

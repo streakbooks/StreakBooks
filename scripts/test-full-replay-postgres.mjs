@@ -57,6 +57,7 @@ const SUITES = [
   "platform-addons.sql",
   "platform-promotions.sql",
   "commercial-offers.sql",
+  "platform-admin-insights.sql",
   "platform-feature-admin-replay-smoke.sql",
 ];
 

@@ -45,7 +45,15 @@ export type AdminTarget =
   | { kind: "billing"; view: BillingView }
   | { kind: "ops"; module: OpsModule }
   | { kind: "automation"; module: AutomationModule }
-  | { kind: "subscriptions" };
+  | { kind: "path"; path: AdminPath };
+
+/** Dedicated Platform Admin pages; each owns its URL and any record pages below it. */
+export const adminPaths = [
+  "/platform/subscriptions",
+  "/platform/industries",
+  "/platform/features",
+] as const;
+export type AdminPath = (typeof adminPaths)[number];
 
 export type AdminPage = {
   id: string;
@@ -81,11 +89,24 @@ export const adminAreas: readonly AdminArea[] = [
   {
     id: "product",
     label: "Product configuration",
-    description: "Feature catalogue, global controls, integrations and country defaults.",
+    description:
+      "Feature catalogue, industries, plan features, rollouts, integrations and country defaults.",
     pages: [
       {
-        id: "features",
+        id: "feature-catalogue",
         label: "Feature catalogue",
+        anyOf: ["features.view"],
+        target: { kind: "path", path: "/platform/features" },
+      },
+      {
+        id: "industries",
+        label: "Industries",
+        anyOf: ["features.view"],
+        target: { kind: "path", path: "/platform/industries" },
+      },
+      {
+        id: "features",
+        label: "Plan features and rollouts",
         anyOf: ["features.view"],
         target: { kind: "section", section: "features" },
       },
@@ -149,7 +170,7 @@ export const adminAreas: readonly AdminArea[] = [
         id: "subscriptions",
         label: "All subscriptions",
         anyOf: ["subscriptions.view"],
-        target: { kind: "subscriptions" },
+        target: { kind: "path", path: "/platform/subscriptions" },
       },
       {
         id: "trials",
@@ -366,8 +387,8 @@ function targetMatches(target: AdminTarget, location: AdminLocation): boolean {
       return path === "/platform/operations" && (value("module") ?? "cases") === target.module;
     case "automation":
       return path === "/platform/automation" && (value("module") ?? "jobs") === target.module;
-    case "subscriptions":
-      return path === "/platform/subscriptions" || path.startsWith("/platform/subscriptions/");
+    case "path":
+      return path === target.path || path.startsWith(`${target.path}/`);
   }
 }
 
@@ -393,8 +414,8 @@ export function adminTargetKey(target: AdminTarget): string {
       return `ops:${target.module}`;
     case "automation":
       return `automation:${target.module}`;
-    case "subscriptions":
-      return "subscriptions";
+    case "path":
+      return `path:${target.path}`;
   }
 }
 

@@ -17,6 +17,14 @@ export default defineConfig({
         replacement: path.resolve(import.meta.dirname, "operations-functions.ts"),
       },
       {
+        find: "@/lib/platform/product-catalogue.functions",
+        replacement: path.resolve(import.meta.dirname, "catalogue-functions.ts"),
+      },
+      {
+        find: "@/lib/platform/feature-admin.functions",
+        replacement: path.resolve(import.meta.dirname, "catalogue-functions.ts"),
+      },
+      {
         find: "@/lib/platform/subscriptions.functions",
         replacement: path.resolve(import.meta.dirname, "subscription-functions.ts"),
       },

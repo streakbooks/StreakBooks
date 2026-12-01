@@ -52,6 +52,7 @@ const SUITES = [
   "industries-entitlements.sql",
   "platform-subscription-console.sql",
   "platform-subscription-commerce.sql",
+  "platform-product-catalogue.sql",
   "platform-feature-admin-replay-smoke.sql",
   "p0-money-journey.sql",
 ];

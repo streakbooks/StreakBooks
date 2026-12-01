@@ -113,6 +113,13 @@ export async function getPlatformContext() {
     userId,
     permissions: params.has("viewonly")
       ? ["subscriptions.view"]
-      : ["subscriptions.view", "billing.view", "billing.manage", "businesses.view"],
+      : [
+          "subscriptions.view",
+          "billing.view",
+          "billing.manage",
+          "businesses.view",
+          "features.view",
+          "features.manage",
+        ],
   };
 }

@@ -66,9 +66,9 @@ export function AdminTargetLink({
           {children}
         </Link>
       );
-    case "subscriptions":
+    case "path":
       return (
-        <Link to="/platform/subscriptions" {...shared}>
+        <Link to={target.path} {...shared}>
           {children}
         </Link>
       );

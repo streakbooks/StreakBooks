@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
@@ -18,6 +18,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { RecordWorkspace } from "@/components/workspace/RecordWorkspace";
+import { Fact, Panel, RecordTabs } from "@/components/platform/admin-ui";
+import { recordTabClass } from "@/lib/platform/admin-ui-classes";
 import { getPlatformSubscriptionAdminDetail } from "@/lib/billing/subscription-admin.functions";
 import { getPlatformContext } from "@/lib/platform/platform.functions";
 import { getPlatformSubscriptionHistory } from "@/lib/platform/subscriptions.functions";
@@ -80,35 +82,6 @@ const sourceLabels: Record<string, string> = {
 };
 
 type Decision = { allowed?: boolean; limit?: number | null; source?: string };
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 break-words text-sm">{children}</dd>
-    </div>
-  );
-}
-
-function Panel({
-  title,
-  children,
-  description,
-}: {
-  title: string;
-  children: ReactNode;
-  description?: string;
-}) {
-  return (
-    <section className="space-y-3" aria-label={title}>
-      <header>
-        <h2 className="text-base font-semibold">{title}</h2>
-        {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
-      </header>
-      {children}
-    </section>
-  );
-}
 
 function relative(iso: string | null): string {
   const days = daysUntil(iso);
@@ -286,7 +259,7 @@ export function PlatformSubscriptionDetailScreen({
         </div>
       ) : null}
 
-      <nav aria-label="Subscription sections" className="flex gap-1 overflow-x-auto border-b">
+      <RecordTabs label="Subscription sections">
         {(Object.keys(tabLabels) as SubscriptionDetailTab[]).map((item) => (
           <Link
             key={item}
@@ -294,17 +267,12 @@ export function PlatformSubscriptionDetailScreen({
             params={{ companyId }}
             search={{ tab: item === "overview" ? undefined : item }}
             aria-current={tab === item ? "page" : undefined}
-            className={cn(
-              "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              tab === item
-                ? "border-primary font-semibold text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
+            className={recordTabClass(tab === item)}
           >
             {tabLabels[item]}
           </Link>
         ))}
-      </nav>
+      </RecordTabs>
 
       {tab === "overview" ? (
         <div className="grid gap-6">

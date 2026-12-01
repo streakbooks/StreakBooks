@@ -20,6 +20,14 @@ import {
   parseSubscriptionSearch,
 } from "../../src/lib/platform/subscriptions";
 import { PlatformSubscriptionsScreen } from "../../src/screens/platform/subscriptions";
+import { PlatformIndustriesScreen } from "../../src/screens/platform/industries";
+import { PlatformIndustryDetailScreen } from "../../src/screens/platform/industry-detail";
+import { PlatformFeaturesScreen } from "../../src/screens/platform/features";
+import { PlatformFeatureDetailScreen } from "../../src/screens/platform/feature-detail";
+import {
+  parseFeatureListSearch,
+  parseIndustryDetailSearch,
+} from "../../src/lib/platform/product-catalogue";
 import { PlatformSubscriptionDetailScreen } from "../../src/screens/platform/subscription-detail";
 import { useRouterState } from "@tanstack/react-router";
 import {
@@ -264,6 +272,44 @@ function FixtureSubscription() {
     />
   );
 }
+const industriesRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/industries",
+  component: PlatformIndustriesScreen,
+});
+const industryRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/industries/$code",
+  validateSearch: parseIndustryDetailSearch,
+  component: FixtureIndustry,
+});
+function FixtureIndustry() {
+  const { code } = industryRoute.useParams();
+  const { tab } = industryRoute.useSearch();
+  return <PlatformIndustryDetailScreen key={code} code={code} tab={tab ?? "overview"} />;
+}
+const featuresRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/features",
+  validateSearch: parseFeatureListSearch,
+  component: FixtureFeatures,
+});
+function FixtureFeatures() {
+  const search = featuresRoute.useSearch();
+  const navigate = featuresRoute.useNavigate();
+  return (
+    <PlatformFeaturesScreen search={search} onSearch={(next) => void navigate({ search: next })} />
+  );
+}
+const featureRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/features/$featureKey",
+  component: FixtureFeature,
+});
+function FixtureFeature() {
+  const { featureKey } = featureRoute.useParams();
+  return <PlatformFeatureDetailScreen key={featureKey} featureKey={featureKey} />;
+}
 const router = createRouter({
   routeTree: root.addChildren([
     home,
@@ -273,6 +319,10 @@ const router = createRouter({
     billing,
     subscriptions,
     subscription,
+    industriesRoute,
+    industryRoute,
+    featuresRoute,
+    featureRoute,
   ]),
 });
 createRoot(document.getElementById("root")!).render(

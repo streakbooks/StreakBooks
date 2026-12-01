@@ -193,6 +193,7 @@ export const subscriptionDetailTabs = [
   "overview",
   "entitlements",
   "addons",
+  "offers",
   "billing",
   "history",
 ] as const;
@@ -202,7 +203,9 @@ export type SubscriptionDetailTab = (typeof subscriptionDetailTabs)[number];
 export function parseSubscriptionDetailSearch(raw: Record<string, unknown>): {
   tab?: Exclude<SubscriptionDetailTab, "overview"> | undefined;
 } {
-  const parsed = z.enum(["entitlements", "addons", "billing", "history"]).safeParse(raw["tab"]);
+  const parsed = z
+    .enum(["entitlements", "addons", "offers", "billing", "history"])
+    .safeParse(raw["tab"]);
   return { tab: parsed.success ? parsed.data : undefined };
 }
 

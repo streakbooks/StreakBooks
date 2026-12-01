@@ -10,6 +10,8 @@ export function parseSettingsSearch(search: Record<string, unknown>): {
   invalidSection?: boolean;
   plan?: string;
   interval?: "month" | "year";
+  /** Promo code to pre-apply in checkout (e.g. from an accepted commercial offer). */
+  code?: string;
   returnTo?: string;
   settingsPanel?: SettingsPanelId;
   settingsTrail?: SettingsPanelId[];
@@ -23,6 +25,10 @@ export function parseSettingsSearch(search: Record<string, unknown>): {
     search["interval"] === "month" || search["interval"] === "year"
       ? search["interval"]
       : undefined;
+  const code =
+    typeof search["code"] === "string" && /^[A-Za-z0-9_-]{3,40}$/.test(search["code"])
+      ? search["code"].toUpperCase()
+      : undefined;
   const sectionCandidate = search["section"];
   const invalidSection =
     sectionCandidate !== undefined &&
@@ -34,6 +40,7 @@ export function parseSettingsSearch(search: Record<string, unknown>): {
     ...(invalidSection ? { invalidSection: true } : {}),
     ...(plan ? { plan } : {}),
     ...(interval ? { interval } : {}),
+    ...(code ? { code } : {}),
     ...(returnTo ? { returnTo } : {}),
     ...validateSettingsPanelSearch(search),
   };

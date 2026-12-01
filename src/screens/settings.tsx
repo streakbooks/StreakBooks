@@ -89,6 +89,7 @@ import { SettingsAccountingLocksPanel } from "@/components/settings/SettingsAcco
 import { SettingsCategoryConfigPanel } from "@/components/settings/SettingsCategoryConfigPanel";
 import { ContactSettingsContent } from "@/components/settings/ContactSettingsContent";
 import { SettingsCommunicationsPanel } from "@/components/settings/SettingsCommunicationsPanel";
+import { CommercialOffersCard } from "@/components/billing/CommercialOffersCard";
 import { SubscriptionPanel } from "@/components/billing/SubscriptionPanel";
 import { SettingsCommandPalette } from "@/components/settings/SettingsCommandPalette";
 import { maxFiscalYearEndDay, formatDocumentNumberPreview } from "@/lib/settings/dimension-helpers";
@@ -190,6 +191,7 @@ export function SettingsForCompany({
     canonicalRoute?.section ??
     (typeof currentSearch["section"] === "string" ? currentSearch["section"] : "overview");
   const plan = typeof currentSearch["plan"] === "string" ? currentSearch["plan"] : undefined;
+  const promoCode = typeof currentSearch["code"] === "string" ? currentSearch["code"] : undefined;
   const interval =
     currentSearch["interval"] === "month" || currentSearch["interval"] === "year"
       ? currentSearch["interval"]
@@ -841,11 +843,16 @@ export function SettingsForCompany({
                 <SettingsFeatureManager companyId={companyId} canEdit={canEdit} />
               ) : null}
               {section === "subscription" ? (
-                <SubscriptionPanel
-                  companyId={companyId}
-                  {...(plan ? { initialPlan: plan } : {})}
-                  {...(interval ? { initialInterval: interval } : {})}
-                />
+                <div className="space-y-6">
+                  <CommercialOffersCard companyId={companyId} />
+                  <SubscriptionPanel
+                    key={`${plan ?? ""}-${interval ?? ""}-${promoCode ?? ""}`}
+                    companyId={companyId}
+                    {...(plan ? { initialPlan: plan } : {})}
+                    {...(interval ? { initialInterval: interval } : {})}
+                    {...(promoCode ? { initialCode: promoCode } : {})}
+                  />
+                </div>
               ) : null}
               {section === "portals" ? (
                 <PortalSettingsPanel companyId={companyId} canEdit={canEdit} />

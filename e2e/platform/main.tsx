@@ -30,6 +30,8 @@ import { PlatformAddonsScreen } from "../../src/screens/platform/addons";
 import { PlatformAddonDetailScreen } from "../../src/screens/platform/addon-detail";
 import { parseAddonDetailSearch, parseAddonListSearch } from "../../src/lib/platform/addons";
 import { PlatformPromotionsScreen } from "../../src/screens/platform/promotions";
+import { CommercialOffersCard } from "../../src/components/billing/CommercialOffersCard";
+import { parseSettingsSearch } from "../../src/lib/settings/search-params";
 import { PlatformPromotionDetailScreen } from "../../src/screens/platform/promotion-detail";
 import {
   parsePromotionDetailSearch,
@@ -399,6 +401,27 @@ function FixturePromotion() {
   const { tab } = promotionRoute.useSearch();
   return <PlatformPromotionDetailScreen key={code} code={code} tab={tab ?? "overview"} />;
 }
+const customerOffersRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/customer/offers",
+  component: () => <CommercialOffersCard companyId="20000000-0000-4000-8000-0000000000a1" />,
+});
+// Stand-in for Settings: shows the pre-selected subscription flow an accepted offer opens.
+const settingsRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/settings",
+  validateSearch: parseSettingsSearch,
+  component: FixtureSettings,
+});
+function FixtureSettings() {
+  const search = settingsRoute.useSearch();
+  return (
+    <p>
+      Subscription flow: {search.section} plan={search.plan ?? "-"} interval=
+      {search.interval ?? "-"} code={search.code ?? "-"}
+    </p>
+  );
+}
 const router = createRouter({
   routeTree: root.addChildren([
     home,
@@ -418,6 +441,8 @@ const router = createRouter({
     addonRoute,
     promotionsRoute,
     promotionRoute,
+    customerOffersRoute,
+    settingsRoute,
   ]),
 });
 createRoot(document.getElementById("root")!).render(

@@ -33,6 +33,7 @@ function PlatformHome() {
   if (!query.isSuccess || !query.data) return <LoadingState rows={4} />;
   // Subscriptions moved to a dedicated page; keep old ?section= links working.
   if (section === "subscriptions") return <Navigate to="/platform/subscriptions" replace />;
+  if (section === "audit") return <Navigate to="/platform/audit" replace />;
   const allowed = visibleSections(query.data.permissions);
   const current = allowed.find(([id]) => id === section) ?? allowed[0];
   if (!current)

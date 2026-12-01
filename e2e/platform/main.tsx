@@ -32,6 +32,9 @@ import { parseAddonDetailSearch, parseAddonListSearch } from "../../src/lib/plat
 import { PlatformPromotionsScreen } from "../../src/screens/platform/promotions";
 import { CommercialOffersCard } from "../../src/components/billing/CommercialOffersCard";
 import { PlatformOverviewInsights } from "../../src/components/platform/PlatformOverviewInsights";
+import { PlatformAccessScreen } from "../../src/screens/platform/access";
+import { PlatformAuditScreen } from "../../src/screens/platform/audit";
+import { parseAccessSearch, parseAuditSearch } from "../../src/lib/platform/access";
 import { PlatformCustomersScreen } from "../../src/screens/platform/customers";
 import { PlatformCustomerDetailScreen } from "../../src/screens/platform/customer-detail";
 import {
@@ -408,6 +411,25 @@ function FixturePromotion() {
   const { tab } = promotionRoute.useSearch();
   return <PlatformPromotionDetailScreen key={code} code={code} tab={tab ?? "overview"} />;
 }
+const accessRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/access",
+  validateSearch: parseAccessSearch,
+  component: () => <PlatformAccessScreen tab={accessRoute.useSearch().tab ?? "staff"} />,
+});
+const auditRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/platform/audit",
+  validateSearch: parseAuditSearch,
+  component: FixtureAudit,
+});
+function FixtureAudit() {
+  const search = auditRoute.useSearch();
+  const navigate = auditRoute.useNavigate();
+  return (
+    <PlatformAuditScreen search={search} onSearch={(next) => void navigate({ search: next })} />
+  );
+}
 const insightsRoute = createRoute({
   getParentRoute: () => root,
   path: "/platform/insights",
@@ -484,6 +506,8 @@ const router = createRouter({
     insightsRoute,
     customersRoute,
     customerRoute,
+    accessRoute,
+    auditRoute,
   ]),
 });
 createRoot(document.getElementById("root")!).render(

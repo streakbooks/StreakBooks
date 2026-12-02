@@ -42,9 +42,13 @@ test("Deleting a draft needs confirmation", async ({ page }) => {
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Delete this draft?");
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
   expect(await calls(page)).toEqual([]);
   await page.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete draft" }).click();
+  const confirmDelete = dialog.getByRole("button", { name: "Delete draft" });
+  await expect(dialog).toBeVisible();
+  await expect(confirmDelete).toBeVisible();
+  await confirmDelete.click();
   await expect(page.getByText("No saved drafts.")).toBeVisible();
   expect(await calls(page)).toEqual(["delete:draft-one"]);
 });

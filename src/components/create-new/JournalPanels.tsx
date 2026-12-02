@@ -319,6 +319,7 @@ function JournalLines({
         toast.message("Auto-reversal is applied only when a journal is posted directly.");
       }
       if (!draftId) {
+        navigationGuard.bypassNextNavigation();
         await navigate({
           to: "/accounting/journals/drafts/$draftId",
           params: { draftId: saved.id },
@@ -349,6 +350,7 @@ function JournalLines({
       await qc.invalidateQueries({ queryKey: ["journals", companyId] });
       await qc.invalidateQueries({ queryKey: ["journal-drafts", companyId] });
       await qc.invalidateQueries({ queryKey: ["accounts", companyId] });
+      navigationGuard.bypassNextNavigation();
       await navigate({ to: "/accounting", search: { tab: "journals", journal: posted.journalId } });
     },
     onError: async (e) => {

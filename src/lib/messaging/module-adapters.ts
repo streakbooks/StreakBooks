@@ -126,6 +126,41 @@ export const MESSAGING_RECORD_ADAPTERS: readonly MessagingRecordAdapter[] = [
   },
 ];
 
+const MESSAGING_VISIBILITIES: readonly MessagingVisibility[] = [
+  "internal",
+  "restricted_management",
+  "hr_private",
+  "customer",
+  "vendor",
+  "accountant",
+  "advisor",
+];
+
+/**
+ * Record discussions may use the internal scope or the adapter's explicit
+ * restricted scope. Customer/vendor conversations are created only through
+ * the separately authorized portal discussion flow.
+ */
+export function resolveRecordDiscussionVisibility(
+  adapter: MessagingRecordAdapter,
+  requested: unknown,
+): MessagingVisibility {
+  const visibility = requested ?? "internal";
+  if (
+    typeof visibility !== "string" ||
+    !MESSAGING_VISIBILITIES.includes(visibility as MessagingVisibility)
+  ) {
+    throw new Error("Unsupported discussion visibility");
+  }
+  if (visibility === "customer" || visibility === "vendor") {
+    throw new Error("External discussions must use the authorized portal discussion flow");
+  }
+  if (visibility !== "internal" && visibility !== adapter.defaultVisibility) {
+    throw new Error("Discussion visibility is not enabled for this record type");
+  }
+  return visibility as MessagingVisibility;
+}
+
 export function getMessagingRecordAdapter(recordType: string): MessagingRecordAdapter | undefined {
   return MESSAGING_RECORD_ADAPTERS.find((adapter) => adapter.recordType === recordType);
 }

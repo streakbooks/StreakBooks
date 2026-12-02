@@ -1,5 +1,8 @@
 # Post-implementation gap analysis (2026-11-17)
 
+> This is the original implementation snapshot. The follow-up below records the
+> current security patch and verification; it does not certify hosted production.
+
 ## Delivered
 
 - Unified `messaging_*` schema, RLS, outbox, DM/group/record/portal RPCs  
@@ -21,3 +24,12 @@
 ## Honest status
 
 Internal messaging is **production-ready with fail-closed external portals**. Do not set `MESSAGING_EXTERNAL_PORTALS_ENABLED=1` until portal isolation E2E passes.
+
+## Follow-up security review (2026-12-02)
+
+- `openRecordDiscussion` now validates the requested visibility against the registered record adapter and rejects customer/vendor visibility, which must use the dedicated portal flow.
+- The additive migration `20261202232252_messaging_record_discussion_authorization.sql` applies the supported record-type list and required module permission inside the `SECURITY DEFINER` RPC. It derives canonical relative deep links from the record type and ID, and repairs supported existing record links.
+- Verification on this branch: all 428 migrations replayed against a disposable local PostgreSQL 19 database; the messaging security SQL passed structural and direct-RPC checks for permission denial, external visibility denial, cross-module visibility denial, unsupported record types, and canonical deep links. The clean dependency install, full unit suite, and required local repository gates passed; GitHub CI remains a separate check.
+- `npm audit` reported no vulnerabilities after the transitive `cross-spawn` and `ws` updates.
+- The migration has **not** been applied to hosted Supabase. The hosted `qugoaaizclvkzesptovm` backup gate remains required.
+- Authenticated two-browser realtime, portal-isolation and firm-access E2E, provider-backed email delivery, and authenticated staging/production acceptance have not been executed. External portal messaging remains locked. StreakConnect is not marked Production Verified.

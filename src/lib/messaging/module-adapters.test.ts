@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getMessagingRecordAdapter, MESSAGING_RECORD_ADAPTERS } from "./module-adapters";
+import {
+  getMessagingRecordAdapter,
+  MESSAGING_RECORD_ADAPTERS,
+  resolveRecordDiscussionVisibility,
+} from "./module-adapters";
 
 describe("messaging module adapters", () => {
   it("registers core record types", () => {
@@ -28,5 +32,23 @@ describe("messaging module adapters", () => {
       expect(link.startsWith("/")).toBe(true);
       expect(link).toContain("00000000-0000-4000-8000-000000000001");
     }
+  });
+
+  it("fails closed for unsupported or cross-module discussion visibility", () => {
+    const invoice = getMessagingRecordAdapter("sales_invoice")!;
+    expect(resolveRecordDiscussionVisibility(invoice, undefined)).toBe("internal");
+    expect(resolveRecordDiscussionVisibility(invoice, "internal")).toBe("internal");
+    expect(() => resolveRecordDiscussionVisibility(invoice, "customer")).toThrow(/portal/i);
+    expect(() => resolveRecordDiscussionVisibility(invoice, "vendor")).toThrow(/portal/i);
+    expect(() => resolveRecordDiscussionVisibility(invoice, "hr_private")).toThrow(/record type/i);
+    expect(() => resolveRecordDiscussionVisibility(invoice, "unknown")).toThrow(/unsupported/i);
+  });
+
+  it("allows only the record adapter's explicit restricted scope", () => {
+    const leave = getMessagingRecordAdapter("hr_leave_request")!;
+    expect(resolveRecordDiscussionVisibility(leave, "hr_private")).toBe("hr_private");
+    expect(() => resolveRecordDiscussionVisibility(leave, "restricted_management")).toThrow(
+      /record type/i,
+    );
   });
 });

@@ -1,5 +1,11 @@
 # Current vs target gap matrix
 
+> Historical audit snapshot dated 2026-11-17. Its “Current state” column predates
+> the unified messaging implementation delivered in PR #224. Use
+> [PRODUCTION-READINESS.md](PRODUCTION-READINESS.md) and
+> [GAP-ANALYSIS-POST-IMPLEMENTATION.md](GAP-ANALYSIS-POST-IMPLEMENTATION.md)
+> for the follow-up security and verification status as of 2026-12-02.
+
 | Area | Current state (2026-11-17 audit) | Target | Priority |
 | ---- | -------------------------------- | ------ | -------- |
 | Unified Messages nav | Absent | `/messages` workspace + header panel | P0 |

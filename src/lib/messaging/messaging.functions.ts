@@ -15,7 +15,10 @@ import type {
   MessagingSettings,
   MessagingVisibility,
 } from "@/lib/messaging/types";
-import { getMessagingRecordAdapter } from "@/lib/messaging/module-adapters";
+import {
+  getMessagingRecordAdapter,
+  resolveRecordDiscussionVisibility,
+} from "@/lib/messaging/module-adapters";
 import {
   assertMessagingExternalPortalsAllowed,
   messagingExternalPortalsUnlocked,
@@ -966,7 +969,7 @@ export const openRecordDiscussion = createServerFn({ method: "POST" })
         .trim()
         .slice(0, 80),
       recordId: assertMessagingUuid(input?.recordId, "recordId"),
-      visibility: (input?.visibility ?? "internal") as MessagingVisibility,
+      visibility: input?.visibility,
       title: typeof input?.title === "string" ? input.title.trim().slice(0, 120) : "",
     }),
   )
@@ -975,16 +978,12 @@ export const openRecordDiscussion = createServerFn({ method: "POST" })
     await assertCompanyPermission(supabase, data.companyId, "messaging.link_records");
     const adapter = getMessagingRecordAdapter(data.recordType);
     if (!adapter) throw new Error("Unsupported record type for discussion");
+    const visibility = resolveRecordDiscussionVisibility(adapter, data.visibility);
     await assertCompanyPermission(
       supabase,
       data.companyId,
       adapter.requiredViewPermission as never,
     );
-    if (data.visibility !== "internal" && data.visibility !== adapter.defaultVisibility) {
-      if (["customer", "vendor"].includes(data.visibility) && !adapter.allowExternal) {
-        throw new Error("External discussion is not enabled for this record type");
-      }
-    }
     const deepLink = adapter.buildDeepLink(data.recordId);
     const { data: id, error } = await supabase.rpc(
       "messaging_open_record_discussion" as never,
@@ -992,7 +991,7 @@ export const openRecordDiscussion = createServerFn({ method: "POST" })
         _company_id: data.companyId,
         _record_type: data.recordType,
         _record_id: data.recordId,
-        _visibility: data.visibility || adapter.defaultVisibility,
+        _visibility: visibility,
         _title: data.title || adapter.label,
         _deep_link_path: deepLink,
       } as never,

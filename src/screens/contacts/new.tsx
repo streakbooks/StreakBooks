@@ -1,5 +1,5 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/common/states";
 import { ListWorkspace } from "@/components/workspace/ListWorkspace";
 import { decodeContactsReturnContext } from "@/lib/contacts/contact-view-navigation";
 import { RecordWorkspace } from "@/components/workspace/RecordWorkspace";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -91,6 +92,9 @@ export function NewContact({
   const [section, setSection] = useState<Section>("identity");
   const [form, setForm] = useState<FormState>({ ...initial, kind: initialKind });
   const [people, setPeople] = useState<Person[]>([]);
+  const initialSnapshot = useRef(
+    JSON.stringify({ form: { ...initial, kind: initialKind }, people: [] as Person[] }),
+  );
   const set = (key: keyof FormState, value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
   const field = (key: keyof FormState, label: string, placeholder = "") => (
@@ -193,6 +197,15 @@ export function NewContact({
         });
     },
     onError: (error) => toast.error(friendlyAuthError(error)),
+  });
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty: !embedded && JSON.stringify({ form, people }) !== initialSnapshot.current,
+    title: "Leave this contact?",
+    description: "Save the contact before leaving, or discard the changes you have made.",
+    saveDraft: async () => mutation.mutateAsync(),
+    saveDraftLabel: "Save contact and leave",
+    saving: mutation.isPending,
+    canSaveDraft: !mutation.isPending && Boolean(form.name.trim()) && validTerms && validLimit,
   });
   if (!companyId)
     return <EmptyState title="No organisation" description="Select an organisation first." />;
@@ -440,6 +453,7 @@ export function NewContact({
       title="New contact"
       description="Create a shared customer or supplier profile with accounting defaults."
       breadcrumbs={[{ label: "Contacts", to: "/contacts" }, { label: "New" }]}
+      className="fixed inset-0 z-40 min-h-screen overflow-y-auto bg-background p-4 sm:p-6 lg:p-8"
       actions={
         <Button variant="outline" asChild>
           <Link to="/contacts" search={{ view: undefined }}>
@@ -448,7 +462,10 @@ export function NewContact({
         </Button>
       }
     >
-      {workspace}
+      <>
+        {navigationGuard.dialog}
+        {workspace}
+      </>
     </RecordWorkspace>
   );
 }

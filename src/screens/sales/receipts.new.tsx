@@ -21,6 +21,7 @@ import {
 import { LoadingState, EmptyState } from "@/components/common/states";
 import { TotalsSummary } from "@/components/common/TotalsSummary";
 import { TransactionWorkspace } from "@/components/workspace/TransactionWorkspace";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { FormControlShell, FormGrid } from "@/components/common/form-layout";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { EntityCombobox } from "@/components/common/EntityCombobox";
@@ -109,6 +110,18 @@ function ReceiptForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [preselected, setPreselected] = useState(false);
   const [datesReady, setDatesReady] = useState(false);
+  const initialFormSnapshot = useRef<string | null>(null);
+  const currentFormSnapshot = JSON.stringify({
+    contactId,
+    receiptDate,
+    bankAccountId,
+    currency,
+    fxRate,
+    amount,
+    reference,
+    memo,
+    alloc,
+  });
 
   useEffect(() => {
     if (datesReady || !configQ.data) return;
@@ -149,6 +162,12 @@ function ReceiptForm({
     }
     setPreselected(true);
   }, [preselected, initialInvoiceId, openQ.data, open, datesReady]);
+
+  useEffect(() => {
+    if (datesReady && (!initialInvoiceId || preselected)) {
+      initialFormSnapshot.current = currentFormSnapshot;
+    }
+  }, [datesReady, initialInvoiceId, preselected, currentFormSnapshot]);
 
   const cur = currency || base;
   const isForeign = cur !== base;
@@ -234,6 +253,7 @@ function ReceiptForm({
           ? `Receipt recorded — ${money(r.unallocatedMinor, cur)} left unallocated`
           : "Receipt recorded and allocated",
       );
+      navigationGuard.bypassNextNavigation();
       navigate({ to: "/sales/receipts/$receiptId", params: { receiptId: r.id } });
     },
     onError: (e) => {
@@ -241,6 +261,15 @@ function ReceiptForm({
       setFormError(msg);
       toast.error(msg);
     },
+  });
+
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty:
+      initialFormSnapshot.current !== null && initialFormSnapshot.current !== currentFormSnapshot,
+    title: "Leave this receipt?",
+    description:
+      "Your receipt has unsaved changes. Recording a receipt posts it to the ledger, so you can stay and edit or discard the form before leaving.",
+    saving: mutation.isPending,
   });
 
   const requiredQueries = [customersQ, depositsQ, configQ, openQ];
@@ -252,6 +281,7 @@ function ReceiptForm({
 
   return (
     <TransactionWorkspace
+      fullScreen
       title="Record receipt"
       description="Posts DR bank / CR accounts receivable in one step together with the invoice allocations."
       breadcrumbs={[
@@ -484,6 +514,7 @@ function ReceiptForm({
           Record receipt
         </Button>
       }
+      children={navigationGuard.dialog}
     />
   );
 }

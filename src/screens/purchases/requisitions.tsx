@@ -29,6 +29,7 @@ import {
 } from "@/lib/purchases/requisitions.functions";
 import { ListWorkspace } from "@/components/workspace/ListWorkspace";
 import { TransactionWorkspace } from "@/components/workspace/TransactionWorkspace";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { LoadingState, EmptyState } from "@/components/common/states";
 import { TotalsSummary } from "@/components/common/TotalsSummary";
@@ -466,6 +467,17 @@ function RequisitionEditor({
         }))
       : createEmptyDocumentLines(emptyOrderLine),
   );
+  const initialSnapshot = useRef("");
+  const currentSnapshot = JSON.stringify({
+    title,
+    justification,
+    contactId,
+    requestedOn,
+    requiredOn,
+    currencyCode,
+    lines,
+  });
+  if (!initialSnapshot.current) initialSnapshot.current = currentSnapshot;
   const suppliers = useQuery({
     queryKey: ["suppliers", companyId],
     queryFn: () => fetchSuppliers({ data: { companyId } }),
@@ -502,6 +514,14 @@ function RequisitionEditor({
     },
     onError: (e) => toast.error(friendlyAuthError(e)),
   });
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty: currentSnapshot !== initialSnapshot.current,
+    title: "Leave this requisition?",
+    description: "Save a draft before leaving, or discard the changes you have made.",
+    saveDraft: async () => mutation.mutateAsync(),
+    saving: mutation.isPending,
+    canSaveDraft: !mutation.isPending && suppliers.isSuccess && accounts.isSuccess,
+  });
   const requiredQueries = [suppliers, accounts];
   if (requiredQueries.some((query) => query.isError))
     return <QueryErrorState queries={requiredQueries} title="Could not load purchasing options" />;
@@ -509,6 +529,7 @@ function RequisitionEditor({
   const optionsReady = suppliers.isSuccess && accounts.isSuccess;
   return (
     <TransactionWorkspace
+      fullScreen
       title={initial ? "Edit requisition" : "New purchase requisition"}
       description="Amounts and supplier details become fixed when submitted. Changes require a new approval."
       breadcrumbs={[
@@ -517,6 +538,7 @@ function RequisitionEditor({
         { label: initial ? "Edit" : "New" },
       ]}
       meta={<StatusBadge status="draft" label={initial ? "Editing draft" : "Draft"} />}
+      children={navigationGuard.dialog}
       details={
         <FormGrid columns={4}>
           <FormControlShell className="sm:col-span-2">

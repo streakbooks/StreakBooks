@@ -94,6 +94,15 @@ describe("shared workspaces", () => {
     expect(html).toContain("Notes");
   });
 
+  it("TransactionWorkspace can take over the full viewport with a close action", () => {
+    const html = renderToStaticMarkup(
+      <TransactionWorkspace fullScreen title="New bill" actions={<button>Preview</button>} />,
+    );
+    expect(html).toContain("fixed inset-0");
+    expect(html).toContain("Close transaction editor");
+    expect(html).toContain("Preview");
+  });
+
   it("TotalsSummary renders labelled money rows without inventing values", () => {
     const html = renderToStaticMarkup(
       <TotalsSummary

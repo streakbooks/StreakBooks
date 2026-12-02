@@ -28,6 +28,7 @@ import { friendlyAuthError } from "@/lib/auth-helpers";
 import { LoadingState, EmptyState } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { TransactionWorkspace } from "@/components/workspace/TransactionWorkspace";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { FormControlShell, FormGrid } from "@/components/common/form-layout";
 import { TotalsSummary } from "@/components/common/TotalsSummary";
 import { EditableLineItemGrid } from "@/components/common/EditableLineItemGrid";
@@ -80,6 +81,15 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
   const [billCurrency, setBillCurrency] = useState<string | null>(null);
   /** Kept after a failed authorise so Save & authorise updates THIS draft, never a second number. */
   const [savedCreditNoteId, setSavedCreditNoteId] = useState<string | null>(null);
+  const [formHydrated, setFormHydrated] = useState(!initialBillId);
+  const baselineSnapshot = useRef<string | null>(null);
+  const saveAndLeavePending = useRef(false);
+  const snapshot = () => JSON.stringify({ contactId, creditDate, memo, lines, billId, fxRate });
+  useEffect(() => {
+    if (formHydrated) baselineSnapshot.current = snapshot();
+    // Set the baseline once after the optional source bill has been applied.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formHydrated]);
 
   const suppliersQ = useQuery({
     queryKey: ["suppliers", companyId],
@@ -148,6 +158,7 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
     prefilled.current = true;
     setContactId(prefillBill.contact_id);
     applyBill(billToCredit(prefillBill));
+    setFormHydrated(true);
     // applyBill only sets state; it is intentionally not a dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefillQ.isSuccess, prefillBill]);
@@ -301,12 +312,17 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
       }
       await queryClient.invalidateQueries({ queryKey: ["credits", companyId] });
       await queryClient.invalidateQueries({ queryKey: ["bills", companyId] });
+      if (saveAndLeavePending.current) {
+        saveAndLeavePending.current = false;
+        return;
+      }
       if (r.authoriseError) {
         if (r.statusHint === "posted_unauthorised") {
           toast.error("Journal posted — retry Authorise to link status");
         } else {
           toast.error("Saved as draft — authorise failed");
         }
+        navigationGuard.bypassNextNavigation();
         navigate({
           to: "/purchases/credit-notes/$creditNoteId",
           params: { creditNoteId: r.id },
@@ -316,6 +332,7 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
       toast.success(r.journalId ? "Credit note authorised and posted" : "Draft credit note saved");
       if (r.allocationError)
         toast.error(`Not applied to the bill: ${friendlyAuthError(r.allocationError)}`);
+      navigationGuard.bypassNextNavigation();
       navigate({
         to: "/purchases/credit-notes/$creditNoteId",
         params: { creditNoteId: r.id },
@@ -325,14 +342,6 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
   });
 
   const requiredQueries = [suppliersQ, accountsQ, billsQ];
-  if (requiredQueries.some((query) => query.isError))
-    return (
-      <QueryErrorState queries={requiredQueries} title="Could not load supplier credit options" />
-    );
-
-  if (!companyId) return <EmptyState title="No organisation" description="Select a company." />;
-  if (suppliersQ.isPending || accountsQ.isPending) return <LoadingState />;
-
   const optionsReady = requiredQueries.every((query) => query.isSuccess);
   const blocked =
     mutation.isPending ||
@@ -342,9 +351,42 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
     !contactId ||
     totalMinor <= 0 ||
     !optionsReady;
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty:
+      formHydrated && baselineSnapshot.current !== null && baselineSnapshot.current !== snapshot(),
+    title: "Leave this supplier credit note?",
+    description:
+      "Your supplier credit note has unsaved changes. Save a draft before leaving, discard the changes, or stay and continue editing.",
+    saveDraft: async () => {
+      saveAndLeavePending.current = true;
+      try {
+        await mutation.mutateAsync(false);
+      } catch (error) {
+        saveAndLeavePending.current = false;
+        throw error;
+      }
+    },
+    canSaveDraft:
+      Boolean(contactId) &&
+      !anyInvalid &&
+      !incomplete &&
+      !fxInvalid &&
+      totalMinor > 0 &&
+      optionsReady,
+    saving: mutation.isPending,
+  });
+
+  if (requiredQueries.some((query) => query.isError))
+    return (
+      <QueryErrorState queries={requiredQueries} title="Could not load supplier credit options" />
+    );
+
+  if (!companyId) return <EmptyState title="No organisation" description="Select a company." />;
+  if (suppliersQ.isPending || accountsQ.isPending) return <LoadingState />;
 
   return (
     <TransactionWorkspace
+      fullScreen
       title="New credit note"
       description="Reduce AP and reverse expense/tax on authorise. Pick a bill to copy its lines and apply the credit to it."
       breadcrumbs={[
@@ -353,6 +395,7 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
         { label: "New" },
       ]}
       meta={<StatusBadge status="draft" label={savedCreditNoteId ? "Saved draft" : "Draft"} />}
+      children={navigationGuard.dialog}
       details={
         <FormGrid columns={4}>
           <FormControlShell width="contact">

@@ -1,5 +1,5 @@
 import { QueryErrorState } from "@/components/common/QueryErrorState";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,6 +27,7 @@ import { TotalsSummary } from "@/components/common/TotalsSummary";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { ListWorkspace } from "@/components/workspace/ListWorkspace";
 import { TransactionWorkspace } from "@/components/workspace/TransactionWorkspace";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { EntityCombobox } from "@/components/common/EntityCombobox";
 import { FormControlShell, FormGrid } from "@/components/common/form-layout";
 import { ContactCreateForm } from "@/components/lookup/create-forms";
@@ -125,6 +126,22 @@ function RecurringInvoiceWorkspace({
   const [autoAuth, setAutoAuth] = useState(false);
   const [lines, setLines] = useState<SalesLineFormState[]>(DEFAULT_LINES);
   const [hydratedId, setHydratedId] = useState<string | null>(null);
+  const [formHydrated, setFormHydrated] = useState(false);
+  const baselineSnapshot = useRef<string | null>(null);
+  const saveAndLeavePending = useRef(false);
+  const snapshot = () =>
+    JSON.stringify({
+      name,
+      contactId,
+      frequency,
+      nextDue,
+      endDate,
+      maxOcc,
+      terms,
+      memo,
+      autoAuth,
+      lines,
+    });
 
   const scheduleQ = useQuery({
     queryKey: ["sales-recurring-one", companyId, editingId],
@@ -133,8 +150,13 @@ function RecurringInvoiceWorkspace({
   });
 
   useEffect(() => {
-    if (!nextDue && configQ.isSuccess && configQ.data) setNextDue(configQ.data.today);
-  }, [nextDue, configQ.isSuccess, configQ.data]);
+    if (editingId) return;
+    if (!nextDue && configQ.isSuccess && configQ.data) {
+      setNextDue(configQ.data.today);
+    } else if (nextDue && configQ.isSuccess) {
+      setFormHydrated(true);
+    }
+  }, [editingId, nextDue, configQ.isSuccess, configQ.data]);
 
   useEffect(() => {
     if (!editingId || !scheduleQ.isSuccess || !scheduleQ.data || hydratedId === editingId) return;
@@ -155,6 +177,16 @@ function RecurringInvoiceWorkspace({
     );
     setHydratedId(editingId);
   }, [editingId, scheduleQ.isSuccess, scheduleQ.data, hydratedId]);
+
+  useEffect(() => {
+    if (editingId && hydratedId === editingId) setFormHydrated(true);
+  }, [editingId, hydratedId]);
+
+  useEffect(() => {
+    if (formHydrated) baselineSnapshot.current = snapshot();
+    // Capture the baseline once after defaults or an existing schedule are loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formHydrated]);
 
   const incomeAccounts = useMemo(
     () =>
@@ -232,9 +264,33 @@ function RecurringInvoiceWorkspace({
     },
     onSuccess: () => {
       toast.success(editingId ? "Recurring invoice updated" : "Recurring invoice created");
+      if (saveAndLeavePending.current) {
+        saveAndLeavePending.current = false;
+        return;
+      }
+      navigationGuard.bypassNextNavigation();
       onSaved();
     },
     onError: (e) => toast.error(friendlyAuthError(e)),
+  });
+
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty:
+      formHydrated && baselineSnapshot.current !== null && baselineSnapshot.current !== snapshot(),
+    title: "Leave this recurring invoice?",
+    description:
+      "Your recurring invoice schedule has unsaved changes. Save the schedule before leaving, discard the changes, or stay and continue editing.",
+    saveDraft: async () => {
+      saveAndLeavePending.current = true;
+      try {
+        await saveM.mutateAsync();
+      } catch (error) {
+        saveAndLeavePending.current = false;
+        throw error;
+      }
+    },
+    canSaveDraft: Boolean(contactId && name.trim()) && formHydrated && !saveM.isPending,
+    saving: saveM.isPending,
   });
 
   const requiredQueries = [customersQ, accountsQ, productsQ, configQ];
@@ -258,6 +314,7 @@ function RecurringInvoiceWorkspace({
 
   return (
     <TransactionWorkspace
+      fullScreen
       title={editingId ? "Edit recurring invoice" : "New recurring invoice"}
       description="Schedule generates draft invoices on demand with customer terms and tax. Auto-authorise posts only when you have sales.authorise. Base currency only."
       breadcrumbs={[
@@ -266,6 +323,7 @@ function RecurringInvoiceWorkspace({
         { label: editingId ? "Edit" : "New" },
       ]}
       meta={<StatusBadge status="draft" label={editingId ? "Editing schedule" : "Draft"} />}
+      children={navigationGuard.dialog}
       stickyActions={
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={onCancel}>

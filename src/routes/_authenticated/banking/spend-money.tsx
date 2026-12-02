@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { NewExpense } from "@/screens/purchases/expenses.new";
+import { BankAccountStep } from "@/screens/banking/bank-account-step";
 
 /**
  * Canonical Banking Spend Money entry.
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/banking/spend-money")({
 
 function SpendMoneyRoute() {
   const { bankAccountId, returnTo } = Route.useSearch();
+  if (!bankAccountId) return <BankAccountStep kind="spend" {...(returnTo ? { returnTo } : {})} />;
   return (
     <NewExpense
       ownership="banking"

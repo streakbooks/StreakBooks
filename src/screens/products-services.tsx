@@ -782,6 +782,7 @@ function ProductsWorkspace({
         title="New product / service"
         description="Catalogue defaults for sales and purchase lines. Stock valuation is not enabled."
         breadcrumbs={[{ label: "Products & Services", to: "/products-services" }, { label: "New" }]}
+        className="fixed inset-0 z-40 min-h-screen overflow-y-auto bg-background p-4 sm:p-6 lg:p-8"
         actions={
           <div className="flex flex-wrap gap-2">
             <Button

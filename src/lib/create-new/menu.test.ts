@@ -107,9 +107,7 @@ describe("create full-page destinations", () => {
     });
     expect(createNavTarget(claim)).toEqual({
       kind: "route",
-      to: "/expense-management/$section",
-      params: { section: "my-expenses" },
-      search: { create: true },
+      to: "/expense-management/my-expenses/new",
     });
     expect(createNavTarget(journal)).toEqual({
       kind: "route",
@@ -128,8 +126,7 @@ describe("create full-page destinations", () => {
     const requisition = CREATE_ACTIONS.find((a) => a.id === "purchase_requisition")!;
     expect(createNavTarget(requisition)).toEqual({
       kind: "route",
-      to: "/purchases/requisitions",
-      search: { create: true },
+      to: "/purchases/requisitions/new",
     });
     const fixedAsset = CREATE_ACTIONS.find((a) => a.id === "fixed_asset")!;
     expect(createNavTarget(fixedAsset)).toEqual({

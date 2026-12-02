@@ -3,7 +3,14 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from "react";
 import { toast } from "sonner";
 import { ExpenseManagementSubnav } from "@/components/expenses/ExpenseManagementSubnav";
 import { CompanyEmptyState } from "@/components/common/company-empty";
@@ -13,6 +20,7 @@ import { EmptyState, LoadingState } from "@/components/common/states";
 import { TotalsSummary } from "@/components/common/TotalsSummary";
 import { ListWorkspace } from "@/components/workspace/ListWorkspace";
 import { TransactionWorkspace } from "@/components/workspace/TransactionWorkspace";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { FormControlShell, FormGrid } from "@/components/common/form-layout";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -87,9 +95,11 @@ function parseMinorNumber(value: string, label: string): number {
 export function ExpenseManagementClaimsPage({
   mode,
   forceCreate = false,
+  onCancel,
 }: {
   mode: "my-expenses" | "claims";
   forceCreate?: boolean;
+  onCancel?: () => void;
 }) {
   const sectionKey: ExpenseManagementSectionKey = mode;
   const { company, isPending } = useActiveCompany();
@@ -113,6 +123,17 @@ export function ExpenseManagementClaimsPage({
   const [lines, setLines] = useState<ExpenseDraftLineForm[]>(() =>
     createEmptyDocumentLines(() => emptyDraftLine(today)),
   );
+  const initialCreateSnapshot = useRef("");
+  const createSnapshot = JSON.stringify({
+    title,
+    description,
+    paymentSource,
+    cashAdvanceId,
+    pettyCashFloatId,
+    corporateCardId,
+    lines: lines.map(({ key: _key, ...line }) => line),
+  });
+  if (!initialCreateSnapshot.current) initialCreateSnapshot.current = createSnapshot;
 
   useEffect(() => {
     if (!forceCreate || mode !== "my-expenses") return;
@@ -604,6 +625,29 @@ export function ExpenseManagementClaimsPage({
     toast.success(`Loaded template “${template.name}”.`);
   };
 
+  const createLookupQueries = [
+    accountsQ,
+    templatesQ,
+    ...(!isOffline && forceCreate ? [expenseSettingsQ, expenseCurrenciesQ] : []),
+    ...(paymentSource === "cash_advance" ? [advancesQ] : []),
+    ...(paymentSource === "company_paid" ? [pettyFloatsQ] : []),
+    ...(paymentSource === "corporate_card" ? [cardsQ] : []),
+  ];
+  const createLookupsFailed =
+    mode === "my-expenses" &&
+    canSubmit &&
+    forceCreate &&
+    createLookupQueries.some((query) => query.isError);
+  const createLookupsReady = createLookupQueries.every((query) => query.isSuccess);
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty: forceCreate && createSnapshot !== initialCreateSnapshot.current,
+    title: "Leave this expense claim?",
+    description: "Save a draft before leaving, or discard the changes you have made.",
+    saveDraft: async () => create.mutateAsync(),
+    saving: create.isPending,
+    canSaveDraft: !create.isPending && createLookupsReady,
+  });
+
   if (isPending) return <LoadingState />;
   if (!company) {
     return <CompanyEmptyState title="No organisation" description="Select a company first." />;
@@ -657,21 +701,6 @@ export function ExpenseManagementClaimsPage({
   }
   if (!claimsQ.isSuccess) return null;
   const claims = claimsQ.data ?? [];
-
-  const createLookupQueries = [
-    accountsQ,
-    templatesQ,
-    ...(!isOffline && forceCreate ? [expenseSettingsQ, expenseCurrenciesQ] : []),
-    ...(paymentSource === "cash_advance" ? [advancesQ] : []),
-    ...(paymentSource === "company_paid" ? [pettyFloatsQ] : []),
-    ...(paymentSource === "corporate_card" ? [cardsQ] : []),
-  ];
-  const createLookupsFailed =
-    mode === "my-expenses" &&
-    canSubmit &&
-    forceCreate &&
-    createLookupQueries.some((query) => query.isError);
-  const createLookupsReady = createLookupQueries.every((query) => query.isSuccess);
 
   // List is list-only. Create opens only via ?create=true → TransactionWorkspace.
   const createForm =
@@ -1073,6 +1102,7 @@ export function ExpenseManagementClaimsPage({
   if (forceCreate && createForm) {
     return (
       <TransactionWorkspace
+        fullScreen
         title="New expense claim"
         description="Multi-line draft with equal splits and templates. Saving does not post until you submit and an approver acts."
         breadcrumbs={[
@@ -1083,14 +1113,18 @@ export function ExpenseManagementClaimsPage({
         meta={<StatusBadge status="draft" label="Draft" />}
         stickyActions={
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" asChild>
-              <Link
-                to="/expense-management/$section"
-                params={{ section: "my-expenses" }}
-                search={{}}
-              >
-                Cancel
-              </Link>
+            <Button size="sm" variant="outline" asChild={!onCancel} onClick={onCancel}>
+              {onCancel ? (
+                "Cancel"
+              ) : (
+                <Link
+                  to="/expense-management/$section"
+                  params={{ section: "my-expenses" }}
+                  search={{}}
+                >
+                  Cancel
+                </Link>
+              )}
             </Button>
             <Button
               size="sm"
@@ -1102,7 +1136,10 @@ export function ExpenseManagementClaimsPage({
           </div>
         }
       >
-        {createForm}
+        <>
+          {navigationGuard.dialog}
+          {createForm}
+        </>
       </TransactionWorkspace>
     );
   }
@@ -1119,13 +1156,7 @@ export function ExpenseManagementClaimsPage({
       actions={
         mode === "my-expenses" && canSubmit ? (
           <Button size="sm" asChild>
-            <Link
-              to="/expense-management/$section"
-              params={{ section: "my-expenses" }}
-              search={{ create: true }}
-            >
-              New expense claim
-            </Link>
+            <Link to="/expense-management/my-expenses/new">New expense claim</Link>
           </Button>
         ) : undefined
       }
@@ -1141,13 +1172,7 @@ export function ExpenseManagementClaimsPage({
           action={
             mode === "my-expenses" && canSubmit ? (
               <Button size="sm" asChild>
-                <Link
-                  to="/expense-management/$section"
-                  params={{ section: "my-expenses" }}
-                  search={{ create: true }}
-                >
-                  New expense claim
-                </Link>
+                <Link to="/expense-management/my-expenses/new">New expense claim</Link>
               </Button>
             ) : undefined
           }

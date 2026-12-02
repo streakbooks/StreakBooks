@@ -7,7 +7,7 @@ import { RecordLookupSelect } from "@/components/lookup/RecordLookupSelect";
 import { VoiceFields, VoiceSelect } from "@/components/ai-voice/voice-fields";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
@@ -83,6 +83,14 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export type SalesDocKind = "invoice" | "quote" | "credit_note";
 
@@ -251,6 +259,39 @@ export function SalesDocumentEditor({
   const [formError, setFormError] = useState<string | null>(null);
   const [defaultsApplied, setDefaultsApplied] = useState(Boolean(existing));
   const [sourceApplied, setSourceApplied] = useState(Boolean(existing));
+  const isNewInvoice = kind === "invoice" && !existing;
+  const initialFormSnapshot = useRef<string | null>(null);
+  const skipInvoiceNavigationGuard = useRef(false);
+  const currentFormSnapshot = JSON.stringify({
+    contactId,
+    docDate,
+    secondDate,
+    number,
+    memo,
+    currency,
+    fxRate,
+    sourceInvoiceId,
+    manualPriceListId,
+    lines,
+  });
+
+  useEffect(() => {
+    if (
+      initialFormSnapshot.current === null &&
+      defaultsApplied &&
+      (kind !== "credit_note" || !fromInvoiceId || sourceApplied)
+    ) {
+      initialFormSnapshot.current = currentFormSnapshot;
+    }
+  }, [currentFormSnapshot, defaultsApplied, fromInvoiceId, kind, sourceApplied]);
+
+  const isDirty =
+    initialFormSnapshot.current !== null && initialFormSnapshot.current !== currentFormSnapshot;
+  const navigationBlocker = useBlocker({
+    shouldBlockFn: () => isDirty && !skipInvoiceNavigationGuard.current,
+    enableBeforeUnload: isDirty,
+    withResolver: true,
+  });
 
   const customerDefaultQ = useQuery({
     queryKey: ["customer-price-list", companyId, contactId, currency],
@@ -508,7 +549,7 @@ export function SalesDocumentEditor({
   };
 
   const mutation = useMutation({
-    mutationFn: async (alsoAuthorise: boolean) => {
+    mutationFn: async (options: { alsoAuthorise: boolean; afterSave?: "close" | "leave" }) => {
       if (savingRef.current) throw new Error("Save already in progress");
       savingRef.current = true;
       voiceSaveWarning.current = undefined;
@@ -556,7 +597,7 @@ export function SalesDocumentEditor({
             dueDate: secondDate,
             invoiceNumber: number,
           };
-          if (alsoAuthorise) {
+          if (options.alsoAuthorise) {
             const r = await saveAndAuthorise({ data });
             return {
               id: r.id,
@@ -602,7 +643,7 @@ export function SalesDocumentEditor({
             ...(sourceInvoiceId ? { invoiceId: sourceInvoiceId } : {}),
           },
         });
-        if (alsoAuthorise) {
+        if (options.alsoAuthorise) {
           try {
             await authoriseCredit({ data: { companyId, creditNoteId: r.id } });
             return {
@@ -633,7 +674,7 @@ export function SalesDocumentEditor({
         savingRef.current = false;
       }
     },
-    onSuccess: async (res) => {
+    onSuccess: async (res, options) => {
       // Keep the id: a retry after an authorise failure updates THIS draft, never creates another.
       setSavedId(res.id);
       try {
@@ -647,12 +688,14 @@ export function SalesDocumentEditor({
       }
       await qc.invalidateQueries({ queryKey: [copy.queryKey, companyId] });
       await qc.invalidateQueries({ queryKey: ["sales-invoice", companyId, res.id] });
+      initialFormSnapshot.current = currentFormSnapshot;
       if (res.authoriseError) {
         if (res.statusHint === "posted_unauthorised") {
           setFormError(
             `The journal was posted but the invoice status was not linked${res.journalId ? ` (${res.journalId.slice(0, 8)}…)` : ""}. Open the invoice and click Authorise again — it will not post twice. ${friendlyAuthError(res.authoriseError)}`,
           );
           toast.error("Journal posted — retry Authorise to link status");
+          skipInvoiceNavigationGuard.current = true;
           navigate({ to: "/sales/invoices/$invoiceId", params: { invoiceId: res.id } });
           return;
         }
@@ -669,12 +712,21 @@ export function SalesDocumentEditor({
             ? `${cap(copy.noun)} updated`
             : `Draft ${copy.noun} saved`,
       );
+      if (options.afterSave === "leave") {
+        if (navigationBlocker.status === "blocked") navigationBlocker.proceed();
+        return;
+      }
       if (kind === "invoice") {
-        navigate({
-          to: "/sales/invoices/$invoiceId",
-          params: { invoiceId: res.id },
-          search: returnContext ? { returnContext } : {},
-        });
+        skipInvoiceNavigationGuard.current = true;
+        if (options.afterSave === "close") {
+          navigate({ to: "/sales/invoices", search: invoiceBackSearch });
+        } else {
+          navigate({
+            to: "/sales/invoices/$invoiceId",
+            params: { invoiceId: res.id },
+            search: returnContext ? { returnContext } : {},
+          });
+        }
       } else if (kind === "quote") {
         navigate({ to: "/sales/quotes/$quoteId", params: { quoteId: res.id } });
       } else {
@@ -751,7 +803,7 @@ export function SalesDocumentEditor({
             ...(isForeign && !(Number(fxRate) > 0) ? ["Enter the exchange rate in the form."] : []),
           ],
           saveDraft: async () => {
-            const result = await mutation.mutateAsync(false);
+            const result = await mutation.mutateAsync({ alsoAuthorise: false });
             try {
               await recordVoiceSave({
                 data: {
@@ -839,6 +891,7 @@ export function SalesDocumentEditor({
   return (
     <VoiceFields token={voiceToken}>
       <TransactionWorkspace
+        fullScreen
         title={title}
         description={
           kind === "credit_note"
@@ -849,19 +902,36 @@ export function SalesDocumentEditor({
         }
         breadcrumbs={breadcrumbs}
         meta={<StatusBadge status="draft" />}
+        {...(isNewInvoice
+          ? { className: "min-h-[calc(100dvh-6rem)] w-full max-w-none gap-2 pb-24" }
+          : {})}
         actions={
-          <Button variant="outline" size="sm" asChild>
-            {kind === "invoice" ? (
-              <Link to="/sales/invoices" search={invoiceBackSearch}>
-                Back to Invoices
-              </Link>
-            ) : (
-              <Link to={backTo}>Back</Link>
-            )}
-          </Button>
+          isNewInvoice ? undefined : (
+            <Button variant="outline" size="sm" asChild>
+              {kind === "invoice" ? (
+                <Link to="/sales/invoices" search={invoiceBackSearch} aria-label="Back to invoices">
+                  Back to Invoices
+                </Link>
+              ) : (
+                <Link to={backTo}>Back</Link>
+              )}
+            </Button>
+          )
         }
         stickyActions={
           <>
+            {isNewInvoice ? (
+              <Button
+                className="mr-auto"
+                variant="outline"
+                size="sm"
+                disabled={mutation.isPending || !documentOptionsReady}
+                onClick={() => mutation.mutate({ alsoAuthorise: false, afterSave: "close" })}
+              >
+                {mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+                Save &amp; close
+              </Button>
+            ) : null}
             <SplitButton
               label={
                 <>
@@ -871,7 +941,7 @@ export function SalesDocumentEditor({
               }
               disabled={mutation.isPending || !documentOptionsReady}
               busy={mutation.isPending}
-              onClick={() => mutation.mutate(false)}
+              onClick={() => mutation.mutate({ alsoAuthorise: false })}
               menuLabel="More save options"
               items={
                 copy.authorise
@@ -879,7 +949,7 @@ export function SalesDocumentEditor({
                       {
                         id: "authorise",
                         label: copy.authorise,
-                        onSelect: () => mutation.mutate(true),
+                        onSelect: () => mutation.mutate({ alsoAuthorise: true }),
                         disabled: mutation.isPending || !documentOptionsReady,
                       },
                     ]
@@ -890,7 +960,7 @@ export function SalesDocumentEditor({
               <Button
                 size="sm"
                 disabled={mutation.isPending || !documentOptionsReady}
-                onClick={() => mutation.mutate(true)}
+                onClick={() => mutation.mutate({ alsoAuthorise: true })}
               >
                 {mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
                 {copy.authorise}
@@ -1238,6 +1308,58 @@ export function SalesDocumentEditor({
           />
         }
       />
+      <AlertDialog
+        open={isDirty && navigationBlocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open && navigationBlocker.status === "blocked") navigationBlocker.reset();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave this {copy.noun}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your {copy.noun} has unsaved changes. Save it as a draft before leaving, discard the
+              changes, or stay and continue editing.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutation.isPending}
+              onClick={() => {
+                if (navigationBlocker.status === "blocked") navigationBlocker.reset();
+              }}
+            >
+              Stay and edit
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={mutation.isPending}
+              onClick={() => {
+                if (navigationBlocker.status === "blocked") navigationBlocker.proceed();
+              }}
+            >
+              Discard and leave
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                mutation.isPending ||
+                !documentOptionsReady ||
+                !contactId ||
+                !docDate ||
+                (kind !== "credit_note" && !secondDate)
+              }
+              onClick={() => mutation.mutate({ alsoAuthorise: false, afterSave: "leave" })}
+            >
+              {mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+              Save draft and leave
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <Dialog
         open={applyPriceListOpen}
         onOpenChange={(open) => {

@@ -6,7 +6,9 @@
 ## StreakBooks composition (original)
 
 ```
-AppShell (navy sidebar) → ModuleSubnav → TransactionWorkspace
+AppShell (route-aware workspace shell) → TransactionWorkspace
+  [ Normal routes: sidebar navigation remains visible ]
+  [ Entry routes: sidebar is hidden; compact horizontal workspace bar stays visible ]
   [ Breadcrumbs as native Links ]
   [ Title ] [ StatusBadge ] ........ [ SplitButton Save ] [ Primary post/approve ] [ More ]
   [ FormGrid: contact · dates · reference · currency · tax treatment ]
@@ -16,13 +18,13 @@ AppShell (navy sidebar) → ModuleSubnav → TransactionWorkspace
   [ Sticky action bar using StreakBooks primary/outline buttons ]
 ```
 
-This composition is **sidebar-first**, token-driven, and distinct from top-nav / boxed-card competitor shells.
+This composition uses the StreakBooks token system and switches navigation mode from the authenticated route. Transaction entry uses the full available width while retaining the StreakBooks brand, global controls and native browser navigation.
 
 ## Capability principles (not visual copying)
 
 | Principle | StreakBooks implementation |
 | --- | --- |
-| Full-page entry | Authenticated routes + `TransactionWorkspace` |
+| Full-page entry | Authenticated routes + central `resolveWorkspaceMode` + `TransactionWorkspace` |
 | Reachable actions while scrolling | `stickyActions` slot — StreakBooks Button / SplitButton only |
 | Dense header fields | `FormGrid` + `FormControlShell` (`lb-field-contact` 280–420px, `lb-field-date` ≤180px, `lb-field-money`/`lb-field-currency`) + existing lookups |
 | Spreadsheet lines | `EditableLineItemGrid` + domain cell editors on **every New/+ transaction route** (sales, purchases, journals, credits, POs, claims); **2 default empty rows** (`DEFAULT_DOCUMENT_LINE_ROWS`) with Add line; **`width: 100%` + `table-layout: fixed`**; **one fluid column** (Description / Item) absorbs leftover width via `lineGridColumnStyle` — no abandoned right-side blank; fixed numeric/account columns stay compact; **resize handles**; **Columns** beside Add line; quiet cell chrome; **wrap text** on description cells (`lb-spreadsheet-wrap` / `VoiceTextarea`, compact `rows={1}`) |
@@ -31,7 +33,9 @@ This composition is **sidebar-first**, token-driven, and distinct from top-nav /
 | Single-page entry | `TransactionWorkspace` for New screens opened from Create menu, module subnav, and list “New” actions — header fields + grid + bottom tax on one page (no separate input tab/block) |
 | Full-page Create | Create menu **navigates** to document routes (invoice, bill, quote, PO, …) with browser history — not a half-screen Sheet. Compact `--lb-control-height` (2.25rem / 36px) + intelligent field widths keep Supplier / Customer / dates / price list controls dense at 100% zoom |
 | Supporting context | Existing `DocumentRecordPanel` / attachments / notes |
-| Browser-like | TanStack `Link`, URL search state, return context |
+| Context-aware navigation | Sidebar for dashboards, overviews, lists, reports and settings; horizontal workspace navigation for create/edit and dedicated entry routes |
+| Browser-like | TanStack `Link`, URL search state, scroll restoration, return context and modified-click new tabs |
+| Unsaved work | Shared transaction navigation guard for in-app transitions and browser unload; route forms provide draft-save behavior when supported |
 
 ## Visual differentiation checklist
 

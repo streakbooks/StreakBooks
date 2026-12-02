@@ -1,5 +1,51 @@
 import { expect, test } from "@playwright/test";
 
+test("transaction routes switch to full-width navigation, open in new tabs, and browser Back restores the sidebar", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/sales");
+  await expect(page.locator('[data-workspace-mode="workspace"]')).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+
+  const createLink = page.getByRole("link", { name: "New invoice" });
+  const popupReady = context.waitForEvent("page");
+  await createLink.click({ modifiers: ["Control"] });
+  const popup = await popupReady;
+  await expect(popup).toHaveURL(/\/sales\/invoices\/new$/);
+  await expect(popup.locator('[data-workspace-mode="transaction"]')).toBeVisible();
+  expect(page.url()).toMatch(/\/sales$/);
+  await popup.close();
+
+  await createLink.click();
+  await expect(page.locator('[data-workspace-mode="transaction"]')).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Transaction navigation" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "New invoice workspace" })).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/sales$/);
+  await expect(page.locator('[data-workspace-mode="workspace"]')).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+});
+
+test("unsaved transaction edits block module navigation until the user chooses", async ({
+  page,
+}) => {
+  await page.goto("/sales/invoices/new");
+  await page.getByRole("textbox", { name: "Invoice number" }).fill("INV-UNSAVED");
+  await page.getByRole("link", { name: "Modules" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("unsaved changes");
+
+  await dialog.getByRole("button", { name: "Stay and edit" }).click();
+  await expect(page.getByRole("textbox", { name: "Invoice number" })).toHaveValue("INV-UNSAVED");
+  await page.getByRole("link", { name: "Modules" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Leave and discard" }).click();
+  await expect(page).toHaveURL(/\/sales$/);
+});
+
 test("all reporting subsection destinations are native addressable tabs", async ({ page }) => {
   await page.goto("/reports?tab=home");
   const tabs = page.getByRole("tablist", { name: "Reporting modules" });

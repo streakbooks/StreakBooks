@@ -39,7 +39,13 @@ export function CompanyAvatar({ name, className }: { name: string; className?: s
  * organisation name, a "Demo" badge for the Demo Company, and the list of organisations.
  * `collapsed` shows the avatar only.
  */
-export function CompanySwitcher({ collapsed = false }: { collapsed?: boolean }) {
+export function CompanySwitcher({
+  collapsed = false,
+  compact = false,
+}: {
+  collapsed?: boolean;
+  compact?: boolean;
+}) {
   const { data, company, isPending, isError, error, refetch } = useActiveCompany();
   const switchCompany = useServerFn(setActiveCompany);
   const openDemo = useServerFn(openDemoCompany);
@@ -81,12 +87,22 @@ export function CompanySwitcher({ collapsed = false }: { collapsed?: boolean }) 
   if (isPending) {
     return (
       <div
-        className="mx-3 mb-3 flex h-11 items-center gap-2 rounded-md bg-sidebar-accent/60 px-2"
+        className={cn(
+          "mx-3 mb-3 flex h-11 items-center gap-2 rounded-md bg-sidebar-accent/60 px-2",
+          compact && "mx-0 mb-0 border border-border/70 bg-background px-2",
+        )}
         role="status"
       >
-        <Loader2 className="size-4 animate-spin text-sidebar-foreground" />
+        <Loader2
+          className={cn(
+            "size-4 animate-spin",
+            compact ? "text-foreground" : "text-sidebar-foreground",
+          )}
+        />
         {collapsed ? null : (
-          <span className="text-xs text-sidebar-foreground">Loading organisations…</span>
+          <span className={cn("text-xs", compact ? "text-foreground" : "text-sidebar-foreground")}>
+            Loading organisations…
+          </span>
         )}
       </div>
     );
@@ -98,7 +114,10 @@ export function CompanySwitcher({ collapsed = false }: { collapsed?: boolean }) 
         <Button
           variant="outline"
           size="sm"
-          className="mx-3 mb-3 border-sidebar-border bg-transparent text-sidebar-foreground hover:bg-sidebar-accent"
+          className={cn(
+            "mx-3 mb-3 border-sidebar-border bg-transparent text-sidebar-foreground hover:bg-sidebar-accent",
+            compact && "mx-0 mb-0 border-border text-foreground hover:bg-accent",
+          )}
           aria-label="Could not load organisations. Retry"
           title="Could not load organisations. Retry"
           onClick={() => void refetch()}
@@ -108,7 +127,7 @@ export function CompanySwitcher({ collapsed = false }: { collapsed?: boolean }) 
       );
     }
     return (
-      <div className="mx-3 mb-3">
+      <div className={cn("mx-3 mb-3", compact && "mx-0 mb-0 max-w-64")}>
         <QueryErrorState
           queries={[{ isError, error, refetch }]}
           title="Could not load organisations"
@@ -131,6 +150,8 @@ export function CompanySwitcher({ collapsed = false }: { collapsed?: boolean }) 
           title={collapsed ? label : undefined}
           className={cn(
             "mx-3 mb-3 flex min-h-11 items-center gap-2.5 rounded-md border border-sidebar-border bg-sidebar-accent/40 p-1.5 text-left text-sidebar-accent-foreground outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+            compact &&
+              "mx-0 mb-0 max-w-64 border-border bg-background text-foreground hover:bg-accent focus-visible:ring-ring",
             collapsed && "mx-auto w-11 justify-center",
           )}
         >

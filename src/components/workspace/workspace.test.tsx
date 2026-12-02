@@ -94,11 +94,12 @@ describe("shared workspaces", () => {
     expect(html).toContain("Notes");
   });
 
-  it("TransactionWorkspace can take over the full viewport with a close action", () => {
+  it("TransactionWorkspace fills its route below the shared navigation with a close action", () => {
     const html = renderToStaticMarkup(
       <TransactionWorkspace fullScreen title="New bill" actions={<button>Preview</button>} />,
     );
-    expect(html).toContain("fixed inset-0");
+    expect(html).toContain("min-h-[calc(100dvh-var(--lb-header-height))]");
+    expect(html).not.toContain("fixed inset-0");
     expect(html).toContain("Close transaction editor");
     expect(html).toContain("Preview");
   });

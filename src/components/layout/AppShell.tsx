@@ -61,6 +61,8 @@ import { PlatformAnnouncements } from "@/components/platform/PlatformAnnouncemen
 import { StreakBooksBrand } from "@/components/brand/StreakBooksBrand";
 import { recordFirmClientModuleAccess } from "@/lib/firm/firm.functions";
 import { firmAccessModuleKey } from "@/lib/firm/firm-module-access";
+import { resolveWorkspaceMode, workspaceSidebarVisibilityClass } from "@/lib/workspace-mode";
+import { useWorkspaceDirtyGuard } from "@/components/workspace/use-workspace-dirty-guard";
 
 const COLLAPSE_KEY = "streakbooks-sidebar-collapsed";
 const InPlaceSettingsPanel = lazy(() =>
@@ -116,6 +118,77 @@ function UserMenu({ user }: { user: User }) {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function TransactionModuleMenu() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const current = activeNavItem(pathname)?.label ?? "Workspaces";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-10 shrink-0 gap-2 px-3"
+          aria-label="Open module menu"
+        >
+          {current}
+          <ChevronDown className="size-4" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-[min(70vh,32rem)] w-64 overflow-y-auto">
+        <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {navItems.map((item) => (
+          <DropdownMenuItem key={item.to} asChild>
+            <Link
+              to={item.to}
+              {...(item.to === "/settings" ? { search: { section: "overview" } } : {})}
+              className="gap-2"
+            >
+              <item.icon className="size-4" aria-hidden />
+              <span>{item.label}</span>
+            </Link>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function TransactionModuleNavigation() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const modules = [
+    { label: "Home", to: "/" },
+    { label: "Banking", to: "/banking" },
+    { label: "Sales", to: "/sales" },
+    { label: "Purchases", to: "/purchases" },
+    { label: "Accounting", to: "/accounting" },
+    { label: "Reports", to: "/reports" },
+  ] as const;
+  return (
+    <nav aria-label="Transaction modules" className="hidden min-w-0 items-center gap-1 xl:flex">
+      {modules.map((item) => (
+        <Link
+          key={item.to}
+          to={item.to}
+          activeOptions={{ exact: item.to === "/" }}
+          aria-current={
+            (
+              item.to === "/"
+                ? pathname === "/"
+                : pathname === item.to || pathname.startsWith(item.to + "/")
+            )
+              ? "page"
+              : undefined
+          }
+          className="rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {item.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -451,6 +524,14 @@ export function AppShell({ children, user }: { children: ReactNode; user: User }
 
 function AppShellLayout({ children, user }: { children: ReactNode; user: User }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const workspaceMode = useRouterState({
+    select: (s) =>
+      resolveWorkspaceMode(
+        s.location.pathname,
+        new URLSearchParams(s.location.search as Record<string, string>).toString(),
+      ),
+  });
+  const transactionMode = workspaceMode === "transaction";
   const settingsPanel = useRouterState({
     select: (s) =>
       parseSettingsPanel((s.location.search as Record<string, unknown>)["settingsPanel"]),
@@ -458,6 +539,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
+  const unsavedTransactionDialog = useWorkspaceDirtyGuard(mainRef, transactionMode);
   const previousPath = useRef(pathname);
   const { company, isPending } = useActiveCompany();
   const recordFirmModuleAccess = useServerFn(recordFirmClientModuleAccess);
@@ -520,7 +602,8 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
       <aside
         aria-label="Sidebar"
         className={cn(
-          "lb-premium-sidebar fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-sidebar-border/65 bg-sidebar transition-[width] duration-[var(--lb-duration-normal)] motion-reduce:transition-none print:hidden lg:flex",
+          "lb-premium-sidebar fixed inset-y-0 left-0 z-40 flex-col border-r border-sidebar-border/65 bg-sidebar transition-[width] duration-[var(--lb-duration-normal)] motion-reduce:transition-none print:hidden",
+          workspaceSidebarVisibilityClass(workspaceMode),
           collapsed ? "w-[var(--lb-sidebar-width-collapsed)]" : "w-[var(--lb-sidebar-width)]",
         )}
       >
@@ -570,15 +653,28 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
       <div
         className={cn(
           "transition-[padding] duration-[var(--lb-duration-normal)] motion-reduce:transition-none print:pl-0",
-          collapsed
-            ? "lg:pl-[var(--lb-sidebar-width-collapsed)]"
-            : "lg:pl-[var(--lb-sidebar-width)]",
+          transactionMode
+            ? "pl-0"
+            : collapsed
+              ? "lg:pl-[var(--lb-sidebar-width-collapsed)]"
+              : "lg:pl-[var(--lb-sidebar-width)]",
         )}
       >
-        <header className="lb-workspace-topbar sticky top-0 z-30 flex min-h-[var(--lb-header-height)] flex-wrap items-center gap-1 border-b border-border/80 bg-card/95 px-3 py-2 print:hidden sm:flex-nowrap sm:gap-2 md:px-6">
+        <header
+          data-workspace-mode={workspaceMode}
+          className={cn(
+            "lb-workspace-topbar sticky top-0 z-30 flex min-h-[var(--lb-header-height)] flex-wrap items-center gap-1 border-b border-border/80 bg-card/95 px-3 py-2 print:hidden sm:flex-nowrap sm:gap-2 md:px-6",
+            transactionMode && "gap-2 px-3 sm:px-4 lg:px-6",
+          )}
+        >
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu">
+              <Button
+                variant="ghost"
+                size="icon"
+                className={cn("lg:hidden", transactionMode && "hidden")}
+                aria-label="Open menu"
+              >
                 <Menu className="size-5" />
               </Button>
             </SheetTrigger>
@@ -594,6 +690,17 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
               </div>
             </SheetContent>
           </Sheet>
+
+          {transactionMode ? (
+            <>
+              <StreakBooksBrand toHome className="mr-1" />
+              <TransactionModuleNavigation />
+              <div className="xl:hidden">
+                <TransactionModuleMenu />
+              </div>
+              <CompanySwitcher compact />
+            </>
+          ) : null}
 
           <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-0">
             <div className="truncate text-sm font-semibold md:hidden">{title}</div>
@@ -644,8 +751,10 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
           tabIndex={-1}
           className={cn(
             "lb-workspace-canvas mx-auto w-full min-w-0 max-w-[1600px] px-4 py-6 outline-none md:px-7 md:py-8 xl:px-9 print:max-w-none print:p-0",
+            transactionMode && "mx-0 max-w-none px-0 py-0",
           )}
         >
+          {unsavedTransactionDialog}
           <SettingsSurface
             active={Boolean(settingsPanel && pathname !== "/settings")}
             detail={

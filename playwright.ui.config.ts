@@ -6,7 +6,9 @@ const executablePath =
 export default defineConfig({
   testDir: "./e2e/ui",
   timeout: 30000,
-  workers: 2,
+  // Dialog and in-memory server-function fixtures share process state. Serial execution
+  // keeps confirmation workflows deterministic across local runs and CI.
+  workers: 1,
   reporter: "list",
   use: {
     baseURL: "http://127.0.0.1:8100",

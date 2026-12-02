@@ -69,36 +69,39 @@ export function useTransactionNavigationGuard({
   };
 
   const dialog = (
-    <AlertDialog open={blocked} onOpenChange={(open) => !open && stay()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        {saveError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {saveError}
-          </p>
-        ) : null}
-        <AlertDialogFooter className="flex-col gap-2 sm:flex-row">
-          <Button type="button" variant="outline" disabled={saving} onClick={stay}>
-            Stay and edit
-          </Button>
-          {saveDraft ? (
-            <Button
-              type="button"
-              disabled={saving || !canSaveDraft}
-              onClick={() => void saveAndLeave()}
-            >
-              {saveDraftLabel}
-            </Button>
+    <>
+      <span data-transaction-navigation-guard="true" className="hidden" aria-hidden="true" />
+      <AlertDialog open={blocked} onOpenChange={(open) => !open && stay()}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{title}</AlertDialogTitle>
+            <AlertDialogDescription>{description}</AlertDialogDescription>
+          </AlertDialogHeader>
+          {saveError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {saveError}
+            </p>
           ) : null}
-          <Button type="button" variant="destructive" disabled={saving} onClick={discardAndLeave}>
-            Discard and leave
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+          <AlertDialogFooter className="flex-col gap-2 sm:flex-row">
+            <Button type="button" variant="outline" disabled={saving} onClick={stay}>
+              Stay and edit
+            </Button>
+            {saveDraft ? (
+              <Button
+                type="button"
+                disabled={saving || !canSaveDraft}
+                onClick={() => void saveAndLeave()}
+              >
+                {saveDraftLabel}
+              </Button>
+            ) : null}
+            <Button type="button" variant="destructive" disabled={saving} onClick={discardAndLeave}>
+              Discard and leave
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 
   return { blocked, dialog, stay, discardAndLeave, saveAndLeave, bypassNextNavigation };

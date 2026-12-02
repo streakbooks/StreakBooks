@@ -1,6 +1,7 @@
 // Isolated browser integration fixture for the production native navigation primitives.
 // Authentication/RLS and live page integrations are exercised separately by e2e/native-navigation.spec.ts.
 import { createRoot } from "react-dom/client";
+import { useRef } from "react";
 import {
   createRootRoute,
   createRoute,
@@ -8,8 +9,14 @@ import {
   RouterProvider,
   Outlet,
   Link,
+  useRouterState,
 } from "@tanstack/react-router";
 import { nativeTabLinkClass, handleNativeTabKeyDown } from "../../src/lib/navigation/native-tab";
+import {
+  resolveWorkspaceMode,
+  workspaceSidebarVisibilityClass,
+} from "../../src/lib/workspace-mode";
+import { useWorkspaceDirtyGuard } from "../../src/components/workspace/use-workspace-dirty-guard";
 import { REPORTING_TABS, parseReportingCentreSearch } from "../../src/lib/reports/centre-search";
 import "../../src/styles.css";
 
@@ -28,21 +35,60 @@ const labels: Record<(typeof REPORTING_TABS)[number], string> = {
 };
 
 const root = createRootRoute({
-  component: () => (
-    <main className="mx-auto max-w-5xl space-y-6 p-6">
-      <nav aria-label="Main" className="flex flex-wrap gap-4">
-        <Link to="/sales">Sales</Link>
-        <Link to="/purchases">Purchases</Link>
-        <Link to="/accounting">Accounting</Link>
-        <Link to="/reports" search={{ tab: "home" }}>
-          Reports
-        </Link>
-        <Link to="/files">Files</Link>
-      </nav>
-      <Outlet />
-    </main>
-  ),
+  component: RootLayout,
 });
+
+export function RootLayout() {
+  const location = useRouterState({
+    select: (state) => ({ pathname: state.location.pathname, search: state.location.search }),
+  });
+  const mode = resolveWorkspaceMode(
+    location.pathname,
+    new URLSearchParams(location.search as Record<string, string>).toString(),
+  );
+  return (
+    <div
+      data-workspace-mode={mode}
+      className={
+        mode === "workspace"
+          ? "grid min-h-screen bg-background lg:grid-cols-[16rem_minmax(0,1fr)]"
+          : "min-h-screen bg-background"
+      }
+    >
+      <aside
+        aria-label="Workspace sidebar"
+        className={`${workspaceSidebarVisibilityClass(mode)} border-b p-4 lg:row-span-2 lg:border-b-0 lg:border-r`}
+      >
+        <nav aria-label="Main" className="flex flex-wrap gap-4">
+          <Link to="/sales">Sales</Link>
+          <Link to="/purchases">Purchases</Link>
+          <Link to="/accounting">Accounting</Link>
+          <Link to="/reports" search={{ tab: "home" }}>
+            Reports
+          </Link>
+          <Link to="/files">Files</Link>
+          <Link to="/sales/invoices/new">New invoice</Link>
+        </nav>
+      </aside>
+      {mode === "transaction" ? (
+        <header className="sticky top-0 z-10 flex min-h-16 items-center gap-3 border-b bg-card px-4">
+          <nav aria-label="Transaction navigation" className="flex gap-3">
+            <Link to="/sales">Modules</Link>
+            <Link to="/purchases">Purchases</Link>
+          </nav>
+          <span>Organisation</span>
+          <span>Search</span>
+          <span>Create</span>
+          <span>Notifications</span>
+          <span>Account</span>
+        </header>
+      ) : null}
+      <main className={mode === "transaction" ? "w-full p-4" : "w-full max-w-5xl space-y-6 p-6"}>
+        <Outlet />
+      </main>
+    </div>
+  );
+}
 const home = createRoute({
   getParentRoute: () => root,
   path: "/",
@@ -53,6 +99,27 @@ const sales = createRoute({
   path: "/sales",
   component: () => <h1>Sales workspace</h1>,
 });
+const invoiceCreate = createRoute({
+  getParentRoute: () => root,
+  path: "/sales/invoices/new",
+  component: InvoiceCreateFixture,
+});
+function InvoiceCreateFixture() {
+  const formRef = useRef<HTMLDivElement>(null);
+  const guard = useWorkspaceDirtyGuard(formRef, true);
+  return (
+    <>
+      {guard}
+      <div ref={formRef}>
+        <h1>New invoice workspace</h1>
+        <label>
+          Invoice number
+          <input aria-label="Invoice number" defaultValue="" />
+        </label>
+      </div>
+    </>
+  );
+}
 const purchases = createRoute({
   getParentRoute: () => root,
   path: "/purchases",
@@ -177,7 +244,15 @@ const files = createRoute({
     );
   },
 });
-const routeTree = root.addChildren([home, sales, purchases, accounting, reports, files]);
+const routeTree = root.addChildren([
+  home,
+  sales,
+  invoiceCreate,
+  purchases,
+  accounting,
+  reports,
+  files,
+]);
 const router = createRouter({ routeTree });
 declare module "@tanstack/react-router" {
   interface Register {

@@ -76,7 +76,7 @@ export function TransactionWorkspace({
       className={cn(
         "lb-transaction-workspace flex min-w-0 flex-col gap-3 pb-20",
         fullScreen &&
-          "fixed inset-0 z-40 min-h-screen overflow-y-auto bg-background p-4 sm:p-6 lg:p-8",
+          "min-h-[calc(100dvh-var(--lb-header-height))] w-full bg-background p-4 sm:p-6 lg:p-8",
         className,
       )}
     >

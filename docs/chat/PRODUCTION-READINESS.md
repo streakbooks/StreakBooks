@@ -1,19 +1,20 @@
 # Messaging production readiness
 
-**Status (2026-11-17):** Production-oriented and schema-live on linked Supabase. Internal messaging is safe to use with flags fail-closed for customer/vendor portals.
+**Status (updated 2026-12-02):** Internal messaging has database-backed permissions and portal flags remain fail-closed. Production verification is incomplete. The record-discussion authorization migration in this branch has only been replayed locally and is pending the target-specific backup and hosted migration gates.
 
 ## Go-live gates
 
 | Gate | Status |
 | ---- | ------ |
-| Migrations applied (`20261117120000`–`20261117220000`) | Applied / apply `20261117220000` with this PR |
+| Messaging foundation migrations (`20261117120000`–`20261117220000`) | Historical delivery evidence in PR #224; verify hosted migration ledger before release |
+| Record discussion permission/deep-link hardening (`20261202232252`) | Passed isolated full replay and direct-RPC SQL checks; hosted migration pending target-specific backup evidence |
 | RLS enabled on core messaging tables | Structural SQL verifies |
 | Demo orgs messaging enabled; live orgs opt-in via settings | Yes |
 | Customer/vendor portal messaging | **Locked** until `MESSAGING_EXTERNAL_PORTALS_ENABLED=1` |
 | Cron endpoints require `STREAKBOOKS_CRON_SECRET` | Yes (`digest`, `retention`, `outbox`) |
 | Retention purge execute | Fail-closed unless `MESSAGING_RETENTION_PURGE_EXECUTE=1` |
-| Dual-browser realtime E2E | Scaffolded; run with `STREAKBOOKS_E2E_MESSAGING=1` before claiming Phase 1 verified |
-| Quality CI workflow | Still commented in repo — run local gates before release |
+| Dual-browser realtime E2E | Scaffolded; not executed; run with `STREAKBOOKS_E2E_MESSAGING=1` before claiming Phase 1 verified |
+| Quality CI workflow | Active on push, pull request and manual dispatch; see `.github/workflows/quality.yml` |
 
 ## Production defaults
 
@@ -21,6 +22,14 @@
 - `allow_customer` / `allow_vendor` — false; app + SQL lock  
 - `allow_ai_assist` / `allow_voice_video` — false  
 - Chat never posts/pays/approves ledger state  
+
+## Remaining production gates
+
+- Apply the record discussion security migration only after a target-specific backup for `qugoaaizclvkzesptovm` is documented and the hosted migration ledger is checked.
+- Run authenticated internal two-browser realtime, portal isolation, and firm multi-client E2E with approved fixtures.
+- Verify actual email delivery and retry/diagnostic behavior with the configured provider.
+- The current Supabase health check reports `reporting-worker` at 5/5 recent requests returning 5xx. Existing reporting acceptance records the provider key and verified sender as unconfigured; configure them and verify the alert clears before calling business email delivery production-ready.
+- Complete authenticated staging acceptance and production smoke tests after deployment. Do not treat local migration replay or fixture tests as hosted evidence.
 
 ## Operator unlock (external portals only)
 

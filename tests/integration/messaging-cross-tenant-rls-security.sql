@@ -9,6 +9,9 @@
 -- 4) Portal customer conversation invisible to another portal contact.
 
 DO $$
+DECLARE
+  _record_discussion_definition TEXT;
+  _record_discussion_oid OID;
 BEGIN
   RAISE NOTICE 'messaging-cross-tenant-rls-security: structural checks';
 
@@ -57,6 +60,31 @@ BEGIN
     SELECT 1 FROM pg_proc WHERE proname = 'messaging_set_retention_days'
   ) THEN
     RAISE EXCEPTION 'messaging_set_retention_days RPC missing';
+  END IF;
+
+  SELECT p.oid, pg_get_functiondef(p.oid)
+  INTO _record_discussion_oid, _record_discussion_definition
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public'
+    AND p.proname = 'messaging_open_record_discussion'
+    AND p.pronargs = 6;
+
+  IF _record_discussion_oid IS NULL THEN
+    RAISE EXCEPTION 'messaging_open_record_discussion RPC missing';
+  END IF;
+  IF has_function_privilege('anon', _record_discussion_oid, 'EXECUTE') THEN
+    RAISE EXCEPTION 'anonymous role can execute record discussion RPC';
+  END IF;
+  IF position('has_company_permission(_company_id, _required_permission)' IN _record_discussion_definition) = 0 THEN
+    RAISE EXCEPTION 'record discussion RPC does not enforce module view permission';
+  END IF;
+  IF position('unsupported record type' IN _record_discussion_definition) = 0
+     OR position('external discussions must use the authorized portal flow' IN _record_discussion_definition) = 0
+     OR position('hr_private visibility is not allowed for this record type' IN _record_discussion_definition) = 0
+     OR position('advisor visibility is not allowed for this record type' IN _record_discussion_definition) = 0
+     OR position('_safe_deep_link_path' IN _record_discussion_definition) = 0 THEN
+    RAISE EXCEPTION 'record discussion RPC does not enforce its supported record/visibility matrix';
   END IF;
 
   IF NOT EXISTS (
@@ -127,3 +155,94 @@ BEGIN
 
   RAISE NOTICE 'messaging security structural checks passed';
 END $$;
+
+-- Functional direct-RPC checks: module permissions and deep links are enforced
+-- even when a caller bypasses the TypeScript server function.
+BEGIN;
+DO $$
+DECLARE
+  _actor UUID := gen_random_uuid();
+  _company UUID := gen_random_uuid();
+  _record UUID := gen_random_uuid();
+  _conversation UUID;
+  _deep_link TEXT;
+BEGIN
+  INSERT INTO auth.users (id, email, role, raw_app_meta_data, raw_user_meta_data)
+  VALUES (_actor, 'streakconnect-rpc-test@example.invalid', 'authenticated', '{}'::jsonb, '{}'::jsonb);
+
+  INSERT INTO public.companies (
+    id, name, country_code, base_currency, fiscal_year_end_month,
+    fiscal_year_end_day, timezone, created_by
+  ) VALUES (
+    _company, 'StreakConnect RPC Test', 'US', 'USD', 12, 31, 'UTC', _actor
+  );
+
+  INSERT INTO public.company_members (company_id, user_id, role, status)
+  VALUES (_company, _actor, 'read_only', 'active');
+  DELETE FROM public.role_permissions
+  WHERE role = 'read_only' AND permission = 'purchases.view';
+  INSERT INTO public.role_permissions (role, permission)
+  VALUES ('read_only', 'messaging.link_records')
+  ON CONFLICT DO NOTHING;
+  INSERT INTO public.messaging_settings (company_id, enabled)
+  VALUES (_company, true);
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('sub', _actor, 'role', 'authenticated')::text,
+    true
+  );
+
+  BEGIN
+    PERFORM public.messaging_open_record_discussion(
+      _company, 'purchase_bill', _record, 'internal', 'RPC security test', '/external/path'
+    );
+    RAISE EXCEPTION 'unauthorized purchase-bill discussion was accepted';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'missing record view permission' THEN RAISE; END IF;
+  END;
+
+  INSERT INTO public.role_permissions (role, permission)
+  VALUES ('read_only', 'purchases.view')
+  ON CONFLICT DO NOTHING;
+  _conversation := public.messaging_open_record_discussion(
+    _company, 'purchase_bill', _record, 'internal', 'RPC security test', 'https://example.invalid'
+  );
+
+  SELECT deep_link_path INTO _deep_link
+  FROM public.messaging_record_links
+  WHERE company_id = _company AND conversation_id = _conversation;
+  IF _deep_link IS DISTINCT FROM '/purchases/bills/' || _record::text THEN
+    RAISE EXCEPTION 'RPC did not derive its canonical record deep link';
+  END IF;
+
+  BEGIN
+    PERFORM public.messaging_open_record_discussion(
+      _company, 'purchase_bill', _record, 'customer', 'RPC security test', NULL
+    );
+    RAISE EXCEPTION 'external visibility was accepted by the record discussion RPC';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'external discussions must use the authorized portal flow' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    PERFORM public.messaging_open_record_discussion(
+      _company, 'purchase_bill', _record, 'hr_private', 'RPC security test', NULL
+    );
+    RAISE EXCEPTION 'cross-module restricted visibility was accepted';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'hr_private visibility is not allowed for this record type' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    PERFORM public.messaging_open_record_discussion(
+      _company, 'unregistered_record', _record, 'internal', 'RPC security test', NULL
+    );
+    RAISE EXCEPTION 'unregistered record type was accepted';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'unsupported record type' THEN RAISE; END IF;
+  END;
+
+  RAISE NOTICE 'messaging record discussion direct-RPC authorization checks passed';
+END $$;
+ROLLBACK;

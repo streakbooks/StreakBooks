@@ -31,6 +31,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { TotalsSummary } from "@/components/common/TotalsSummary";
 import { ListWorkspace } from "@/components/workspace/ListWorkspace";
 import { TransactionWorkspace } from "@/components/workspace/TransactionWorkspace";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { FormControlShell, FormGrid } from "@/components/common/form-layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,8 @@ export function NewTransfer({
   const [received, setReceived] = useState("");
   const [recordId, setRecordId] = useState<string | null>(null);
   const recordRef = useRef<DocumentRecordHandle>(null);
+  const currentFormSnapshot = JSON.stringify({ fromId, toId, date, amount, memo, received });
+  const initialFormSnapshot = useRef(currentFormSnapshot);
 
   useEffect(() => {
     if (search.direction === "out" && search.bankAccountId) setFromId(search.bankAccountId);
@@ -139,9 +142,18 @@ export function NewTransfer({
       await qc.invalidateQueries({ queryKey: ["bank-account-summaries", companyId] });
       await qc.invalidateQueries({ queryKey: ["bank-transactions", companyId] });
       await qc.invalidateQueries({ queryKey: ["bank-match-candidates", companyId] });
+      navigationGuard.bypassNextNavigation();
       void navigate({ to: "/banking/transfers" });
     },
     onError: (e) => toast.error(friendlyAuthError(e)),
+  });
+
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty: !recordId && initialFormSnapshot.current !== currentFormSnapshot,
+    title: "Leave this transfer?",
+    description:
+      "Your transfer has unsaved changes. Posting it creates a ledger journal, so you can stay and edit or discard the form before leaving.",
+    saving: mutation.isPending,
   });
 
   if (!companyId) return <EmptyState title="No organisation" description="Select a company." />;
@@ -152,6 +164,7 @@ export function NewTransfer({
 
   return (
     <TransactionWorkspace
+      fullScreen
       title="Transfer money"
       description={
         typeof search.bankTransactionId === "string"
@@ -304,6 +317,7 @@ export function NewTransfer({
           audience="internal"
         />
       }
+      children={navigationGuard.dialog}
     />
   );
 }

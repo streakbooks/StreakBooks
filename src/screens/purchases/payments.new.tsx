@@ -1,6 +1,6 @@
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { RecordLookupSelect } from "@/components/lookup/RecordLookupSelect";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -21,6 +21,7 @@ import { friendlyAuthError } from "@/lib/auth-helpers";
 import { LoadingState, EmptyState } from "@/components/common/states";
 import { TotalsSummary } from "@/components/common/TotalsSummary";
 import { TransactionWorkspace } from "@/components/workspace/TransactionWorkspace";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { FormControlShell, FormGrid } from "@/components/common/form-layout";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { EntityCombobox } from "@/components/common/EntityCombobox";
@@ -64,6 +65,17 @@ export function NewPayment() {
   const [alloc, setAlloc] = useState<Record<string, string>>({});
   const [currencyOverride, setCurrencyOverride] = useState("");
   const [billLimit, setBillLimit] = useState(50);
+  const currentFormSnapshot = JSON.stringify({
+    contactId,
+    bankAccountId,
+    paymentDate,
+    amount,
+    reference,
+    fxRate,
+    alloc,
+    currencyOverride,
+  });
+  const initialFormSnapshot = useRef(currentFormSnapshot);
 
   const suppliersQ = useQuery({
     queryKey: ["suppliers", companyId, "all"],
@@ -190,9 +202,18 @@ export function NewPayment() {
           ? `Payment posted (${fromMinorUnits(BigInt(result.unallocatedMinor), currency)} unallocated)`
           : "Payment posted and allocated",
       );
+      navigationGuard.bypassNextNavigation();
       navigate({ to: "/purchases/payments" });
     },
     onError: (e) => toast.error(friendlyAuthError(e)),
+  });
+
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty: initialFormSnapshot.current !== currentFormSnapshot,
+    title: "Leave this payment?",
+    description:
+      "Your payment has unsaved changes. Posting a payment updates the ledger and bill balances, so you can stay and edit or discard the form before leaving.",
+    saving: mutation.isPending,
   });
 
   const requiredQueries = [suppliersQ, billsQ, accountsQ];
@@ -204,6 +225,7 @@ export function NewPayment() {
 
   return (
     <TransactionWorkspace
+      fullScreen
       title="New supplier payment"
       description="Posts DR Accounts Payable / CR bank, then updates bill outstanding balances."
       breadcrumbs={[
@@ -483,6 +505,7 @@ export function NewPayment() {
           </Button>
         </div>
       }
+      children={navigationGuard.dialog}
     />
   );
 }

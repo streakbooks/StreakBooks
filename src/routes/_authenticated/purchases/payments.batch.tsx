@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -19,6 +19,7 @@ import { LoadingState, EmptyState } from "@/components/common/states";
 import { TotalsSummary } from "@/components/common/TotalsSummary";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { TransactionWorkspace } from "@/components/workspace/TransactionWorkspace";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { FormControlShell, FormGrid } from "@/components/common/form-layout";
 import { AccountLookup } from "@/components/lookup";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,8 @@ function BatchPayment() {
   const [paymentDate, setPaymentDate] = useState(today);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [batchKey] = useState(() => `batch-${crypto.randomUUID()}`);
+  const currentFormSnapshot = JSON.stringify({ bankAccountId, paymentDate, selected });
+  const baselineSnapshot = useRef(currentFormSnapshot);
 
   const billsQ = useQuery({
     queryKey: ["bills-open-batch", companyId],
@@ -108,9 +111,18 @@ function BatchPayment() {
       await queryClient.invalidateQueries({ queryKey: ["payments", companyId] });
       await queryClient.invalidateQueries({ queryKey: ["bills", companyId] });
       toast.success(`${r.count} payment${r.count === 1 ? "" : "s"} posted`);
+      navigationGuard.bypassNextNavigation();
       navigate({ to: "/purchases/payments" });
     },
     onError: (e) => toast.error(friendlyAuthError(e)),
+  });
+
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty: baselineSnapshot.current !== currentFormSnapshot,
+    title: "Leave this batch payment?",
+    description:
+      "Your selected bills and payment details have not been posted. Discard the changes or stay and continue editing.",
+    saving: mutation.isPending,
   });
 
   if (!companyId) return <EmptyState title="No organisation" description="Select a company." />;
@@ -125,6 +137,7 @@ function BatchPayment() {
 
   return (
     <TransactionWorkspace
+      fullScreen
       title="Batch payment"
       description="Pay several bills in one go. One payment is created per supplier and currency; all post together or not at all."
       breadcrumbs={[
@@ -133,6 +146,7 @@ function BatchPayment() {
         { label: "Batch" },
       ]}
       meta={<StatusBadge status="draft" label="Batch" />}
+      children={navigationGuard.dialog}
       actions={
         <Button size="sm" variant="outline" asChild>
           <Link to="/purchases/payments">Cancel</Link>

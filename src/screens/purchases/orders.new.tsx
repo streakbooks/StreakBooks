@@ -25,6 +25,7 @@ import { friendlyAuthError } from "@/lib/auth-helpers";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { LoadingState, EmptyState } from "@/components/common/states";
 import { TransactionWorkspace } from "@/components/workspace/TransactionWorkspace";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { FormControlShell, FormGrid } from "@/components/common/form-layout";
 import { TotalsSummary } from "@/components/common/TotalsSummary";
 import { EditableLineItemGrid } from "@/components/common/EditableLineItemGrid";
@@ -209,6 +210,23 @@ function OrderForm({
     },
     onError: (e) => toast.error(friendlyAuthError(e)),
   });
+  const currentFormSnapshot = JSON.stringify({
+    contactId,
+    orderDate,
+    currencyOverride,
+    memo,
+    lines,
+  });
+  const baselineSnapshot = useRef(currentFormSnapshot);
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty: !savedId && baselineSnapshot.current !== currentFormSnapshot,
+    title: "Leave this purchase order?",
+    description:
+      "Your purchase order has unsaved changes. Save it as a draft before leaving, discard the changes, or stay and continue editing.",
+    saveDraft: () => mutation.mutateAsync(),
+    canSaveDraft: !validation.error && can("purchases.draft"),
+    saving: mutation.isPending,
+  });
   const updateLine = (key: number, patch: Partial<PurchaseOrderLineForm>) =>
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   const locked = mutation.isPending || Boolean(savedId);
@@ -309,6 +327,7 @@ function OrderForm({
   const title = initial ? `Edit ${initial.order_number ?? "purchase order"}` : "New purchase order";
   return (
     <TransactionWorkspace
+      fullScreen
       title={title}
       description="Agree supplier costs before billing. A purchase order does not affect the ledger."
       breadcrumbs={[
@@ -587,6 +606,7 @@ function OrderForm({
           audience="supplier"
         />
       }
+      children={navigationGuard.dialog}
     />
   );
 }

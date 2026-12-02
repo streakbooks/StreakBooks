@@ -144,6 +144,7 @@ export function SalesOrderForm({
   if (customers.isPending || accounts.isPending || config.isPending) return <LoadingState />;
   return (
     <TransactionWorkspace
+      fullScreen
       title={title}
       description="Agree the customer order. Saving a draft has no ledger impact until you confirm and invoice."
       breadcrumbs={[

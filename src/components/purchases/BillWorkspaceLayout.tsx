@@ -32,6 +32,7 @@ type Props = {
   attachments?: AttachmentPreview[] | undefined;
   onDownloadAttachment?: ((id: string) => void) | undefined;
   header: ReactNode;
+  fullScreen?: boolean;
   /** Sticky save / authorise bar — remains visible while scrolling line entry. */
   stickyActions?: ReactNode;
   children: ReactNode;
@@ -56,6 +57,7 @@ export function BillWorkspaceLayout({
   attachments,
   onDownloadAttachment,
   header,
+  fullScreen = false,
   stickyActions,
   children,
   className,
@@ -70,6 +72,7 @@ export function BillWorkspaceLayout({
       data-slot="bill-workspace-layout"
       className={cn(
         "flex min-h-[calc(100vh-var(--lb-header-height,4rem))] min-w-0 flex-col",
+        fullScreen && "fixed inset-0 z-40 min-h-screen overflow-y-auto bg-background",
         stickyActions ? "pb-24" : undefined,
         className,
       )}
@@ -151,7 +154,10 @@ export function BillWorkspaceLayout({
       {stickyActions ? (
         <div
           data-slot="bill-sticky-actions"
-          className="fixed inset-x-0 bottom-0 z-20 border-t border-border/80 bg-card/95 px-3 py-3 backdrop-blur-sm supports-[backdrop-filter]:bg-card/85 lg:left-[var(--lb-sidebar-current-width,var(--lb-sidebar-width))] print:hidden"
+          className={cn(
+            "fixed inset-x-0 bottom-0 z-20 border-t border-border/80 bg-card/95 px-3 py-3 backdrop-blur-sm supports-[backdrop-filter]:bg-card/85 print:hidden",
+            !fullScreen && "lg:left-[var(--lb-sidebar-current-width,var(--lb-sidebar-width))]",
+          )}
         >
           <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-end gap-2">
             {stickyActions}

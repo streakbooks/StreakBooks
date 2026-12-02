@@ -105,6 +105,7 @@ import { emptyPurchaseLine, type PurchaseLineFormState } from "@/lib/purchases/l
 import { createEmptyDocumentLines } from "@/lib/ui/document-line-defaults";
 import type { LineColumnKey } from "@/components/purchases/PurchasesDocumentLines";
 import { BillWorkspaceLayout } from "@/components/purchases/BillWorkspaceLayout";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { VoiceInput as Input } from "@/components/ai-voice/voice-fields";
@@ -1216,6 +1217,7 @@ export function NewBill({
           toast.error("Saved as draft — authorise failed");
         }
         setBaseline(snapshot());
+        navigationGuard.bypassNextNavigation();
         navigate({ to: "/purchases/bills/$billId", params: { billId: result.id } });
         return;
       }
@@ -1231,6 +1233,7 @@ export function NewBill({
         return;
       }
       setBaseline(snapshot());
+      navigationGuard.bypassNextNavigation();
       navigate({ to: "/purchases/bills/$billId", params: { billId: result.id } });
     },
     onError: (e) => {
@@ -1238,6 +1241,27 @@ export function NewBill({
       setFormError(msg);
       toast.error(msg);
     },
+  });
+
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty: isDirty,
+    title: isTemplate ? "Leave this recurring bill?" : "Leave this bill?",
+    description: isTemplate
+      ? "Your recurring bill template has unsaved changes. Save the template before leaving, discard the changes, or stay and continue editing."
+      : "Your bill has unsaved changes. Save it as a draft before leaving, discard the changes, or stay and continue editing.",
+    saveDraft: async () => {
+      if (isTemplate) {
+        await persistTemplate(scheduleActive);
+        setBaseline(snapshot());
+        toast.success("Recurring template saved. No bill was posted.");
+      } else {
+        await persistDraft(false);
+        setBaseline(snapshot());
+        toast.success("Bill saved as a draft");
+      }
+    },
+    canSaveDraft: isTemplate || Boolean(contactId),
+    saving: mutation.isPending,
   });
 
   function resetForm() {
@@ -1291,6 +1315,7 @@ export function NewBill({
       setBaseline(snapshot());
       setCancelOpen(false);
       toast.success("Bill saved");
+      navigationGuard.bypassNextNavigation();
       navigate({ to: "/purchases/bills/$billId", params: { billId: id } });
     } catch (e) {
       const msg = friendlyAuthError(e);
@@ -1623,6 +1648,7 @@ export function NewBill({
     <VoiceFields token={voiceToken}>
       <QueryErrorState queries={[prefsQ]} title="Could not load bill workspace preferences" />
       <BillWorkspaceLayout
+        fullScreen
         companyId={companyId}
         contactId={contactId || null}
         currency={currencyCode}
@@ -2480,6 +2506,8 @@ export function NewBill({
         </div>
       </BillWorkspaceLayout>
 
+      {navigationGuard.dialog}
+
       {/* Cancel three-option dialog */}
       <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <AlertDialogContent>
@@ -2499,6 +2527,7 @@ export function NewBill({
             <AlertDialogCancel
               onClick={() => {
                 setCancelOpen(false);
+                navigationGuard.bypassNextNavigation();
                 navigate({ to: isTemplate ? "/purchases/recurring" : "/purchases/bills" });
               }}
             >

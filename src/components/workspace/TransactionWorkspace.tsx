@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { X } from "lucide-react";
 import { PageHeader, type Crumb } from "@/components/common/states";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,6 +26,7 @@ export function TransactionWorkspace({
   support,
   insights,
   children,
+  fullScreen = false,
   className,
 }: {
   title: string;
@@ -45,20 +48,44 @@ export function TransactionWorkspace({
   insights?: ReactNode;
   /** Escape hatch for transitional editors that still own their own body layout. */
   children?: ReactNode;
+  /** Expand the route editor over the app shell while keeping browser history navigation. */
+  fullScreen?: boolean;
   className?: string;
 }) {
+  const headerActions = fullScreen ? (
+    <div className="flex items-center gap-2">
+      {actions}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-label="Close transaction editor"
+        onClick={() => window.history.back()}
+      >
+        <X className="mr-1 size-4" aria-hidden="true" />
+        Close
+      </Button>
+    </div>
+  ) : (
+    actions
+  );
   return (
     <section
       data-slot="transaction-workspace"
       aria-label={title}
-      className={cn("lb-transaction-workspace flex min-w-0 flex-col gap-3 pb-20", className)}
+      className={cn(
+        "lb-transaction-workspace flex min-w-0 flex-col gap-3 pb-20",
+        fullScreen &&
+          "fixed inset-0 z-40 min-h-screen overflow-y-auto bg-background p-4 sm:p-6 lg:p-8",
+        className,
+      )}
     >
       <PageHeader
         title={title}
         {...(description !== undefined ? { description } : {})}
         {...(breadcrumbs !== undefined ? { breadcrumbs } : {})}
         {...(meta !== undefined ? { meta } : {})}
-        {...(actions !== undefined ? { actions } : {})}
+        {...(headerActions !== undefined ? { actions: headerActions } : {})}
       />
 
       <div
@@ -114,7 +141,10 @@ export function TransactionWorkspace({
       {stickyActions ? (
         <div
           data-slot="transaction-sticky-actions"
-          className="fixed inset-x-0 bottom-0 z-20 border-t border-border/80 bg-card/95 px-3 py-3 backdrop-blur-sm supports-[backdrop-filter]:bg-card/85 sm:px-4 lg:left-[var(--lb-sidebar-current-width,var(--lb-sidebar-width))] lg:px-6 print:hidden"
+          className={cn(
+            "fixed inset-x-0 bottom-0 z-20 border-t border-border/80 bg-card/95 px-3 py-3 backdrop-blur-sm supports-[backdrop-filter]:bg-card/85 sm:px-4 lg:px-6 print:hidden",
+            !fullScreen && "lg:left-[var(--lb-sidebar-current-width,var(--lb-sidebar-width))]",
+          )}
         >
           <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-end gap-2">
             {stickyActions}

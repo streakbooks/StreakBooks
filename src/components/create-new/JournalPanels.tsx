@@ -43,6 +43,7 @@ import { Badge } from "@/components/ui/badge";
 import { LoadingState } from "@/components/common/states";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { TransactionWorkspace } from "@/components/workspace/TransactionWorkspace";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { FormControlShell, FormGrid } from "@/components/common/form-layout";
 import { TotalsSummary } from "@/components/common/TotalsSummary";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -157,6 +158,26 @@ function JournalLines({
     while (loaded.length < 5) loaded.push(emptyLine());
     setLines(loaded);
   }, [draftQ.data, loadedDraft, currency]);
+  const snapshot = () =>
+    JSON.stringify({
+      date,
+      name,
+      memo,
+      reference,
+      autoReverseOn,
+      lines,
+      intervalMonths,
+      maxOccurrences,
+    });
+  const baselineSnapshot = useRef(snapshot());
+
+  useEffect(() => {
+    if (!draftId || !draftQ.data || loadedDraft !== `${draftQ.data.id}:${draftQ.data.version}`)
+      return;
+    baselineSnapshot.current = snapshot();
+    // Capture the loaded journal draft after its state has hydrated.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftId, draftQ.data, loadedDraft]);
 
   const allAccounts = (accountsQ.data ?? []) as unknown as AccountRow[];
   // Control accounts (receivables, payables, tax) are written by their own documents, not by hand.
@@ -381,6 +402,7 @@ function JournalLines({
       }
       if (result && "posted" in result) {
         setTemplateId(result.id);
+        baselineSnapshot.current = snapshot();
         toast.success("Template saved. Nothing was posted.");
         return;
       }
@@ -396,6 +418,20 @@ function JournalLines({
     mutationFn: () => generate({ data: { companyId: companyId!, templateId: templateId! } }),
     onSuccess: (result) => toast.success(`Journal posted for ${result.occurrenceDate}`),
     onError: (e) => setError(friendlyAuthError(e)),
+  });
+
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty: baselineSnapshot.current !== snapshot(),
+    title: mode === "template" ? "Leave this recurring journal?" : "Leave this journal?",
+    description:
+      mode === "template"
+        ? "Your recurring journal template has unsaved changes. Save the template before leaving, discard the changes, or stay and continue editing."
+        : "Your journal has unsaved changes. It will only be posted when you choose Post journal; discard the changes or stay and continue editing.",
+    ...(mode === "template"
+      ? { saveDraft: () => saveM.mutateAsync(), saveDraftLabel: "Save template and leave" }
+      : {}),
+    canSaveDraft: canSubmit,
+    saving: saveM.isPending,
   });
 
   if (!companyId) return null;
@@ -493,6 +529,7 @@ function JournalLines({
       }}
     >
       <TransactionWorkspace
+        fullScreen
         title={mode === "template" ? "Recurring journal template" : "Manual journal"}
         description={
           mode === "template"
@@ -541,6 +578,7 @@ function JournalLines({
             ) : null}
           </div>
         }
+        children={navigationGuard.dialog}
         details={
           <div className="space-y-4">
             {error ? (

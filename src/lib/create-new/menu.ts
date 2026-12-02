@@ -64,14 +64,9 @@ export function createNavTarget(action: CreateAction): CreateNavTarget {
     case "sales_order":
       return { kind: "route", to: "/sales/orders/new" };
     case "purchase_requisition":
-      return { kind: "route", to: "/purchases/requisitions", search: { create: true } };
+      return { kind: "route", to: "/purchases/requisitions/new" };
     case "reimbursement":
-      return {
-        kind: "route",
-        to: "/expense-management/$section",
-        params: { section: "my-expenses" },
-        search: { create: true },
-      };
+      return { kind: "route", to: "/expense-management/my-expenses/new" };
     default: {
       const moneyKind = MONEY_DOCUMENT_KINDS.find((id) => id === action.id);
       if (moneyKind) {

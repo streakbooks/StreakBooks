@@ -26,6 +26,7 @@ import { useCanDo } from "@/hooks/use-can";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import { LoadingState, EmptyState } from "@/components/common/states";
 import { TransactionWorkspace } from "@/components/workspace/TransactionWorkspace";
+import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { FormControlShell, FormGrid } from "@/components/common/form-layout";
 import { EditableLineItemGrid } from "@/components/common/EditableLineItemGrid";
 import { TotalsSummary } from "@/components/common/TotalsSummary";
@@ -98,12 +99,15 @@ export function NewExpense({
   const [expenseDate, setExpenseDate] = useState(today);
   const [expenseAccountId, setExpenseAccountId] = useState("");
   const [paymentAccountId, setPaymentAccountId] = useState(initialBankAccountId ?? "");
-  const [lines, setLines] = useState<SpendMoneyLine[]>(() => createSpendMoneyLines());
+  const initialLines = useRef<SpendMoneyLine[] | null>(null);
+  if (!initialLines.current) initialLines.current = createSpendMoneyLines();
+  const [lines, setLines] = useState<SpendMoneyLine[]>(() => initialLines.current!);
   const [tax, setTax] = useState("0.00");
   const [reference, setReference] = useState("");
   const [memo, setMemo] = useState("");
   const recordRef = useRef<DocumentRecordHandle>(null);
   const addAnotherPending = useRef(false);
+  const saveAndLeavePending = useRef(false);
 
   useEffect(() => {
     if (initialBankAccountId) setPaymentAccountId(initialBankAccountId);
@@ -238,13 +242,70 @@ export function NewExpense({
         resetForm();
         return;
       }
+      if (saveAndLeavePending.current) {
+        saveAndLeavePending.current = false;
+        return;
+      }
       if (returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")) {
+        navigationGuard.bypassNextNavigation();
         void navigate({ to: returnTo as never });
         return;
       }
+      navigationGuard.bypassNextNavigation();
       void navigate({ to: "/purchases/expenses/$expenseId", params: { expenseId: result.id } });
     },
     onError: (e) => toast.error(friendlyAuthError(e)),
+  });
+
+  const isDirty =
+    JSON.stringify({
+      payeeName,
+      expenseDate,
+      expenseAccountId,
+      paymentAccountId,
+      lines: lines.map((line) => ({
+        description: line.description,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+      })),
+      tax,
+      reference,
+      memo,
+    }) !==
+    JSON.stringify({
+      payeeName: "",
+      expenseDate: today,
+      expenseAccountId: "",
+      paymentAccountId: initialBankAccountId ?? "",
+      lines: initialLines.current!.map((line) => ({
+        description: line.description,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+      })),
+      tax: "0.00",
+      reference: "",
+      memo: "",
+    });
+  const navigationGuard = useTransactionNavigationGuard({
+    dirty: isDirty,
+    title: "Leave this spend money transaction?",
+    description: "Save a draft before leaving, or discard the changes you have made.",
+    saveDraft: async () => {
+      saveAndLeavePending.current = true;
+      try {
+        await mutation.mutateAsync(false);
+      } catch (error) {
+        saveAndLeavePending.current = false;
+        throw error;
+      }
+    },
+    saving: mutation.isPending,
+    canSaveDraft:
+      !mutation.isPending &&
+      !amountInvalid &&
+      !taxInvalid &&
+      Boolean(expenseAccountId) &&
+      Boolean(paymentAccountId),
   });
 
   const requiredQueries = [accountsQ, paymentAccountsQ];
@@ -259,6 +320,7 @@ export function NewExpense({
 
   return (
     <TransactionWorkspace
+      fullScreen
       title={isBanking ? "Spend money" : "New direct expense"}
       description={
         isBanking
@@ -275,6 +337,7 @@ export function NewExpense({
             ]
       }
       meta={<StatusBadge status="draft" />}
+      children={navigationGuard.dialog}
       actions={
         <Button
           variant="outline"

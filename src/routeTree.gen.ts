@@ -108,24 +108,10 @@ import { Route as AuthenticatedPayrollReportsRouteImport } from './routes/_authe
 import { Route as AuthenticatedPayrollSalaryStructuresRouteImport } from './routes/_authenticated/payroll/salary-structures'
 import { Route as AuthenticatedPayrollSettingsRouteImport } from './routes/_authenticated/payroll/settings'
 import { Route as AuthenticatedPlatformIndexRouteImport } from './routes/_authenticated/platform.index'
+import { Route as AuthenticatedPlatformAccessRouteImport } from './routes/_authenticated/platform.access'
+import { Route as AuthenticatedPlatformAuditRouteImport } from './routes/_authenticated/platform.audit'
 import { Route as AuthenticatedPlatformAutomationRouteImport } from './routes/_authenticated/platform.automation'
 import { Route as AuthenticatedPlatformBillingRouteImport } from './routes/_authenticated/platform.billing'
-import { Route as AuthenticatedPlatformAuditRouteImport } from './routes/_authenticated/platform.audit'
-import { Route as AuthenticatedPlatformAccessRouteImport } from './routes/_authenticated/platform.access'
-import { Route as AuthenticatedPlatformCustomersIndexRouteImport } from './routes/_authenticated/platform.customers.index'
-import { Route as AuthenticatedPlatformCustomersCompanyIdRouteImport } from './routes/_authenticated/platform.customers.$companyId'
-import { Route as AuthenticatedPlatformPromotionsIndexRouteImport } from './routes/_authenticated/platform.promotions.index'
-import { Route as AuthenticatedPlatformPromotionsCodeRouteImport } from './routes/_authenticated/platform.promotions.$code'
-import { Route as AuthenticatedPlatformAddonsIndexRouteImport } from './routes/_authenticated/platform.addons.index'
-import { Route as AuthenticatedPlatformAddonsAddonCodeRouteImport } from './routes/_authenticated/platform.addons.$addonCode'
-import { Route as AuthenticatedPlatformPlansPlanCodeRouteImport } from './routes/_authenticated/platform.plans.$planCode'
-import { Route as AuthenticatedPlatformPlansIndexRouteImport } from './routes/_authenticated/platform.plans.index'
-import { Route as AuthenticatedPlatformFeaturesFeatureKeyRouteImport } from './routes/_authenticated/platform.features.$featureKey'
-import { Route as AuthenticatedPlatformFeaturesIndexRouteImport } from './routes/_authenticated/platform.features.index'
-import { Route as AuthenticatedPlatformIndustriesCodeRouteImport } from './routes/_authenticated/platform.industries.$code'
-import { Route as AuthenticatedPlatformIndustriesIndexRouteImport } from './routes/_authenticated/platform.industries.index'
-import { Route as AuthenticatedPlatformSubscriptionsIndexRouteImport } from './routes/_authenticated/platform.subscriptions.index'
-import { Route as AuthenticatedPlatformSubscriptionsCompanyIdRouteImport } from './routes/_authenticated/platform.subscriptions.$companyId'
 import { Route as AuthenticatedPlatformOperationsRouteImport } from './routes/_authenticated/platform.operations'
 import { Route as AuthenticatedPosIndexRouteImport } from './routes/_authenticated/pos/index'
 import { Route as AuthenticatedPosRegistersRouteImport } from './routes/_authenticated/pos/registers'
@@ -167,9 +153,8 @@ import { Route as PortalAppStatementRouteImport } from './routes/portal/app/stat
 import { Route as PortalInviteTokenRouteImport } from './routes/portal/invite.$token'
 import { Route as PortalPayIntentIdRouteImport } from './routes/portal/pay.$intentId'
 import { Route as ShareInvoiceTokenRouteImport } from './routes/share.invoice.$token'
-import { Route as AuthenticatedAccountingJournalsNewRouteImport } from './routes/_authenticated/accounting/journals.new'
-import { Route as AuthenticatedAccountingJournalsDraftsDraftIdRouteImport } from './routes/_authenticated/accounting/journals.drafts.$draftId'
 import { Route as AuthenticatedAccountingAccountsAccountIdRouteImport } from './routes/_authenticated/accounting/accounts.$accountId'
+import { Route as AuthenticatedAccountingJournalsNewRouteImport } from './routes/_authenticated/accounting/journals.new'
 import { Route as AuthenticatedAdvisorsAdminSettingsServicesPricingRouteImport } from './routes/_authenticated/advisors-admin.settings.services-pricing'
 import { Route as AuthenticatedAppStoreAppsAppCodeRouteImport } from './routes/_authenticated/app-store/apps.$appCode'
 import { Route as AuthenticatedBankingJournalJournalIdRouteImport } from './routes/_authenticated/banking/journal.$journalId'
@@ -179,6 +164,7 @@ import { Route as AuthenticatedBankingTransfersIndexRouteImport } from './routes
 import { Route as AuthenticatedBankingTransfersNewRouteImport } from './routes/_authenticated/banking/transfers.new'
 import { Route as AuthenticatedCrmLeadsLeadIdRouteImport } from './routes/_authenticated/crm/leads.$leadId'
 import { Route as AuthenticatedExpenseManagementClaimsClaimIdRouteImport } from './routes/_authenticated/expense-management/claims.$claimId'
+import { Route as AuthenticatedExpenseManagementMyExpensesNewRouteImport } from './routes/_authenticated/expense-management/my-expenses.new'
 import { Route as AuthenticatedHrEmployeesEmployeeIdRouteImport } from './routes/_authenticated/hr/employees.$employeeId'
 import { Route as AuthenticatedPayrollEmployeesIndexRouteImport } from './routes/_authenticated/payroll/employees.index'
 import { Route as AuthenticatedPayrollEmployeesEmployeeIdRouteImport } from './routes/_authenticated/payroll/employees.$employeeId'
@@ -187,6 +173,20 @@ import { Route as AuthenticatedPayrollPayslipsIndexRouteImport } from './routes/
 import { Route as AuthenticatedPayrollPayslipsPayslipIdRouteImport } from './routes/_authenticated/payroll/payslips.$payslipId'
 import { Route as AuthenticatedPayrollRunsIndexRouteImport } from './routes/_authenticated/payroll/runs.index'
 import { Route as AuthenticatedPayrollRunsRunIdRouteImport } from './routes/_authenticated/payroll/runs.$runId'
+import { Route as AuthenticatedPlatformAddonsIndexRouteImport } from './routes/_authenticated/platform.addons.index'
+import { Route as AuthenticatedPlatformAddonsAddonCodeRouteImport } from './routes/_authenticated/platform.addons.$addonCode'
+import { Route as AuthenticatedPlatformCustomersIndexRouteImport } from './routes/_authenticated/platform.customers.index'
+import { Route as AuthenticatedPlatformCustomersCompanyIdRouteImport } from './routes/_authenticated/platform.customers.$companyId'
+import { Route as AuthenticatedPlatformFeaturesIndexRouteImport } from './routes/_authenticated/platform.features.index'
+import { Route as AuthenticatedPlatformFeaturesFeatureKeyRouteImport } from './routes/_authenticated/platform.features.$featureKey'
+import { Route as AuthenticatedPlatformIndustriesIndexRouteImport } from './routes/_authenticated/platform.industries.index'
+import { Route as AuthenticatedPlatformIndustriesCodeRouteImport } from './routes/_authenticated/platform.industries.$code'
+import { Route as AuthenticatedPlatformPlansIndexRouteImport } from './routes/_authenticated/platform.plans.index'
+import { Route as AuthenticatedPlatformPlansPlanCodeRouteImport } from './routes/_authenticated/platform.plans.$planCode'
+import { Route as AuthenticatedPlatformPromotionsIndexRouteImport } from './routes/_authenticated/platform.promotions.index'
+import { Route as AuthenticatedPlatformPromotionsCodeRouteImport } from './routes/_authenticated/platform.promotions.$code'
+import { Route as AuthenticatedPlatformSubscriptionsIndexRouteImport } from './routes/_authenticated/platform.subscriptions.index'
+import { Route as AuthenticatedPlatformSubscriptionsCompanyIdRouteImport } from './routes/_authenticated/platform.subscriptions.$companyId'
 import { Route as AuthenticatedPurchasesBillsIndexRouteImport } from './routes/_authenticated/purchases/bills.index'
 import { Route as AuthenticatedPurchasesBillsBillIdRouteImport } from './routes/_authenticated/purchases/bills.$billId'
 import { Route as AuthenticatedPurchasesBillsNewRouteImport } from './routes/_authenticated/purchases/bills.new'
@@ -207,6 +207,7 @@ import { Route as AuthenticatedPurchasesPaymentsBatchRouteImport } from './route
 import { Route as AuthenticatedPurchasesPaymentsNewRouteImport } from './routes/_authenticated/purchases/payments.new'
 import { Route as AuthenticatedPurchasesRecurringIndexRouteImport } from './routes/_authenticated/purchases/recurring.index'
 import { Route as AuthenticatedPurchasesRecurringNewRouteImport } from './routes/_authenticated/purchases/recurring.new'
+import { Route as AuthenticatedPurchasesRequisitionsNewRouteImport } from './routes/_authenticated/purchases/requisitions.new'
 import { Route as AuthenticatedReportsBuilderViewIdRouteImport } from './routes/_authenticated/reports/builder/$viewId'
 import { Route as AuthenticatedSalesCreditNotesIndexRouteImport } from './routes/_authenticated/sales/credit-notes.index'
 import { Route as AuthenticatedSalesCreditNotesCreditNoteIdRouteImport } from './routes/_authenticated/sales/credit-notes.$creditNoteId'
@@ -227,6 +228,7 @@ import { Route as AuthenticatedSalesRecurringNewRouteImport } from './routes/_au
 import { Route as AuthenticatedSettingsGroupPageRouteImport } from './routes/_authenticated/settings.$group.$page'
 import { Route as AdvisorsPortalInviteTokenRouteImport } from './routes/advisors_.portal.invite.$token'
 import { Route as PortalAppInvoicesInvoiceIdRouteImport } from './routes/portal/app/invoices.$invoiceId'
+import { Route as AuthenticatedAccountingJournalsDraftsDraftIdRouteImport } from './routes/_authenticated/accounting/journals.drafts.$draftId'
 import { Route as AuthenticatedDocumentsPrintKindIdRouteImport } from './routes/_authenticated/documents.print.$kind.$id'
 import { Route as AuthenticatedPurchasesBillsBillIdEditRouteImport } from './routes/_authenticated/purchases/bills.$billId.edit'
 import { Route as AuthenticatedPurchasesExpenseManagementClaimsClaimIdRouteImport } from './routes/_authenticated/purchases/expense-management/claims.$claimId'
@@ -795,6 +797,18 @@ const AuthenticatedPlatformIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
+const AuthenticatedPlatformAccessRoute =
+  AuthenticatedPlatformAccessRouteImport.update({
+    id: '/access',
+    path: '/access',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformAuditRoute =
+  AuthenticatedPlatformAuditRouteImport.update({
+    id: '/audit',
+    path: '/audit',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
 const AuthenticatedPlatformAutomationRoute =
   AuthenticatedPlatformAutomationRouteImport.update({
     id: '/automation',
@@ -805,102 +819,6 @@ const AuthenticatedPlatformBillingRoute =
   AuthenticatedPlatformBillingRouteImport.update({
     id: '/billing',
     path: '/billing',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformAuditRoute =
-  AuthenticatedPlatformAuditRouteImport.update({
-    id: '/audit',
-    path: '/audit',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformAccessRoute =
-  AuthenticatedPlatformAccessRouteImport.update({
-    id: '/access',
-    path: '/access',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformCustomersIndexRoute =
-  AuthenticatedPlatformCustomersIndexRouteImport.update({
-    id: '/customers/',
-    path: '/customers/',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformCustomersCompanyIdRoute =
-  AuthenticatedPlatformCustomersCompanyIdRouteImport.update({
-    id: '/customers/$companyId',
-    path: '/customers/$companyId',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformPromotionsIndexRoute =
-  AuthenticatedPlatformPromotionsIndexRouteImport.update({
-    id: '/promotions/',
-    path: '/promotions/',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformPromotionsCodeRoute =
-  AuthenticatedPlatformPromotionsCodeRouteImport.update({
-    id: '/promotions/$code',
-    path: '/promotions/$code',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformAddonsIndexRoute =
-  AuthenticatedPlatformAddonsIndexRouteImport.update({
-    id: '/addons/',
-    path: '/addons/',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformAddonsAddonCodeRoute =
-  AuthenticatedPlatformAddonsAddonCodeRouteImport.update({
-    id: '/addons/$addonCode',
-    path: '/addons/$addonCode',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformPlansPlanCodeRoute =
-  AuthenticatedPlatformPlansPlanCodeRouteImport.update({
-    id: '/plans/$planCode',
-    path: '/plans/$planCode',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformPlansIndexRoute =
-  AuthenticatedPlatformPlansIndexRouteImport.update({
-    id: '/plans/',
-    path: '/plans/',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformFeaturesFeatureKeyRoute =
-  AuthenticatedPlatformFeaturesFeatureKeyRouteImport.update({
-    id: '/features/$featureKey',
-    path: '/features/$featureKey',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformFeaturesIndexRoute =
-  AuthenticatedPlatformFeaturesIndexRouteImport.update({
-    id: '/features/',
-    path: '/features/',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformIndustriesCodeRoute =
-  AuthenticatedPlatformIndustriesCodeRouteImport.update({
-    id: '/industries/$code',
-    path: '/industries/$code',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformIndustriesIndexRoute =
-  AuthenticatedPlatformIndustriesIndexRouteImport.update({
-    id: '/industries/',
-    path: '/industries/',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformSubscriptionsIndexRoute =
-  AuthenticatedPlatformSubscriptionsIndexRouteImport.update({
-    id: '/subscriptions/',
-    path: '/subscriptions/',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformSubscriptionsCompanyIdRoute =
-  AuthenticatedPlatformSubscriptionsCompanyIdRouteImport.update({
-    id: '/subscriptions/$companyId',
-    path: '/subscriptions/$companyId',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformOperationsRoute =
@@ -1130,22 +1048,16 @@ const ShareInvoiceTokenRoute = ShareInvoiceTokenRouteImport.update({
   path: '/share/invoice/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAccountingJournalsNewRoute =
-  AuthenticatedAccountingJournalsNewRouteImport.update({
-    id: '/journals/new',
-    path: '/journals/new',
-    getParentRoute: () => AuthenticatedAccountingRoute,
-  } as any)
-const AuthenticatedAccountingJournalsDraftsDraftIdRoute =
-  AuthenticatedAccountingJournalsDraftsDraftIdRouteImport.update({
-    id: '/journals/drafts/$draftId',
-    path: '/journals/drafts/$draftId',
-    getParentRoute: () => AuthenticatedAccountingRoute,
-  } as any)
 const AuthenticatedAccountingAccountsAccountIdRoute =
   AuthenticatedAccountingAccountsAccountIdRouteImport.update({
     id: '/accounts/$accountId',
     path: '/accounts/$accountId',
+    getParentRoute: () => AuthenticatedAccountingRoute,
+  } as any)
+const AuthenticatedAccountingJournalsNewRoute =
+  AuthenticatedAccountingJournalsNewRouteImport.update({
+    id: '/journals/new',
+    path: '/journals/new',
     getParentRoute: () => AuthenticatedAccountingRoute,
   } as any)
 const AuthenticatedAdvisorsAdminSettingsServicesPricingRoute =
@@ -1202,6 +1114,12 @@ const AuthenticatedExpenseManagementClaimsClaimIdRoute =
     path: '/expense-management/claims/$claimId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedExpenseManagementMyExpensesNewRoute =
+  AuthenticatedExpenseManagementMyExpensesNewRouteImport.update({
+    id: '/expense-management/my-expenses/new',
+    path: '/expense-management/my-expenses/new',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHrEmployeesEmployeeIdRoute =
   AuthenticatedHrEmployeesEmployeeIdRouteImport.update({
     id: '/hr/employees/$employeeId',
@@ -1249,6 +1167,90 @@ const AuthenticatedPayrollRunsRunIdRoute =
     id: '/runs/$runId',
     path: '/runs/$runId',
     getParentRoute: () => AuthenticatedPayrollRouteRoute,
+  } as any)
+const AuthenticatedPlatformAddonsIndexRoute =
+  AuthenticatedPlatformAddonsIndexRouteImport.update({
+    id: '/addons/',
+    path: '/addons/',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformAddonsAddonCodeRoute =
+  AuthenticatedPlatformAddonsAddonCodeRouteImport.update({
+    id: '/addons/$addonCode',
+    path: '/addons/$addonCode',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformCustomersIndexRoute =
+  AuthenticatedPlatformCustomersIndexRouteImport.update({
+    id: '/customers/',
+    path: '/customers/',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformCustomersCompanyIdRoute =
+  AuthenticatedPlatformCustomersCompanyIdRouteImport.update({
+    id: '/customers/$companyId',
+    path: '/customers/$companyId',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformFeaturesIndexRoute =
+  AuthenticatedPlatformFeaturesIndexRouteImport.update({
+    id: '/features/',
+    path: '/features/',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformFeaturesFeatureKeyRoute =
+  AuthenticatedPlatformFeaturesFeatureKeyRouteImport.update({
+    id: '/features/$featureKey',
+    path: '/features/$featureKey',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformIndustriesIndexRoute =
+  AuthenticatedPlatformIndustriesIndexRouteImport.update({
+    id: '/industries/',
+    path: '/industries/',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformIndustriesCodeRoute =
+  AuthenticatedPlatformIndustriesCodeRouteImport.update({
+    id: '/industries/$code',
+    path: '/industries/$code',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformPlansIndexRoute =
+  AuthenticatedPlatformPlansIndexRouteImport.update({
+    id: '/plans/',
+    path: '/plans/',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformPlansPlanCodeRoute =
+  AuthenticatedPlatformPlansPlanCodeRouteImport.update({
+    id: '/plans/$planCode',
+    path: '/plans/$planCode',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformPromotionsIndexRoute =
+  AuthenticatedPlatformPromotionsIndexRouteImport.update({
+    id: '/promotions/',
+    path: '/promotions/',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformPromotionsCodeRoute =
+  AuthenticatedPlatformPromotionsCodeRouteImport.update({
+    id: '/promotions/$code',
+    path: '/promotions/$code',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformSubscriptionsIndexRoute =
+  AuthenticatedPlatformSubscriptionsIndexRouteImport.update({
+    id: '/subscriptions/',
+    path: '/subscriptions/',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformSubscriptionsCompanyIdRoute =
+  AuthenticatedPlatformSubscriptionsCompanyIdRouteImport.update({
+    id: '/subscriptions/$companyId',
+    path: '/subscriptions/$companyId',
+    getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPurchasesBillsIndexRoute =
   AuthenticatedPurchasesBillsIndexRouteImport.update({
@@ -1370,6 +1372,12 @@ const AuthenticatedPurchasesRecurringNewRoute =
     path: '/recurring/new',
     getParentRoute: () => AuthenticatedPurchasesRouteRoute,
   } as any)
+const AuthenticatedPurchasesRequisitionsNewRoute =
+  AuthenticatedPurchasesRequisitionsNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => AuthenticatedPurchasesRequisitionsRoute,
+  } as any)
 const AuthenticatedReportsBuilderViewIdRoute =
   AuthenticatedReportsBuilderViewIdRouteImport.update({
     id: '/reports/builder/$viewId',
@@ -1489,6 +1497,12 @@ const PortalAppInvoicesInvoiceIdRoute =
     id: '/$invoiceId',
     path: '/$invoiceId',
     getParentRoute: () => PortalAppInvoicesRoute,
+  } as any)
+const AuthenticatedAccountingJournalsDraftsDraftIdRoute =
+  AuthenticatedAccountingJournalsDraftsDraftIdRouteImport.update({
+    id: '/journals/drafts/$draftId',
+    path: '/journals/drafts/$draftId',
+    getParentRoute: () => AuthenticatedAccountingRoute,
   } as any)
 const AuthenticatedDocumentsPrintKindIdRoute =
   AuthenticatedDocumentsPrintKindIdRouteImport.update({
@@ -1640,31 +1654,17 @@ export interface FileRoutesByFullPath {
   '/payroll/reports': typeof AuthenticatedPayrollReportsRoute
   '/payroll/salary-structures': typeof AuthenticatedPayrollSalaryStructuresRoute
   '/payroll/settings': typeof AuthenticatedPayrollSettingsRoute
+  '/platform/access': typeof AuthenticatedPlatformAccessRoute
+  '/platform/audit': typeof AuthenticatedPlatformAuditRoute
   '/platform/automation': typeof AuthenticatedPlatformAutomationRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
-  '/platform/audit': typeof AuthenticatedPlatformAuditRoute
-  '/platform/access': typeof AuthenticatedPlatformAccessRoute
-  '/platform/customers/': typeof AuthenticatedPlatformCustomersIndexRoute
-  '/platform/customers/$companyId': typeof AuthenticatedPlatformCustomersCompanyIdRoute
-  '/platform/promotions/': typeof AuthenticatedPlatformPromotionsIndexRoute
-  '/platform/promotions/$code': typeof AuthenticatedPlatformPromotionsCodeRoute
-  '/platform/addons/': typeof AuthenticatedPlatformAddonsIndexRoute
-  '/platform/addons/$addonCode': typeof AuthenticatedPlatformAddonsAddonCodeRoute
-  '/platform/plans/$planCode': typeof AuthenticatedPlatformPlansPlanCodeRoute
-  '/platform/plans/': typeof AuthenticatedPlatformPlansIndexRoute
-  '/platform/features/$featureKey': typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
-  '/platform/features/': typeof AuthenticatedPlatformFeaturesIndexRoute
-  '/platform/industries/$code': typeof AuthenticatedPlatformIndustriesCodeRoute
-  '/platform/industries/': typeof AuthenticatedPlatformIndustriesIndexRoute
-  '/platform/subscriptions/': typeof AuthenticatedPlatformSubscriptionsIndexRoute
-  '/platform/subscriptions/$companyId': typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   '/platform/operations': typeof AuthenticatedPlatformOperationsRoute
   '/pos/registers': typeof AuthenticatedPosRegistersRoute
   '/products-services/new': typeof AuthenticatedProductsServicesNewRoute
   '/property-management/$section': typeof AuthenticatedPropertyManagementSectionRoute
   '/purchases/employee-expenses': typeof AuthenticatedPurchasesEmployeeExpensesRoute
   '/purchases/portal-inbox': typeof AuthenticatedPurchasesPortalInboxRoute
-  '/purchases/requisitions': typeof AuthenticatedPurchasesRequisitionsRoute
+  '/purchases/requisitions': typeof AuthenticatedPurchasesRequisitionsRouteWithChildren
   '/purchases/settings': typeof AuthenticatedPurchasesSettingsRoute
   '/purchases/statements': typeof AuthenticatedPurchasesStatementsRoute
   '/purchases/suppliers': typeof AuthenticatedPurchasesSuppliersRoute
@@ -1715,9 +1715,8 @@ export interface FileRoutesByFullPath {
   '/reports/': typeof AuthenticatedReportsIndexRoute
   '/sales/': typeof AuthenticatedSalesIndexRoute
   '/portal/app/': typeof PortalAppIndexRoute
-  '/accounting/journals/new': typeof AuthenticatedAccountingJournalsNewRoute
-  '/accounting/journals/drafts/$draftId': typeof AuthenticatedAccountingJournalsDraftsDraftIdRoute
   '/accounting/accounts/$accountId': typeof AuthenticatedAccountingAccountsAccountIdRoute
+  '/accounting/journals/new': typeof AuthenticatedAccountingJournalsNewRoute
   '/advisors-admin/settings/services-pricing': typeof AuthenticatedAdvisorsAdminSettingsServicesPricingRoute
   '/app-store/apps/$appCode': typeof AuthenticatedAppStoreAppsAppCodeRoute
   '/banking/journal/$journalId': typeof AuthenticatedBankingJournalJournalIdRoute
@@ -1726,10 +1725,18 @@ export interface FileRoutesByFullPath {
   '/banking/transfers/new': typeof AuthenticatedBankingTransfersNewRoute
   '/crm/leads/$leadId': typeof AuthenticatedCrmLeadsLeadIdRoute
   '/expense-management/claims/$claimId': typeof AuthenticatedExpenseManagementClaimsClaimIdRoute
+  '/expense-management/my-expenses/new': typeof AuthenticatedExpenseManagementMyExpensesNewRoute
   '/hr/employees/$employeeId': typeof AuthenticatedHrEmployeesEmployeeIdRoute
   '/payroll/employees/$employeeId': typeof AuthenticatedPayrollEmployeesEmployeeIdRoute
   '/payroll/payslips/$payslipId': typeof AuthenticatedPayrollPayslipsPayslipIdRoute
   '/payroll/runs/$runId': typeof AuthenticatedPayrollRunsRunIdRoute
+  '/platform/addons/$addonCode': typeof AuthenticatedPlatformAddonsAddonCodeRoute
+  '/platform/customers/$companyId': typeof AuthenticatedPlatformCustomersCompanyIdRoute
+  '/platform/features/$featureKey': typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
+  '/platform/industries/$code': typeof AuthenticatedPlatformIndustriesCodeRoute
+  '/platform/plans/$planCode': typeof AuthenticatedPlatformPlansPlanCodeRoute
+  '/platform/promotions/$code': typeof AuthenticatedPlatformPromotionsCodeRoute
+  '/platform/subscriptions/$companyId': typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   '/purchases/bills/$billId': typeof AuthenticatedPurchasesBillsBillIdRouteWithChildren
   '/purchases/bills/new': typeof AuthenticatedPurchasesBillsNewRoute
   '/purchases/credit-notes/$creditNoteId': typeof AuthenticatedPurchasesCreditNotesCreditNoteIdRoute
@@ -1743,6 +1750,7 @@ export interface FileRoutesByFullPath {
   '/purchases/payments/batch': typeof AuthenticatedPurchasesPaymentsBatchRoute
   '/purchases/payments/new': typeof AuthenticatedPurchasesPaymentsNewRoute
   '/purchases/recurring/new': typeof AuthenticatedPurchasesRecurringNewRoute
+  '/purchases/requisitions/new': typeof AuthenticatedPurchasesRequisitionsNewRoute
   '/reports/builder/$viewId': typeof AuthenticatedReportsBuilderViewIdRoute
   '/sales/credit-notes/$creditNoteId': typeof AuthenticatedSalesCreditNotesCreditNoteIdRouteWithChildren
   '/sales/credit-notes/new': typeof AuthenticatedSalesCreditNotesNewRoute
@@ -1762,6 +1770,13 @@ export interface FileRoutesByFullPath {
   '/payroll/payments/': typeof AuthenticatedPayrollPaymentsIndexRoute
   '/payroll/payslips/': typeof AuthenticatedPayrollPayslipsIndexRoute
   '/payroll/runs/': typeof AuthenticatedPayrollRunsIndexRoute
+  '/platform/addons/': typeof AuthenticatedPlatformAddonsIndexRoute
+  '/platform/customers/': typeof AuthenticatedPlatformCustomersIndexRoute
+  '/platform/features/': typeof AuthenticatedPlatformFeaturesIndexRoute
+  '/platform/industries/': typeof AuthenticatedPlatformIndustriesIndexRoute
+  '/platform/plans/': typeof AuthenticatedPlatformPlansIndexRoute
+  '/platform/promotions/': typeof AuthenticatedPlatformPromotionsIndexRoute
+  '/platform/subscriptions/': typeof AuthenticatedPlatformSubscriptionsIndexRoute
   '/purchases/bills/': typeof AuthenticatedPurchasesBillsIndexRoute
   '/purchases/credit-notes/': typeof AuthenticatedPurchasesCreditNotesIndexRoute
   '/purchases/expense-management/': typeof AuthenticatedPurchasesExpenseManagementIndexRoute
@@ -1775,6 +1790,7 @@ export interface FileRoutesByFullPath {
   '/sales/quotes/': typeof AuthenticatedSalesQuotesIndexRoute
   '/sales/receipts/': typeof AuthenticatedSalesReceiptsIndexRoute
   '/sales/recurring/': typeof AuthenticatedSalesRecurringIndexRoute
+  '/accounting/journals/drafts/$draftId': typeof AuthenticatedAccountingJournalsDraftsDraftIdRoute
   '/documents/print/$kind/$id': typeof AuthenticatedDocumentsPrintKindIdRoute
   '/purchases/bills/$billId/edit': typeof AuthenticatedPurchasesBillsBillIdEditRoute
   '/purchases/expense-management/claims/$claimId': typeof AuthenticatedPurchasesExpenseManagementClaimsClaimIdRoute
@@ -1862,31 +1878,17 @@ export interface FileRoutesByTo {
   '/payroll/reports': typeof AuthenticatedPayrollReportsRoute
   '/payroll/salary-structures': typeof AuthenticatedPayrollSalaryStructuresRoute
   '/payroll/settings': typeof AuthenticatedPayrollSettingsRoute
+  '/platform/access': typeof AuthenticatedPlatformAccessRoute
+  '/platform/audit': typeof AuthenticatedPlatformAuditRoute
   '/platform/automation': typeof AuthenticatedPlatformAutomationRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
-  '/platform/audit': typeof AuthenticatedPlatformAuditRoute
-  '/platform/access': typeof AuthenticatedPlatformAccessRoute
-  '/platform/customers': typeof AuthenticatedPlatformCustomersIndexRoute
-  '/platform/customers/$companyId': typeof AuthenticatedPlatformCustomersCompanyIdRoute
-  '/platform/promotions': typeof AuthenticatedPlatformPromotionsIndexRoute
-  '/platform/promotions/$code': typeof AuthenticatedPlatformPromotionsCodeRoute
-  '/platform/addons': typeof AuthenticatedPlatformAddonsIndexRoute
-  '/platform/addons/$addonCode': typeof AuthenticatedPlatformAddonsAddonCodeRoute
-  '/platform/plans/$planCode': typeof AuthenticatedPlatformPlansPlanCodeRoute
-  '/platform/plans': typeof AuthenticatedPlatformPlansIndexRoute
-  '/platform/features/$featureKey': typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
-  '/platform/features': typeof AuthenticatedPlatformFeaturesIndexRoute
-  '/platform/industries/$code': typeof AuthenticatedPlatformIndustriesCodeRoute
-  '/platform/industries': typeof AuthenticatedPlatformIndustriesIndexRoute
-  '/platform/subscriptions': typeof AuthenticatedPlatformSubscriptionsIndexRoute
-  '/platform/subscriptions/$companyId': typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   '/platform/operations': typeof AuthenticatedPlatformOperationsRoute
   '/pos/registers': typeof AuthenticatedPosRegistersRoute
   '/products-services/new': typeof AuthenticatedProductsServicesNewRoute
   '/property-management/$section': typeof AuthenticatedPropertyManagementSectionRoute
   '/purchases/employee-expenses': typeof AuthenticatedPurchasesEmployeeExpensesRoute
   '/purchases/portal-inbox': typeof AuthenticatedPurchasesPortalInboxRoute
-  '/purchases/requisitions': typeof AuthenticatedPurchasesRequisitionsRoute
+  '/purchases/requisitions': typeof AuthenticatedPurchasesRequisitionsRouteWithChildren
   '/purchases/settings': typeof AuthenticatedPurchasesSettingsRoute
   '/purchases/statements': typeof AuthenticatedPurchasesStatementsRoute
   '/purchases/suppliers': typeof AuthenticatedPurchasesSuppliersRoute
@@ -1937,9 +1939,8 @@ export interface FileRoutesByTo {
   '/reports': typeof AuthenticatedReportsIndexRoute
   '/sales': typeof AuthenticatedSalesIndexRoute
   '/portal/app': typeof PortalAppIndexRoute
-  '/accounting/journals/new': typeof AuthenticatedAccountingJournalsNewRoute
-  '/accounting/journals/drafts/$draftId': typeof AuthenticatedAccountingJournalsDraftsDraftIdRoute
   '/accounting/accounts/$accountId': typeof AuthenticatedAccountingAccountsAccountIdRoute
+  '/accounting/journals/new': typeof AuthenticatedAccountingJournalsNewRoute
   '/advisors-admin/settings/services-pricing': typeof AuthenticatedAdvisorsAdminSettingsServicesPricingRoute
   '/app-store/apps/$appCode': typeof AuthenticatedAppStoreAppsAppCodeRoute
   '/banking/journal/$journalId': typeof AuthenticatedBankingJournalJournalIdRoute
@@ -1948,10 +1949,18 @@ export interface FileRoutesByTo {
   '/banking/transfers/new': typeof AuthenticatedBankingTransfersNewRoute
   '/crm/leads/$leadId': typeof AuthenticatedCrmLeadsLeadIdRoute
   '/expense-management/claims/$claimId': typeof AuthenticatedExpenseManagementClaimsClaimIdRoute
+  '/expense-management/my-expenses/new': typeof AuthenticatedExpenseManagementMyExpensesNewRoute
   '/hr/employees/$employeeId': typeof AuthenticatedHrEmployeesEmployeeIdRoute
   '/payroll/employees/$employeeId': typeof AuthenticatedPayrollEmployeesEmployeeIdRoute
   '/payroll/payslips/$payslipId': typeof AuthenticatedPayrollPayslipsPayslipIdRoute
   '/payroll/runs/$runId': typeof AuthenticatedPayrollRunsRunIdRoute
+  '/platform/addons/$addonCode': typeof AuthenticatedPlatformAddonsAddonCodeRoute
+  '/platform/customers/$companyId': typeof AuthenticatedPlatformCustomersCompanyIdRoute
+  '/platform/features/$featureKey': typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
+  '/platform/industries/$code': typeof AuthenticatedPlatformIndustriesCodeRoute
+  '/platform/plans/$planCode': typeof AuthenticatedPlatformPlansPlanCodeRoute
+  '/platform/promotions/$code': typeof AuthenticatedPlatformPromotionsCodeRoute
+  '/platform/subscriptions/$companyId': typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   '/purchases/bills/$billId': typeof AuthenticatedPurchasesBillsBillIdRouteWithChildren
   '/purchases/bills/new': typeof AuthenticatedPurchasesBillsNewRoute
   '/purchases/credit-notes/$creditNoteId': typeof AuthenticatedPurchasesCreditNotesCreditNoteIdRoute
@@ -1965,6 +1974,7 @@ export interface FileRoutesByTo {
   '/purchases/payments/batch': typeof AuthenticatedPurchasesPaymentsBatchRoute
   '/purchases/payments/new': typeof AuthenticatedPurchasesPaymentsNewRoute
   '/purchases/recurring/new': typeof AuthenticatedPurchasesRecurringNewRoute
+  '/purchases/requisitions/new': typeof AuthenticatedPurchasesRequisitionsNewRoute
   '/reports/builder/$viewId': typeof AuthenticatedReportsBuilderViewIdRoute
   '/sales/credit-notes/new': typeof AuthenticatedSalesCreditNotesNewRoute
   '/sales/invoices/new': typeof AuthenticatedSalesInvoicesNewRoute
@@ -1981,6 +1991,13 @@ export interface FileRoutesByTo {
   '/payroll/payments': typeof AuthenticatedPayrollPaymentsIndexRoute
   '/payroll/payslips': typeof AuthenticatedPayrollPayslipsIndexRoute
   '/payroll/runs': typeof AuthenticatedPayrollRunsIndexRoute
+  '/platform/addons': typeof AuthenticatedPlatformAddonsIndexRoute
+  '/platform/customers': typeof AuthenticatedPlatformCustomersIndexRoute
+  '/platform/features': typeof AuthenticatedPlatformFeaturesIndexRoute
+  '/platform/industries': typeof AuthenticatedPlatformIndustriesIndexRoute
+  '/platform/plans': typeof AuthenticatedPlatformPlansIndexRoute
+  '/platform/promotions': typeof AuthenticatedPlatformPromotionsIndexRoute
+  '/platform/subscriptions': typeof AuthenticatedPlatformSubscriptionsIndexRoute
   '/purchases/bills': typeof AuthenticatedPurchasesBillsIndexRoute
   '/purchases/credit-notes': typeof AuthenticatedPurchasesCreditNotesIndexRoute
   '/purchases/expense-management': typeof AuthenticatedPurchasesExpenseManagementIndexRoute
@@ -1994,6 +2011,7 @@ export interface FileRoutesByTo {
   '/sales/quotes': typeof AuthenticatedSalesQuotesIndexRoute
   '/sales/receipts': typeof AuthenticatedSalesReceiptsIndexRoute
   '/sales/recurring': typeof AuthenticatedSalesRecurringIndexRoute
+  '/accounting/journals/drafts/$draftId': typeof AuthenticatedAccountingJournalsDraftsDraftIdRoute
   '/documents/print/$kind/$id': typeof AuthenticatedDocumentsPrintKindIdRoute
   '/purchases/bills/$billId/edit': typeof AuthenticatedPurchasesBillsBillIdEditRoute
   '/purchases/expense-management/claims/$claimId': typeof AuthenticatedPurchasesExpenseManagementClaimsClaimIdRoute
@@ -2091,31 +2109,17 @@ export interface FileRoutesById {
   '/_authenticated/payroll/reports': typeof AuthenticatedPayrollReportsRoute
   '/_authenticated/payroll/salary-structures': typeof AuthenticatedPayrollSalaryStructuresRoute
   '/_authenticated/payroll/settings': typeof AuthenticatedPayrollSettingsRoute
+  '/_authenticated/platform/access': typeof AuthenticatedPlatformAccessRoute
+  '/_authenticated/platform/audit': typeof AuthenticatedPlatformAuditRoute
   '/_authenticated/platform/automation': typeof AuthenticatedPlatformAutomationRoute
   '/_authenticated/platform/billing': typeof AuthenticatedPlatformBillingRoute
-  '/_authenticated/platform/audit': typeof AuthenticatedPlatformAuditRoute
-  '/_authenticated/platform/access': typeof AuthenticatedPlatformAccessRoute
-  '/_authenticated/platform/customers/': typeof AuthenticatedPlatformCustomersIndexRoute
-  '/_authenticated/platform/customers/$companyId': typeof AuthenticatedPlatformCustomersCompanyIdRoute
-  '/_authenticated/platform/promotions/': typeof AuthenticatedPlatformPromotionsIndexRoute
-  '/_authenticated/platform/promotions/$code': typeof AuthenticatedPlatformPromotionsCodeRoute
-  '/_authenticated/platform/addons/': typeof AuthenticatedPlatformAddonsIndexRoute
-  '/_authenticated/platform/addons/$addonCode': typeof AuthenticatedPlatformAddonsAddonCodeRoute
-  '/_authenticated/platform/plans/$planCode': typeof AuthenticatedPlatformPlansPlanCodeRoute
-  '/_authenticated/platform/plans/': typeof AuthenticatedPlatformPlansIndexRoute
-  '/_authenticated/platform/features/$featureKey': typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
-  '/_authenticated/platform/features/': typeof AuthenticatedPlatformFeaturesIndexRoute
-  '/_authenticated/platform/industries/$code': typeof AuthenticatedPlatformIndustriesCodeRoute
-  '/_authenticated/platform/industries/': typeof AuthenticatedPlatformIndustriesIndexRoute
-  '/_authenticated/platform/subscriptions/': typeof AuthenticatedPlatformSubscriptionsIndexRoute
-  '/_authenticated/platform/subscriptions/$companyId': typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   '/_authenticated/platform/operations': typeof AuthenticatedPlatformOperationsRoute
   '/_authenticated/pos/registers': typeof AuthenticatedPosRegistersRoute
   '/_authenticated/products-services/new': typeof AuthenticatedProductsServicesNewRoute
   '/_authenticated/property-management/$section': typeof AuthenticatedPropertyManagementSectionRoute
   '/_authenticated/purchases/employee-expenses': typeof AuthenticatedPurchasesEmployeeExpensesRoute
   '/_authenticated/purchases/portal-inbox': typeof AuthenticatedPurchasesPortalInboxRoute
-  '/_authenticated/purchases/requisitions': typeof AuthenticatedPurchasesRequisitionsRoute
+  '/_authenticated/purchases/requisitions': typeof AuthenticatedPurchasesRequisitionsRouteWithChildren
   '/_authenticated/purchases/settings': typeof AuthenticatedPurchasesSettingsRoute
   '/_authenticated/purchases/statements': typeof AuthenticatedPurchasesStatementsRoute
   '/_authenticated/purchases/suppliers': typeof AuthenticatedPurchasesSuppliersRoute
@@ -2166,9 +2170,8 @@ export interface FileRoutesById {
   '/_authenticated/reports/': typeof AuthenticatedReportsIndexRoute
   '/_authenticated/sales/': typeof AuthenticatedSalesIndexRoute
   '/portal/app/': typeof PortalAppIndexRoute
-  '/_authenticated/accounting/journals/new': typeof AuthenticatedAccountingJournalsNewRoute
-  '/_authenticated/accounting/journals/drafts/$draftId': typeof AuthenticatedAccountingJournalsDraftsDraftIdRoute
   '/_authenticated/accounting/accounts/$accountId': typeof AuthenticatedAccountingAccountsAccountIdRoute
+  '/_authenticated/accounting/journals/new': typeof AuthenticatedAccountingJournalsNewRoute
   '/_authenticated/advisors-admin/settings/services-pricing': typeof AuthenticatedAdvisorsAdminSettingsServicesPricingRoute
   '/_authenticated/app-store/apps/$appCode': typeof AuthenticatedAppStoreAppsAppCodeRoute
   '/_authenticated/banking/journal/$journalId': typeof AuthenticatedBankingJournalJournalIdRoute
@@ -2177,10 +2180,18 @@ export interface FileRoutesById {
   '/_authenticated/banking/transfers/new': typeof AuthenticatedBankingTransfersNewRoute
   '/_authenticated/crm/leads/$leadId': typeof AuthenticatedCrmLeadsLeadIdRoute
   '/_authenticated/expense-management/claims/$claimId': typeof AuthenticatedExpenseManagementClaimsClaimIdRoute
+  '/_authenticated/expense-management/my-expenses/new': typeof AuthenticatedExpenseManagementMyExpensesNewRoute
   '/_authenticated/hr/employees/$employeeId': typeof AuthenticatedHrEmployeesEmployeeIdRoute
   '/_authenticated/payroll/employees/$employeeId': typeof AuthenticatedPayrollEmployeesEmployeeIdRoute
   '/_authenticated/payroll/payslips/$payslipId': typeof AuthenticatedPayrollPayslipsPayslipIdRoute
   '/_authenticated/payroll/runs/$runId': typeof AuthenticatedPayrollRunsRunIdRoute
+  '/_authenticated/platform/addons/$addonCode': typeof AuthenticatedPlatformAddonsAddonCodeRoute
+  '/_authenticated/platform/customers/$companyId': typeof AuthenticatedPlatformCustomersCompanyIdRoute
+  '/_authenticated/platform/features/$featureKey': typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
+  '/_authenticated/platform/industries/$code': typeof AuthenticatedPlatformIndustriesCodeRoute
+  '/_authenticated/platform/plans/$planCode': typeof AuthenticatedPlatformPlansPlanCodeRoute
+  '/_authenticated/platform/promotions/$code': typeof AuthenticatedPlatformPromotionsCodeRoute
+  '/_authenticated/platform/subscriptions/$companyId': typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   '/_authenticated/purchases/bills/$billId': typeof AuthenticatedPurchasesBillsBillIdRouteWithChildren
   '/_authenticated/purchases/bills/new': typeof AuthenticatedPurchasesBillsNewRoute
   '/_authenticated/purchases/credit-notes/$creditNoteId': typeof AuthenticatedPurchasesCreditNotesCreditNoteIdRoute
@@ -2194,6 +2205,7 @@ export interface FileRoutesById {
   '/_authenticated/purchases/payments/batch': typeof AuthenticatedPurchasesPaymentsBatchRoute
   '/_authenticated/purchases/payments/new': typeof AuthenticatedPurchasesPaymentsNewRoute
   '/_authenticated/purchases/recurring/new': typeof AuthenticatedPurchasesRecurringNewRoute
+  '/_authenticated/purchases/requisitions/new': typeof AuthenticatedPurchasesRequisitionsNewRoute
   '/_authenticated/reports/builder/$viewId': typeof AuthenticatedReportsBuilderViewIdRoute
   '/_authenticated/sales/credit-notes/$creditNoteId': typeof AuthenticatedSalesCreditNotesCreditNoteIdRouteWithChildren
   '/_authenticated/sales/credit-notes/new': typeof AuthenticatedSalesCreditNotesNewRoute
@@ -2213,6 +2225,13 @@ export interface FileRoutesById {
   '/_authenticated/payroll/payments/': typeof AuthenticatedPayrollPaymentsIndexRoute
   '/_authenticated/payroll/payslips/': typeof AuthenticatedPayrollPayslipsIndexRoute
   '/_authenticated/payroll/runs/': typeof AuthenticatedPayrollRunsIndexRoute
+  '/_authenticated/platform/addons/': typeof AuthenticatedPlatformAddonsIndexRoute
+  '/_authenticated/platform/customers/': typeof AuthenticatedPlatformCustomersIndexRoute
+  '/_authenticated/platform/features/': typeof AuthenticatedPlatformFeaturesIndexRoute
+  '/_authenticated/platform/industries/': typeof AuthenticatedPlatformIndustriesIndexRoute
+  '/_authenticated/platform/plans/': typeof AuthenticatedPlatformPlansIndexRoute
+  '/_authenticated/platform/promotions/': typeof AuthenticatedPlatformPromotionsIndexRoute
+  '/_authenticated/platform/subscriptions/': typeof AuthenticatedPlatformSubscriptionsIndexRoute
   '/_authenticated/purchases/bills/': typeof AuthenticatedPurchasesBillsIndexRoute
   '/_authenticated/purchases/credit-notes/': typeof AuthenticatedPurchasesCreditNotesIndexRoute
   '/_authenticated/purchases/expense-management/': typeof AuthenticatedPurchasesExpenseManagementIndexRoute
@@ -2226,6 +2245,7 @@ export interface FileRoutesById {
   '/_authenticated/sales/quotes/': typeof AuthenticatedSalesQuotesIndexRoute
   '/_authenticated/sales/receipts/': typeof AuthenticatedSalesReceiptsIndexRoute
   '/_authenticated/sales/recurring/': typeof AuthenticatedSalesRecurringIndexRoute
+  '/_authenticated/accounting/journals/drafts/$draftId': typeof AuthenticatedAccountingJournalsDraftsDraftIdRoute
   '/_authenticated/documents/print/$kind/$id': typeof AuthenticatedDocumentsPrintKindIdRoute
   '/_authenticated/purchases/bills/$billId/edit': typeof AuthenticatedPurchasesBillsBillIdEditRoute
   '/_authenticated/purchases/expense-management/claims/$claimId': typeof AuthenticatedPurchasesExpenseManagementClaimsClaimIdRoute
@@ -2323,24 +2343,10 @@ export interface FileRouteTypes {
     | '/payroll/reports'
     | '/payroll/salary-structures'
     | '/payroll/settings'
+    | '/platform/access'
+    | '/platform/audit'
     | '/platform/automation'
     | '/platform/billing'
-    | '/platform/audit'
-    | '/platform/access'
-    | '/platform/customers/'
-    | '/platform/customers/$companyId'
-    | '/platform/promotions/'
-    | '/platform/promotions/$code'
-    | '/platform/addons/'
-    | '/platform/addons/$addonCode'
-    | '/platform/plans/$planCode'
-    | '/platform/plans/'
-    | '/platform/features/$featureKey'
-    | '/platform/features/'
-    | '/platform/industries/$code'
-    | '/platform/industries/'
-    | '/platform/subscriptions/'
-    | '/platform/subscriptions/$companyId'
     | '/platform/operations'
     | '/pos/registers'
     | '/products-services/new'
@@ -2398,9 +2404,8 @@ export interface FileRouteTypes {
     | '/reports/'
     | '/sales/'
     | '/portal/app/'
-    | '/accounting/journals/new'
-    | '/accounting/journals/drafts/$draftId'
     | '/accounting/accounts/$accountId'
+    | '/accounting/journals/new'
     | '/advisors-admin/settings/services-pricing'
     | '/app-store/apps/$appCode'
     | '/banking/journal/$journalId'
@@ -2409,10 +2414,18 @@ export interface FileRouteTypes {
     | '/banking/transfers/new'
     | '/crm/leads/$leadId'
     | '/expense-management/claims/$claimId'
+    | '/expense-management/my-expenses/new'
     | '/hr/employees/$employeeId'
     | '/payroll/employees/$employeeId'
     | '/payroll/payslips/$payslipId'
     | '/payroll/runs/$runId'
+    | '/platform/addons/$addonCode'
+    | '/platform/customers/$companyId'
+    | '/platform/features/$featureKey'
+    | '/platform/industries/$code'
+    | '/platform/plans/$planCode'
+    | '/platform/promotions/$code'
+    | '/platform/subscriptions/$companyId'
     | '/purchases/bills/$billId'
     | '/purchases/bills/new'
     | '/purchases/credit-notes/$creditNoteId'
@@ -2426,6 +2439,7 @@ export interface FileRouteTypes {
     | '/purchases/payments/batch'
     | '/purchases/payments/new'
     | '/purchases/recurring/new'
+    | '/purchases/requisitions/new'
     | '/reports/builder/$viewId'
     | '/sales/credit-notes/$creditNoteId'
     | '/sales/credit-notes/new'
@@ -2445,6 +2459,13 @@ export interface FileRouteTypes {
     | '/payroll/payments/'
     | '/payroll/payslips/'
     | '/payroll/runs/'
+    | '/platform/addons/'
+    | '/platform/customers/'
+    | '/platform/features/'
+    | '/platform/industries/'
+    | '/platform/plans/'
+    | '/platform/promotions/'
+    | '/platform/subscriptions/'
     | '/purchases/bills/'
     | '/purchases/credit-notes/'
     | '/purchases/expense-management/'
@@ -2458,6 +2479,7 @@ export interface FileRouteTypes {
     | '/sales/quotes/'
     | '/sales/receipts/'
     | '/sales/recurring/'
+    | '/accounting/journals/drafts/$draftId'
     | '/documents/print/$kind/$id'
     | '/purchases/bills/$billId/edit'
     | '/purchases/expense-management/claims/$claimId'
@@ -2545,24 +2567,10 @@ export interface FileRouteTypes {
     | '/payroll/reports'
     | '/payroll/salary-structures'
     | '/payroll/settings'
+    | '/platform/access'
+    | '/platform/audit'
     | '/platform/automation'
     | '/platform/billing'
-    | '/platform/audit'
-    | '/platform/access'
-    | '/platform/customers'
-    | '/platform/customers/$companyId'
-    | '/platform/promotions'
-    | '/platform/promotions/$code'
-    | '/platform/addons'
-    | '/platform/addons/$addonCode'
-    | '/platform/plans/$planCode'
-    | '/platform/plans'
-    | '/platform/features/$featureKey'
-    | '/platform/features'
-    | '/platform/industries/$code'
-    | '/platform/industries'
-    | '/platform/subscriptions'
-    | '/platform/subscriptions/$companyId'
     | '/platform/operations'
     | '/pos/registers'
     | '/products-services/new'
@@ -2620,9 +2628,8 @@ export interface FileRouteTypes {
     | '/reports'
     | '/sales'
     | '/portal/app'
-    | '/accounting/journals/new'
-    | '/accounting/journals/drafts/$draftId'
     | '/accounting/accounts/$accountId'
+    | '/accounting/journals/new'
     | '/advisors-admin/settings/services-pricing'
     | '/app-store/apps/$appCode'
     | '/banking/journal/$journalId'
@@ -2631,10 +2638,18 @@ export interface FileRouteTypes {
     | '/banking/transfers/new'
     | '/crm/leads/$leadId'
     | '/expense-management/claims/$claimId'
+    | '/expense-management/my-expenses/new'
     | '/hr/employees/$employeeId'
     | '/payroll/employees/$employeeId'
     | '/payroll/payslips/$payslipId'
     | '/payroll/runs/$runId'
+    | '/platform/addons/$addonCode'
+    | '/platform/customers/$companyId'
+    | '/platform/features/$featureKey'
+    | '/platform/industries/$code'
+    | '/platform/plans/$planCode'
+    | '/platform/promotions/$code'
+    | '/platform/subscriptions/$companyId'
     | '/purchases/bills/$billId'
     | '/purchases/bills/new'
     | '/purchases/credit-notes/$creditNoteId'
@@ -2648,6 +2663,7 @@ export interface FileRouteTypes {
     | '/purchases/payments/batch'
     | '/purchases/payments/new'
     | '/purchases/recurring/new'
+    | '/purchases/requisitions/new'
     | '/reports/builder/$viewId'
     | '/sales/credit-notes/new'
     | '/sales/invoices/new'
@@ -2664,6 +2680,13 @@ export interface FileRouteTypes {
     | '/payroll/payments'
     | '/payroll/payslips'
     | '/payroll/runs'
+    | '/platform/addons'
+    | '/platform/customers'
+    | '/platform/features'
+    | '/platform/industries'
+    | '/platform/plans'
+    | '/platform/promotions'
+    | '/platform/subscriptions'
     | '/purchases/bills'
     | '/purchases/credit-notes'
     | '/purchases/expense-management'
@@ -2677,6 +2700,7 @@ export interface FileRouteTypes {
     | '/sales/quotes'
     | '/sales/receipts'
     | '/sales/recurring'
+    | '/accounting/journals/drafts/$draftId'
     | '/documents/print/$kind/$id'
     | '/purchases/bills/$billId/edit'
     | '/purchases/expense-management/claims/$claimId'
@@ -2773,24 +2797,10 @@ export interface FileRouteTypes {
     | '/_authenticated/payroll/reports'
     | '/_authenticated/payroll/salary-structures'
     | '/_authenticated/payroll/settings'
+    | '/_authenticated/platform/access'
+    | '/_authenticated/platform/audit'
     | '/_authenticated/platform/automation'
     | '/_authenticated/platform/billing'
-    | '/_authenticated/platform/audit'
-    | '/_authenticated/platform/access'
-    | '/_authenticated/platform/customers/'
-    | '/_authenticated/platform/customers/$companyId'
-    | '/_authenticated/platform/promotions/'
-    | '/_authenticated/platform/promotions/$code'
-    | '/_authenticated/platform/addons/'
-    | '/_authenticated/platform/addons/$addonCode'
-    | '/_authenticated/platform/plans/$planCode'
-    | '/_authenticated/platform/plans/'
-    | '/_authenticated/platform/features/$featureKey'
-    | '/_authenticated/platform/features/'
-    | '/_authenticated/platform/industries/$code'
-    | '/_authenticated/platform/industries/'
-    | '/_authenticated/platform/subscriptions/'
-    | '/_authenticated/platform/subscriptions/$companyId'
     | '/_authenticated/platform/operations'
     | '/_authenticated/pos/registers'
     | '/_authenticated/products-services/new'
@@ -2848,9 +2858,8 @@ export interface FileRouteTypes {
     | '/_authenticated/reports/'
     | '/_authenticated/sales/'
     | '/portal/app/'
-    | '/_authenticated/accounting/journals/new'
-    | '/_authenticated/accounting/journals/drafts/$draftId'
     | '/_authenticated/accounting/accounts/$accountId'
+    | '/_authenticated/accounting/journals/new'
     | '/_authenticated/advisors-admin/settings/services-pricing'
     | '/_authenticated/app-store/apps/$appCode'
     | '/_authenticated/banking/journal/$journalId'
@@ -2859,10 +2868,18 @@ export interface FileRouteTypes {
     | '/_authenticated/banking/transfers/new'
     | '/_authenticated/crm/leads/$leadId'
     | '/_authenticated/expense-management/claims/$claimId'
+    | '/_authenticated/expense-management/my-expenses/new'
     | '/_authenticated/hr/employees/$employeeId'
     | '/_authenticated/payroll/employees/$employeeId'
     | '/_authenticated/payroll/payslips/$payslipId'
     | '/_authenticated/payroll/runs/$runId'
+    | '/_authenticated/platform/addons/$addonCode'
+    | '/_authenticated/platform/customers/$companyId'
+    | '/_authenticated/platform/features/$featureKey'
+    | '/_authenticated/platform/industries/$code'
+    | '/_authenticated/platform/plans/$planCode'
+    | '/_authenticated/platform/promotions/$code'
+    | '/_authenticated/platform/subscriptions/$companyId'
     | '/_authenticated/purchases/bills/$billId'
     | '/_authenticated/purchases/bills/new'
     | '/_authenticated/purchases/credit-notes/$creditNoteId'
@@ -2876,6 +2893,7 @@ export interface FileRouteTypes {
     | '/_authenticated/purchases/payments/batch'
     | '/_authenticated/purchases/payments/new'
     | '/_authenticated/purchases/recurring/new'
+    | '/_authenticated/purchases/requisitions/new'
     | '/_authenticated/reports/builder/$viewId'
     | '/_authenticated/sales/credit-notes/$creditNoteId'
     | '/_authenticated/sales/credit-notes/new'
@@ -2895,6 +2913,13 @@ export interface FileRouteTypes {
     | '/_authenticated/payroll/payments/'
     | '/_authenticated/payroll/payslips/'
     | '/_authenticated/payroll/runs/'
+    | '/_authenticated/platform/addons/'
+    | '/_authenticated/platform/customers/'
+    | '/_authenticated/platform/features/'
+    | '/_authenticated/platform/industries/'
+    | '/_authenticated/platform/plans/'
+    | '/_authenticated/platform/promotions/'
+    | '/_authenticated/platform/subscriptions/'
     | '/_authenticated/purchases/bills/'
     | '/_authenticated/purchases/credit-notes/'
     | '/_authenticated/purchases/expense-management/'
@@ -2908,6 +2933,7 @@ export interface FileRouteTypes {
     | '/_authenticated/sales/quotes/'
     | '/_authenticated/sales/receipts/'
     | '/_authenticated/sales/recurring/'
+    | '/_authenticated/accounting/journals/drafts/$draftId'
     | '/_authenticated/documents/print/$kind/$id'
     | '/_authenticated/purchases/bills/$billId/edit'
     | '/_authenticated/purchases/expense-management/claims/$claimId'
@@ -3638,6 +3664,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlatformIndexRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
+    '/_authenticated/platform/access': {
+      id: '/_authenticated/platform/access'
+      path: '/access'
+      fullPath: '/platform/access'
+      preLoaderRoute: typeof AuthenticatedPlatformAccessRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/audit': {
+      id: '/_authenticated/platform/audit'
+      path: '/audit'
+      fullPath: '/platform/audit'
+      preLoaderRoute: typeof AuthenticatedPlatformAuditRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
     '/_authenticated/platform/automation': {
       id: '/_authenticated/platform/automation'
       path: '/automation'
@@ -3650,118 +3690,6 @@ declare module '@tanstack/react-router' {
       path: '/billing'
       fullPath: '/platform/billing'
       preLoaderRoute: typeof AuthenticatedPlatformBillingRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/audit': {
-      id: '/_authenticated/platform/audit'
-      path: '/audit'
-      fullPath: '/platform/audit'
-      preLoaderRoute: typeof AuthenticatedPlatformAuditRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/access': {
-      id: '/_authenticated/platform/access'
-      path: '/access'
-      fullPath: '/platform/access'
-      preLoaderRoute: typeof AuthenticatedPlatformAccessRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/customers/': {
-      id: '/_authenticated/platform/customers/'
-      path: '/customers'
-      fullPath: '/platform/customers/'
-      preLoaderRoute: typeof AuthenticatedPlatformCustomersIndexRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/customers/$companyId': {
-      id: '/_authenticated/platform/customers/$companyId'
-      path: '/customers/$companyId'
-      fullPath: '/platform/customers/$companyId'
-      preLoaderRoute: typeof AuthenticatedPlatformCustomersCompanyIdRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/promotions/': {
-      id: '/_authenticated/platform/promotions/'
-      path: '/promotions'
-      fullPath: '/platform/promotions/'
-      preLoaderRoute: typeof AuthenticatedPlatformPromotionsIndexRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/promotions/$code': {
-      id: '/_authenticated/platform/promotions/$code'
-      path: '/promotions/$code'
-      fullPath: '/platform/promotions/$code'
-      preLoaderRoute: typeof AuthenticatedPlatformPromotionsCodeRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/addons/': {
-      id: '/_authenticated/platform/addons/'
-      path: '/addons'
-      fullPath: '/platform/addons/'
-      preLoaderRoute: typeof AuthenticatedPlatformAddonsIndexRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/addons/$addonCode': {
-      id: '/_authenticated/platform/addons/$addonCode'
-      path: '/addons/$addonCode'
-      fullPath: '/platform/addons/$addonCode'
-      preLoaderRoute: typeof AuthenticatedPlatformAddonsAddonCodeRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/plans/$planCode': {
-      id: '/_authenticated/platform/plans/$planCode'
-      path: '/plans/$planCode'
-      fullPath: '/platform/plans/$planCode'
-      preLoaderRoute: typeof AuthenticatedPlatformPlansPlanCodeRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/plans/': {
-      id: '/_authenticated/platform/plans/'
-      path: '/plans'
-      fullPath: '/platform/plans/'
-      preLoaderRoute: typeof AuthenticatedPlatformPlansIndexRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/features/$featureKey': {
-      id: '/_authenticated/platform/features/$featureKey'
-      path: '/features/$featureKey'
-      fullPath: '/platform/features/$featureKey'
-      preLoaderRoute: typeof AuthenticatedPlatformFeaturesFeatureKeyRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/features/': {
-      id: '/_authenticated/platform/features/'
-      path: '/features'
-      fullPath: '/platform/features/'
-      preLoaderRoute: typeof AuthenticatedPlatformFeaturesIndexRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/industries/$code': {
-      id: '/_authenticated/platform/industries/$code'
-      path: '/industries/$code'
-      fullPath: '/platform/industries/$code'
-      preLoaderRoute: typeof AuthenticatedPlatformIndustriesCodeRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/industries/': {
-      id: '/_authenticated/platform/industries/'
-      path: '/industries'
-      fullPath: '/platform/industries/'
-      preLoaderRoute: typeof AuthenticatedPlatformIndustriesIndexRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/subscriptions/': {
-      id: '/_authenticated/platform/subscriptions/'
-      path: '/subscriptions'
-      fullPath: '/platform/subscriptions/'
-      preLoaderRoute: typeof AuthenticatedPlatformSubscriptionsIndexRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/subscriptions/$companyId': {
-      id: '/_authenticated/platform/subscriptions/$companyId'
-      path: '/subscriptions/$companyId'
-      fullPath: '/platform/subscriptions/$companyId'
-      preLoaderRoute: typeof AuthenticatedPlatformSubscriptionsCompanyIdRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/operations': {
@@ -4051,25 +3979,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShareInvoiceTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/accounting/journals/new': {
-      id: '/_authenticated/accounting/journals/new'
-      path: '/journals/new'
-      fullPath: '/accounting/journals/new'
-      preLoaderRoute: typeof AuthenticatedAccountingJournalsNewRouteImport
-      parentRoute: typeof AuthenticatedAccountingRoute
-    }
-    '/_authenticated/accounting/journals/drafts/$draftId': {
-      id: '/_authenticated/accounting/journals/drafts/$draftId'
-      path: '/journals/drafts/$draftId'
-      fullPath: '/accounting/journals/drafts/$draftId'
-      preLoaderRoute: typeof AuthenticatedAccountingJournalsDraftsDraftIdRouteImport
-      parentRoute: typeof AuthenticatedAccountingRoute
-    }
     '/_authenticated/accounting/accounts/$accountId': {
       id: '/_authenticated/accounting/accounts/$accountId'
       path: '/accounts/$accountId'
       fullPath: '/accounting/accounts/$accountId'
       preLoaderRoute: typeof AuthenticatedAccountingAccountsAccountIdRouteImport
+      parentRoute: typeof AuthenticatedAccountingRoute
+    }
+    '/_authenticated/accounting/journals/new': {
+      id: '/_authenticated/accounting/journals/new'
+      path: '/journals/new'
+      fullPath: '/accounting/journals/new'
+      preLoaderRoute: typeof AuthenticatedAccountingJournalsNewRouteImport
       parentRoute: typeof AuthenticatedAccountingRoute
     }
     '/_authenticated/advisors-admin/settings/services-pricing': {
@@ -4135,6 +4056,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedExpenseManagementClaimsClaimIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/expense-management/my-expenses/new': {
+      id: '/_authenticated/expense-management/my-expenses/new'
+      path: '/expense-management/my-expenses/new'
+      fullPath: '/expense-management/my-expenses/new'
+      preLoaderRoute: typeof AuthenticatedExpenseManagementMyExpensesNewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/hr/employees/$employeeId': {
       id: '/_authenticated/hr/employees/$employeeId'
       path: '/hr/employees/$employeeId'
@@ -4190,6 +4118,104 @@ declare module '@tanstack/react-router' {
       fullPath: '/payroll/runs/$runId'
       preLoaderRoute: typeof AuthenticatedPayrollRunsRunIdRouteImport
       parentRoute: typeof AuthenticatedPayrollRouteRoute
+    }
+    '/_authenticated/platform/addons/': {
+      id: '/_authenticated/platform/addons/'
+      path: '/addons'
+      fullPath: '/platform/addons/'
+      preLoaderRoute: typeof AuthenticatedPlatformAddonsIndexRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/addons/$addonCode': {
+      id: '/_authenticated/platform/addons/$addonCode'
+      path: '/addons/$addonCode'
+      fullPath: '/platform/addons/$addonCode'
+      preLoaderRoute: typeof AuthenticatedPlatformAddonsAddonCodeRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/customers/': {
+      id: '/_authenticated/platform/customers/'
+      path: '/customers'
+      fullPath: '/platform/customers/'
+      preLoaderRoute: typeof AuthenticatedPlatformCustomersIndexRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/customers/$companyId': {
+      id: '/_authenticated/platform/customers/$companyId'
+      path: '/customers/$companyId'
+      fullPath: '/platform/customers/$companyId'
+      preLoaderRoute: typeof AuthenticatedPlatformCustomersCompanyIdRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/features/': {
+      id: '/_authenticated/platform/features/'
+      path: '/features'
+      fullPath: '/platform/features/'
+      preLoaderRoute: typeof AuthenticatedPlatformFeaturesIndexRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/features/$featureKey': {
+      id: '/_authenticated/platform/features/$featureKey'
+      path: '/features/$featureKey'
+      fullPath: '/platform/features/$featureKey'
+      preLoaderRoute: typeof AuthenticatedPlatformFeaturesFeatureKeyRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/industries/': {
+      id: '/_authenticated/platform/industries/'
+      path: '/industries'
+      fullPath: '/platform/industries/'
+      preLoaderRoute: typeof AuthenticatedPlatformIndustriesIndexRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/industries/$code': {
+      id: '/_authenticated/platform/industries/$code'
+      path: '/industries/$code'
+      fullPath: '/platform/industries/$code'
+      preLoaderRoute: typeof AuthenticatedPlatformIndustriesCodeRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/plans/': {
+      id: '/_authenticated/platform/plans/'
+      path: '/plans'
+      fullPath: '/platform/plans/'
+      preLoaderRoute: typeof AuthenticatedPlatformPlansIndexRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/plans/$planCode': {
+      id: '/_authenticated/platform/plans/$planCode'
+      path: '/plans/$planCode'
+      fullPath: '/platform/plans/$planCode'
+      preLoaderRoute: typeof AuthenticatedPlatformPlansPlanCodeRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/promotions/': {
+      id: '/_authenticated/platform/promotions/'
+      path: '/promotions'
+      fullPath: '/platform/promotions/'
+      preLoaderRoute: typeof AuthenticatedPlatformPromotionsIndexRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/promotions/$code': {
+      id: '/_authenticated/platform/promotions/$code'
+      path: '/promotions/$code'
+      fullPath: '/platform/promotions/$code'
+      preLoaderRoute: typeof AuthenticatedPlatformPromotionsCodeRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/subscriptions/': {
+      id: '/_authenticated/platform/subscriptions/'
+      path: '/subscriptions'
+      fullPath: '/platform/subscriptions/'
+      preLoaderRoute: typeof AuthenticatedPlatformSubscriptionsIndexRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/subscriptions/$companyId': {
+      id: '/_authenticated/platform/subscriptions/$companyId'
+      path: '/subscriptions/$companyId'
+      fullPath: '/platform/subscriptions/$companyId'
+      preLoaderRoute: typeof AuthenticatedPlatformSubscriptionsCompanyIdRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/purchases/bills/': {
       id: '/_authenticated/purchases/bills/'
@@ -4331,6 +4357,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPurchasesRecurringNewRouteImport
       parentRoute: typeof AuthenticatedPurchasesRouteRoute
     }
+    '/_authenticated/purchases/requisitions/new': {
+      id: '/_authenticated/purchases/requisitions/new'
+      path: '/new'
+      fullPath: '/purchases/requisitions/new'
+      preLoaderRoute: typeof AuthenticatedPurchasesRequisitionsNewRouteImport
+      parentRoute: typeof AuthenticatedPurchasesRequisitionsRoute
+    }
     '/_authenticated/reports/builder/$viewId': {
       id: '/_authenticated/reports/builder/$viewId'
       path: '/reports/builder/$viewId'
@@ -4470,6 +4503,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/portal/app/invoices/$invoiceId'
       preLoaderRoute: typeof PortalAppInvoicesInvoiceIdRouteImport
       parentRoute: typeof PortalAppInvoicesRoute
+    }
+    '/_authenticated/accounting/journals/drafts/$draftId': {
+      id: '/_authenticated/accounting/journals/drafts/$draftId'
+      path: '/journals/drafts/$draftId'
+      fullPath: '/accounting/journals/drafts/$draftId'
+      preLoaderRoute: typeof AuthenticatedAccountingJournalsDraftsDraftIdRouteImport
+      parentRoute: typeof AuthenticatedAccountingRoute
     }
     '/_authenticated/documents/print/$kind/$id': {
       id: '/_authenticated/documents/print/$kind/$id'
@@ -4653,6 +4693,21 @@ const AuthenticatedPayrollRouteRouteWithChildren =
     AuthenticatedPayrollRouteRouteChildren,
   )
 
+interface AuthenticatedPurchasesRequisitionsRouteChildren {
+  AuthenticatedPurchasesRequisitionsNewRoute: typeof AuthenticatedPurchasesRequisitionsNewRoute
+}
+
+const AuthenticatedPurchasesRequisitionsRouteChildren: AuthenticatedPurchasesRequisitionsRouteChildren =
+  {
+    AuthenticatedPurchasesRequisitionsNewRoute:
+      AuthenticatedPurchasesRequisitionsNewRoute,
+  }
+
+const AuthenticatedPurchasesRequisitionsRouteWithChildren =
+  AuthenticatedPurchasesRequisitionsRoute._addFileChildren(
+    AuthenticatedPurchasesRequisitionsRouteChildren,
+  )
+
 interface AuthenticatedPurchasesBillsBillIdRouteChildren {
   AuthenticatedPurchasesBillsBillIdEditRoute: typeof AuthenticatedPurchasesBillsBillIdEditRoute
 }
@@ -4671,7 +4726,7 @@ const AuthenticatedPurchasesBillsBillIdRouteWithChildren =
 interface AuthenticatedPurchasesRouteRouteChildren {
   AuthenticatedPurchasesEmployeeExpensesRoute: typeof AuthenticatedPurchasesEmployeeExpensesRoute
   AuthenticatedPurchasesPortalInboxRoute: typeof AuthenticatedPurchasesPortalInboxRoute
-  AuthenticatedPurchasesRequisitionsRoute: typeof AuthenticatedPurchasesRequisitionsRoute
+  AuthenticatedPurchasesRequisitionsRoute: typeof AuthenticatedPurchasesRequisitionsRouteWithChildren
   AuthenticatedPurchasesSettingsRoute: typeof AuthenticatedPurchasesSettingsRoute
   AuthenticatedPurchasesStatementsRoute: typeof AuthenticatedPurchasesStatementsRoute
   AuthenticatedPurchasesSuppliersRoute: typeof AuthenticatedPurchasesSuppliersRoute
@@ -4707,7 +4762,7 @@ const AuthenticatedPurchasesRouteRouteChildren: AuthenticatedPurchasesRouteRoute
     AuthenticatedPurchasesPortalInboxRoute:
       AuthenticatedPurchasesPortalInboxRoute,
     AuthenticatedPurchasesRequisitionsRoute:
-      AuthenticatedPurchasesRequisitionsRoute,
+      AuthenticatedPurchasesRequisitionsRouteWithChildren,
     AuthenticatedPurchasesSettingsRoute: AuthenticatedPurchasesSettingsRoute,
     AuthenticatedPurchasesStatementsRoute:
       AuthenticatedPurchasesStatementsRoute,
@@ -4881,19 +4936,19 @@ const AuthenticatedSalesRouteRouteWithChildren =
   )
 
 interface AuthenticatedAccountingRouteChildren {
+  AuthenticatedAccountingAccountsAccountIdRoute: typeof AuthenticatedAccountingAccountsAccountIdRoute
   AuthenticatedAccountingJournalsNewRoute: typeof AuthenticatedAccountingJournalsNewRoute
   AuthenticatedAccountingJournalsDraftsDraftIdRoute: typeof AuthenticatedAccountingJournalsDraftsDraftIdRoute
-  AuthenticatedAccountingAccountsAccountIdRoute: typeof AuthenticatedAccountingAccountsAccountIdRoute
 }
 
 const AuthenticatedAccountingRouteChildren: AuthenticatedAccountingRouteChildren =
   {
+    AuthenticatedAccountingAccountsAccountIdRoute:
+      AuthenticatedAccountingAccountsAccountIdRoute,
     AuthenticatedAccountingJournalsNewRoute:
       AuthenticatedAccountingJournalsNewRoute,
     AuthenticatedAccountingJournalsDraftsDraftIdRoute:
       AuthenticatedAccountingJournalsDraftsDraftIdRoute,
-    AuthenticatedAccountingAccountsAccountIdRoute:
-      AuthenticatedAccountingAccountsAccountIdRoute,
   }
 
 const AuthenticatedAccountingRouteWithChildren =
@@ -4948,49 +5003,61 @@ const AuthenticatedAdvisorsAdminRouteWithChildren =
   )
 
 interface AuthenticatedPlatformRouteChildren {
+  AuthenticatedPlatformAccessRoute: typeof AuthenticatedPlatformAccessRoute
+  AuthenticatedPlatformAuditRoute: typeof AuthenticatedPlatformAuditRoute
   AuthenticatedPlatformAutomationRoute: typeof AuthenticatedPlatformAutomationRoute
   AuthenticatedPlatformBillingRoute: typeof AuthenticatedPlatformBillingRoute
-  AuthenticatedPlatformAuditRoute: typeof AuthenticatedPlatformAuditRoute
-  AuthenticatedPlatformAccessRoute: typeof AuthenticatedPlatformAccessRoute
-  AuthenticatedPlatformCustomersIndexRoute: typeof AuthenticatedPlatformCustomersIndexRoute
-  AuthenticatedPlatformCustomersCompanyIdRoute: typeof AuthenticatedPlatformCustomersCompanyIdRoute
-  AuthenticatedPlatformPromotionsIndexRoute: typeof AuthenticatedPlatformPromotionsIndexRoute
-  AuthenticatedPlatformPromotionsCodeRoute: typeof AuthenticatedPlatformPromotionsCodeRoute
-  AuthenticatedPlatformAddonsIndexRoute: typeof AuthenticatedPlatformAddonsIndexRoute
-  AuthenticatedPlatformAddonsAddonCodeRoute: typeof AuthenticatedPlatformAddonsAddonCodeRoute
-  AuthenticatedPlatformPlansPlanCodeRoute: typeof AuthenticatedPlatformPlansPlanCodeRoute
-  AuthenticatedPlatformPlansIndexRoute: typeof AuthenticatedPlatformPlansIndexRoute
-  AuthenticatedPlatformFeaturesFeatureKeyRoute: typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
-  AuthenticatedPlatformFeaturesIndexRoute: typeof AuthenticatedPlatformFeaturesIndexRoute
-  AuthenticatedPlatformIndustriesCodeRoute: typeof AuthenticatedPlatformIndustriesCodeRoute
-  AuthenticatedPlatformIndustriesIndexRoute: typeof AuthenticatedPlatformIndustriesIndexRoute
-  AuthenticatedPlatformSubscriptionsIndexRoute: typeof AuthenticatedPlatformSubscriptionsIndexRoute
-  AuthenticatedPlatformSubscriptionsCompanyIdRoute: typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
   AuthenticatedPlatformOperationsRoute: typeof AuthenticatedPlatformOperationsRoute
   AuthenticatedPlatformIndexRoute: typeof AuthenticatedPlatformIndexRoute
+  AuthenticatedPlatformAddonsAddonCodeRoute: typeof AuthenticatedPlatformAddonsAddonCodeRoute
+  AuthenticatedPlatformCustomersCompanyIdRoute: typeof AuthenticatedPlatformCustomersCompanyIdRoute
+  AuthenticatedPlatformFeaturesFeatureKeyRoute: typeof AuthenticatedPlatformFeaturesFeatureKeyRoute
+  AuthenticatedPlatformIndustriesCodeRoute: typeof AuthenticatedPlatformIndustriesCodeRoute
+  AuthenticatedPlatformPlansPlanCodeRoute: typeof AuthenticatedPlatformPlansPlanCodeRoute
+  AuthenticatedPlatformPromotionsCodeRoute: typeof AuthenticatedPlatformPromotionsCodeRoute
+  AuthenticatedPlatformSubscriptionsCompanyIdRoute: typeof AuthenticatedPlatformSubscriptionsCompanyIdRoute
+  AuthenticatedPlatformAddonsIndexRoute: typeof AuthenticatedPlatformAddonsIndexRoute
+  AuthenticatedPlatformCustomersIndexRoute: typeof AuthenticatedPlatformCustomersIndexRoute
+  AuthenticatedPlatformFeaturesIndexRoute: typeof AuthenticatedPlatformFeaturesIndexRoute
+  AuthenticatedPlatformIndustriesIndexRoute: typeof AuthenticatedPlatformIndustriesIndexRoute
+  AuthenticatedPlatformPlansIndexRoute: typeof AuthenticatedPlatformPlansIndexRoute
+  AuthenticatedPlatformPromotionsIndexRoute: typeof AuthenticatedPlatformPromotionsIndexRoute
+  AuthenticatedPlatformSubscriptionsIndexRoute: typeof AuthenticatedPlatformSubscriptionsIndexRoute
 }
 
 const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
+  AuthenticatedPlatformAccessRoute: AuthenticatedPlatformAccessRoute,
+  AuthenticatedPlatformAuditRoute: AuthenticatedPlatformAuditRoute,
   AuthenticatedPlatformAutomationRoute: AuthenticatedPlatformAutomationRoute,
   AuthenticatedPlatformBillingRoute: AuthenticatedPlatformBillingRoute,
-  AuthenticatedPlatformAuditRoute: AuthenticatedPlatformAuditRoute,
-  AuthenticatedPlatformAccessRoute: AuthenticatedPlatformAccessRoute,
-  AuthenticatedPlatformCustomersIndexRoute: AuthenticatedPlatformCustomersIndexRoute,
-  AuthenticatedPlatformCustomersCompanyIdRoute: AuthenticatedPlatformCustomersCompanyIdRoute,
-  AuthenticatedPlatformPromotionsIndexRoute: AuthenticatedPlatformPromotionsIndexRoute,
-  AuthenticatedPlatformPromotionsCodeRoute: AuthenticatedPlatformPromotionsCodeRoute,
-  AuthenticatedPlatformAddonsIndexRoute: AuthenticatedPlatformAddonsIndexRoute,
-  AuthenticatedPlatformAddonsAddonCodeRoute: AuthenticatedPlatformAddonsAddonCodeRoute,
-  AuthenticatedPlatformPlansPlanCodeRoute: AuthenticatedPlatformPlansPlanCodeRoute,
-  AuthenticatedPlatformPlansIndexRoute: AuthenticatedPlatformPlansIndexRoute,
-  AuthenticatedPlatformFeaturesFeatureKeyRoute: AuthenticatedPlatformFeaturesFeatureKeyRoute,
-  AuthenticatedPlatformFeaturesIndexRoute: AuthenticatedPlatformFeaturesIndexRoute,
-  AuthenticatedPlatformIndustriesCodeRoute: AuthenticatedPlatformIndustriesCodeRoute,
-  AuthenticatedPlatformIndustriesIndexRoute: AuthenticatedPlatformIndustriesIndexRoute,
-  AuthenticatedPlatformSubscriptionsIndexRoute: AuthenticatedPlatformSubscriptionsIndexRoute,
-  AuthenticatedPlatformSubscriptionsCompanyIdRoute: AuthenticatedPlatformSubscriptionsCompanyIdRoute,
   AuthenticatedPlatformOperationsRoute: AuthenticatedPlatformOperationsRoute,
   AuthenticatedPlatformIndexRoute: AuthenticatedPlatformIndexRoute,
+  AuthenticatedPlatformAddonsAddonCodeRoute:
+    AuthenticatedPlatformAddonsAddonCodeRoute,
+  AuthenticatedPlatformCustomersCompanyIdRoute:
+    AuthenticatedPlatformCustomersCompanyIdRoute,
+  AuthenticatedPlatformFeaturesFeatureKeyRoute:
+    AuthenticatedPlatformFeaturesFeatureKeyRoute,
+  AuthenticatedPlatformIndustriesCodeRoute:
+    AuthenticatedPlatformIndustriesCodeRoute,
+  AuthenticatedPlatformPlansPlanCodeRoute:
+    AuthenticatedPlatformPlansPlanCodeRoute,
+  AuthenticatedPlatformPromotionsCodeRoute:
+    AuthenticatedPlatformPromotionsCodeRoute,
+  AuthenticatedPlatformSubscriptionsCompanyIdRoute:
+    AuthenticatedPlatformSubscriptionsCompanyIdRoute,
+  AuthenticatedPlatformAddonsIndexRoute: AuthenticatedPlatformAddonsIndexRoute,
+  AuthenticatedPlatformCustomersIndexRoute:
+    AuthenticatedPlatformCustomersIndexRoute,
+  AuthenticatedPlatformFeaturesIndexRoute:
+    AuthenticatedPlatformFeaturesIndexRoute,
+  AuthenticatedPlatformIndustriesIndexRoute:
+    AuthenticatedPlatformIndustriesIndexRoute,
+  AuthenticatedPlatformPlansIndexRoute: AuthenticatedPlatformPlansIndexRoute,
+  AuthenticatedPlatformPromotionsIndexRoute:
+    AuthenticatedPlatformPromotionsIndexRoute,
+  AuthenticatedPlatformSubscriptionsIndexRoute:
+    AuthenticatedPlatformSubscriptionsIndexRoute,
 }
 
 const AuthenticatedPlatformRouteWithChildren =
@@ -5081,6 +5148,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAppStoreAppsAppCodeRoute: typeof AuthenticatedAppStoreAppsAppCodeRoute
   AuthenticatedCrmLeadsLeadIdRoute: typeof AuthenticatedCrmLeadsLeadIdRoute
   AuthenticatedExpenseManagementClaimsClaimIdRoute: typeof AuthenticatedExpenseManagementClaimsClaimIdRoute
+  AuthenticatedExpenseManagementMyExpensesNewRoute: typeof AuthenticatedExpenseManagementMyExpensesNewRoute
   AuthenticatedHrEmployeesEmployeeIdRoute: typeof AuthenticatedHrEmployeesEmployeeIdRoute
   AuthenticatedReportsBuilderViewIdRoute: typeof AuthenticatedReportsBuilderViewIdRoute
   AuthenticatedDocumentsPrintKindIdRoute: typeof AuthenticatedDocumentsPrintKindIdRoute
@@ -5167,6 +5235,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCrmLeadsLeadIdRoute: AuthenticatedCrmLeadsLeadIdRoute,
   AuthenticatedExpenseManagementClaimsClaimIdRoute:
     AuthenticatedExpenseManagementClaimsClaimIdRoute,
+  AuthenticatedExpenseManagementMyExpensesNewRoute:
+    AuthenticatedExpenseManagementMyExpensesNewRoute,
   AuthenticatedHrEmployeesEmployeeIdRoute:
     AuthenticatedHrEmployeesEmployeeIdRoute,
   AuthenticatedReportsBuilderViewIdRoute:

@@ -212,6 +212,10 @@ export function useCan() {
 }
 
 // New unified portal messaging stays non-operational in this isolated UI fixture.
+export async function listPortalMessagingDiscussion() {
+  return [];
+}
+
 export async function portalOpenInvoiceDiscussion() {
   throw new Error("Fixture prevents portal messaging writes");
 }

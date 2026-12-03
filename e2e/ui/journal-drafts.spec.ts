@@ -82,6 +82,7 @@ test("A saved draft loads, balances, and posts only after confirmation", async (
   await expect(dialog).toContainText("Post 2 journal lines");
   await expect(dialog).toContainText("cannot be edited afterwards");
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
   expect(await calls(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Post journal" }).click();

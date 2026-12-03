@@ -2,6 +2,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import { buildReportDocument } from "../../../src/lib/reports/report-document";
 import { exportReportPdf, bytesToBase64 } from "../../../src/lib/reports/pdf-export.server";
+import { createEmailProviderUnavailableResponse } from "../../../src/lib/reports/reporting-worker-response";
 import { readEmailConfig, sendViaResend } from "../../../src/lib/documents/email-provider.server";
 declare const Deno: {
   env: { get(name: string): string | undefined };
@@ -28,19 +29,12 @@ Deno.serve(async (request) => {
     RESEND_API_KEY: Deno.env.get("RESEND_API_KEY"),
     EMAIL_FROM: Deno.env.get("EMAIL_FROM"),
   });
-  await sb.rpc("reporting_worker_heartbeat", {
+  const { error: heartbeatError } = await sb.rpc("reporting_worker_heartbeat", {
     _configured: config.configured,
     _from: config.configured ? config.from : null,
   });
-  if (!config.configured)
-    return json(
-      {
-        configured: false,
-        processed: 0,
-        error: "A verified sender and email provider secret are required",
-      },
-      503,
-    );
+  if (heartbeatError) return json({ error: "Could not record worker configuration" }, 500);
+  if (!config.configured) return createEmailProviderUnavailableResponse();
   const { error: enqueueError } = await sb.rpc("enqueue_due_report_schedules");
   if (enqueueError) return json({ error: "Could not enqueue due schedules" }, 500);
   const { data: jobs, error } = await sb.rpc("claim_report_deliveries", { _limit: 5 });

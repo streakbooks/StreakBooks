@@ -28,7 +28,7 @@
 - Investigate and record the safety evidence for the already-applied migration. The repository records no automatic backups/PITR for `qugoaaizclvkzesptovm`, and its historical backup evidence is for another project. Do not claim the backup precondition was met or run additional hosted migrations until the release owner reconciles the gap and records a target-specific recovery plan.
 - Run authenticated internal two-browser realtime, portal isolation, and firm multi-client E2E with approved fixtures.
 - Verify actual email delivery and retry/diagnostic behavior with the configured provider.
-- The current Supabase health check reports `reporting-worker` at 5/5 recent requests returning 5xx. Existing reporting acceptance records the provider key and verified sender as unconfigured; configure them and verify the alert clears before calling business email delivery production-ready.
+- Supabase `reporting-worker` Edge Function v2 is active. Its first observed post-deploy scheduled request returned HTTP 200 at 2026-12-03 04:11:03 UTC, the critical health query was clear at 04:11 UTC, and the live heartbeat at 04:12 UTC confirmed `provider_configured=false` with no sender. This clears the worker 5xx alert; outbound report delivery remains paused. Configure `RESEND_API_KEY` and a verified `EMAIL_FROM`, then test real delivery before calling email production-ready.
 - Production deployment is not verified. PR #159 Vercel contexts report that the private organization repository cannot deploy on the Hobby plan; the connected Vercel account also lacks access to the `streak-books` team scope.
 - Complete authenticated staging acceptance and production smoke tests after deployment. Do not treat local migration replay or fixture tests as hosted evidence.
 

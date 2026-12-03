@@ -7,6 +7,7 @@ import { CompanyEmptyState } from "@/components/common/company-empty";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { EmptyState, LoadingState } from "@/components/common/states";
 import { EducationSubnav } from "@/components/education/EducationSubnav";
+import { LookupSelect } from "@/components/lookup/LookupSelect";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -978,22 +979,18 @@ function SelectField({
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <select
+      <LookupSelect
         id={id}
-        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+        ariaLabel={label}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={onChange}
+        options={options.map(([optionValue, optionLabel]) => ({
+          id: optionValue,
+          label: optionLabel,
+        }))}
+        placeholder={options.length ? `Choose ${label.toLowerCase()}` : `No ${label.toLowerCase()} available`}
         disabled={!options.length}
-      >
-        <option value="">
-          {options.length ? `Choose ${label.toLowerCase()}` : `No ${label.toLowerCase()} available`}
-        </option>
-        {options.map(([optionValue, optionLabel]) => (
-          <option key={optionValue} value={optionValue}>
-            {optionLabel}
-          </option>
-        ))}
-      </select>
+      />
     </div>
   );
 }

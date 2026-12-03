@@ -1,13 +1,13 @@
 # Messaging production readiness
 
-**Status (updated 2026-12-02):** Internal messaging has database-backed permissions and portal flags remain fail-closed. Production verification is incomplete. The record-discussion authorization migration in this branch has only been replayed locally and is pending the target-specific backup and hosted migration gates.
+**Status (updated 2026-12-03):** The record-discussion authorization migration has passed isolated PostgreSQL replay and direct-RPC authorization checks. The hosted Supabase migration ledger now records `20261202232252` as applied to `qugoaaizclvkzesptovm`. This confirms the ledger state only; a target-specific backup artifact was not available to inspect in this review. Production verification remains incomplete, and portal flags remain fail-closed.
 
 ## Go-live gates
 
 | Gate | Status |
 | ---- | ------ |
 | Messaging foundation migrations (`20261117120000`–`20261117220000`) | Historical delivery evidence in PR #224; verify hosted migration ledger before release |
-| Record discussion permission/deep-link hardening (`20261202232252`) | Passed isolated full replay and direct-RPC SQL checks; hosted migration pending target-specific backup evidence |
+| Record discussion permission/deep-link hardening (`20261202232252`) | Passed isolated full replay and direct-RPC SQL checks; hosted migration ledger records it as applied on 2026-12-03; backup evidence not independently verified in this review |
 | RLS enabled on core messaging tables | Structural SQL verifies |
 | Demo orgs messaging enabled; live orgs opt-in via settings | Yes |
 | Customer/vendor portal messaging | **Locked** until `MESSAGING_EXTERNAL_PORTALS_ENABLED=1` |
@@ -25,7 +25,7 @@
 
 ## Remaining production gates
 
-- Apply the record discussion security migration only after a target-specific backup for `qugoaaizclvkzesptovm` is documented and the hosted migration ledger is checked.
+- Reconcile the release record with the target-specific backup evidence for `qugoaaizclvkzesptovm`; this review could confirm the hosted migration ledger entry but could not retrieve the backup artifact. Do not run additional hosted migrations until that evidence is located and attached to the release record.
 - Run authenticated internal two-browser realtime, portal isolation, and firm multi-client E2E with approved fixtures.
 - Verify actual email delivery and retry/diagnostic behavior with the configured provider.
 - The current Supabase health check reports `reporting-worker` at 5/5 recent requests returning 5xx. Existing reporting acceptance records the provider key and verified sender as unconfigured; configure them and verify the alert clears before calling business email delivery production-ready.

@@ -17,6 +17,6 @@ Ordered apply list for staging/production (additive only).
 | `20261117210000_messaging_create_channel.sql` | Internal channels |
 | `20261117220000_messaging_realtime_and_external_lock.sql` | Outbox realtime publication + force-close external flags |
 | `20261202232252_messaging_record_discussion_authorization.sql` | Enforce record discussion scope, module permissions and canonical links |
-| `20261203100000_messaging_portal_discussion_read.sql` | Membership-scoped reads for external record discussions |
+| `20261203074759_messaging_portal_discussion_read.sql` | Membership-scoped reads for external record discussions |
 
 Apply with `db query --remote --yes -f` + `migration repair` (never blind `db push`). See `MESSAGING-FINAL-SUPABASE-CI-COMMANDS.md`.

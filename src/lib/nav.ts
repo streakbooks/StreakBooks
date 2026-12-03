@@ -30,6 +30,7 @@ import {
   MessageSquare,
   type LucideIcon,
 } from "lucide-react";
+import type { Permission } from "@/lib/permissions";
 
 export type NavGroup =
   "overview" | "money" | "records" | "accounting" | "practice" | "tools" | "footer";
@@ -41,6 +42,8 @@ export type NavItem = {
   description: string;
   /** Sidebar section. Presentation only; the flat `navItems` order still drives search. */
   group: NavGroup;
+  /** UI visibility hint only; server functions and RLS enforce access. */
+  permission?: Permission;
 };
 
 /** Sidebar sections in display order. `overview` and `footer` render without a heading. */
@@ -60,6 +63,7 @@ export const navItems: NavItem[] = [
     to: "/pos",
     icon: Store,
     group: "money",
+    permission: "pos.view",
     description: "Catalogue preview and register sessions",
   },
   {
@@ -74,6 +78,7 @@ export const navItems: NavItem[] = [
     to: "/banking",
     icon: Landmark,
     group: "money",
+    permission: "banking.view",
     description: "Accounts and reconciliation",
   },
   {
@@ -81,6 +86,7 @@ export const navItems: NavItem[] = [
     to: "/sales",
     icon: ReceiptText,
     group: "money",
+    permission: "sales.view",
     description: "Invoices and customer payments",
   },
   {
@@ -88,6 +94,7 @@ export const navItems: NavItem[] = [
     to: "/purchases",
     icon: ShoppingCart,
     group: "money",
+    permission: "purchases.view",
     description: "Bills, expenses and suppliers",
   },
   {
@@ -95,6 +102,7 @@ export const navItems: NavItem[] = [
     to: "/expense-management",
     icon: HandCoins,
     group: "money",
+    permission: "expenses.view",
     description: "Employee claims, receipts, approvals and reimbursements",
   },
   {
@@ -102,6 +110,7 @@ export const navItems: NavItem[] = [
     to: "/crm",
     icon: ContactRound,
     group: "records",
+    permission: "crm.view",
     description: "Leads, pipelines and customer relationships",
   },
   {
@@ -109,6 +118,7 @@ export const navItems: NavItem[] = [
     to: "/property-management",
     icon: Building2,
     group: "records",
+    permission: "property.view",
     description: "Portfolios, owners, rentals and owner settlement",
   },
   {
@@ -116,6 +126,7 @@ export const navItems: NavItem[] = [
     to: "/nonprofit",
     icon: HeartHandshake,
     group: "records",
+    permission: "nonprofit.view",
     description: "Funds, donations, grants and programme accounting",
   },
   {
@@ -123,6 +134,7 @@ export const navItems: NavItem[] = [
     to: "/real-estate",
     icon: LandPlot,
     group: "records",
+    permission: "realestate.view",
     description: "Development inventory, sales, collections and project costs",
   },
   {
@@ -130,6 +142,7 @@ export const navItems: NavItem[] = [
     to: "/gym",
     icon: Dumbbell,
     group: "records",
+    permission: "gym.view",
     description: "Memberships, scheduling, collections and deferred revenue",
   },
   {
@@ -137,6 +150,7 @@ export const navItems: NavItem[] = [
     to: "/education",
     icon: BookOpen,
     group: "records",
+    permission: "education.view",
     description: "Admissions, students and academic-year setup",
   },
   {
@@ -144,6 +158,7 @@ export const navItems: NavItem[] = [
     to: "/contacts",
     icon: Users,
     group: "records",
+    permission: "company.view",
     description: "Customers and suppliers",
   },
   {
@@ -151,6 +166,7 @@ export const navItems: NavItem[] = [
     to: "/products-services",
     icon: Package,
     group: "records",
+    permission: "products.manage",
     description: "Items you sell and buy",
   },
   {
@@ -158,6 +174,7 @@ export const navItems: NavItem[] = [
     to: "/accounting",
     icon: BookOpen,
     group: "accounting",
+    permission: "accounting.view",
     description: "Chart of accounts, journals, ledger",
   },
   {
@@ -165,6 +182,7 @@ export const navItems: NavItem[] = [
     to: "/messages",
     icon: MessageSquare,
     group: "tools",
+    permission: "messaging.view",
     description: "Direct messages, groups and transaction discussions",
   },
   {
@@ -179,6 +197,7 @@ export const navItems: NavItem[] = [
     to: "/files",
     icon: FolderOpen,
     group: "records",
+    permission: "company.view",
     description: "Attachments and uploaded documents",
   },
   {
@@ -186,6 +205,7 @@ export const navItems: NavItem[] = [
     to: "/budgets",
     icon: PiggyBank,
     group: "accounting",
+    permission: "accounting.view",
     description: "Plan income and expenses by month",
   },
   {
@@ -193,6 +213,7 @@ export const navItems: NavItem[] = [
     to: "/fixed-assets",
     icon: Warehouse,
     group: "accounting",
+    permission: "accounting.view",
     description: "Asset register and depreciation",
   },
   {
@@ -200,6 +221,7 @@ export const navItems: NavItem[] = [
     to: "/hr",
     icon: IdCard,
     group: "records",
+    permission: "hr.view",
     description: "Workforce, leave, attendance and employee lifecycle",
   },
   {
@@ -207,6 +229,7 @@ export const navItems: NavItem[] = [
     to: "/payroll",
     icon: WalletCards,
     group: "accounting",
+    permission: "payroll.view",
     description: "Basic Global Payroll settings and processing",
   },
   {
@@ -214,6 +237,7 @@ export const navItems: NavItem[] = [
     to: "/reports",
     icon: BarChart3,
     group: "accounting",
+    permission: "reports.view",
     description: "Reports Centre and financial statements",
   },
   {
@@ -228,6 +252,7 @@ export const navItems: NavItem[] = [
     to: "/accountant",
     icon: Briefcase,
     group: "practice",
+    permission: "accounting.view",
     description: "Period-end checklist and review",
   },
   {
@@ -256,6 +281,7 @@ export const navItems: NavItem[] = [
     to: "/app-store",
     icon: Store,
     group: "tools",
+    permission: "appstore.view",
     description: "Integrations marketplace and connections",
   },
   {
@@ -263,6 +289,7 @@ export const navItems: NavItem[] = [
     to: "/developer",
     icon: Code2,
     group: "tools",
+    permission: "developer.manage_apps",
     description: "Public API, OAuth apps and partner publishing",
   },
   {
@@ -270,6 +297,7 @@ export const navItems: NavItem[] = [
     to: "/ai-assistant",
     icon: Sparkles,
     group: "tools",
+    permission: "ai.use",
     description: "Accounting guidance and review",
   },
   {
@@ -277,6 +305,7 @@ export const navItems: NavItem[] = [
     to: "/tax",
     icon: Percent,
     group: "accounting",
+    permission: "tax.settings",
     description: "Rates, codes and tax accounts",
   },
   {
@@ -284,6 +313,7 @@ export const navItems: NavItem[] = [
     to: "/settings",
     icon: Settings,
     group: "footer",
+    permission: "company.settings.edit",
     description: "Organisation and preferences",
   },
   {
@@ -294,3 +324,164 @@ export const navItems: NavItem[] = [
     description: "Guides and support",
   },
 ];
+
+export type GlobalNavEntry = { label: string; to: string; permission?: Permission };
+export type GlobalNavMenu = {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  permission?: Permission;
+  entries: readonly GlobalNavEntry[];
+};
+
+/** Primary horizontal navigation. Entries point only at implemented route paths. */
+export const GLOBAL_NAV_MENUS: readonly GlobalNavMenu[] = [
+  {
+    id: "home",
+    label: "Home",
+    icon: LayoutDashboard,
+    entries: [{ label: "Dashboard", to: "/" }],
+  },
+  {
+    id: "sales",
+    label: "Sales",
+    icon: ReceiptText,
+    permission: "sales.view",
+    entries: [
+      { label: "Overview", to: "/sales" },
+      { label: "Invoices", to: "/sales/invoices" },
+      { label: "Quotes", to: "/sales/quotes" },
+      { label: "Sales orders", to: "/sales/orders" },
+      { label: "Receipts", to: "/sales/receipts" },
+      { label: "Credit notes", to: "/sales/credit-notes" },
+      { label: "Recurring invoices", to: "/sales/recurring" },
+      { label: "Customers", to: "/sales/customers" },
+      { label: "Products & services", to: "/products-services", permission: "products.manage" },
+      { label: "Point of Sale", to: "/pos", permission: "pos.view" },
+    ],
+  },
+  {
+    id: "purchases",
+    label: "Purchases",
+    icon: ShoppingCart,
+    permission: "purchases.view",
+    entries: [
+      { label: "Overview", to: "/purchases" },
+      { label: "Bills", to: "/purchases/bills" },
+      { label: "Purchase orders", to: "/purchases/orders" },
+      { label: "Supplier credits", to: "/purchases/credit-notes" },
+      { label: "Recurring bills", to: "/purchases/recurring" },
+      { label: "Supplier payments", to: "/purchases/payments" },
+      { label: "Suppliers", to: "/purchases/suppliers" },
+    ],
+  },
+  {
+    id: "banking",
+    label: "Banking",
+    icon: Landmark,
+    permission: "banking.view",
+    entries: [
+      { label: "Bank accounts", to: "/banking" },
+      { label: "Transactions", to: "/banking/transactions" },
+      { label: "Reconciliation", to: "/banking/reconcile" },
+      { label: "Bank rules", to: "/banking/rules" },
+      { label: "Cash coding", to: "/banking/cash-coding" },
+      { label: "Bank transfers", to: "/banking/transfers" },
+      { label: "Receive money", to: "/banking/receive-money" },
+      { label: "Spend money", to: "/banking/spend-money" },
+    ],
+  },
+  {
+    id: "accounting",
+    label: "Accounting",
+    icon: BookOpen,
+    permission: "accounting.view",
+    entries: [
+      { label: "Accounting overview", to: "/accounting" },
+      { label: "Fixed assets", to: "/fixed-assets" },
+      { label: "Budgets", to: "/budgets" },
+      { label: "Recurring journals", to: "/recurring-journals" },
+      { label: "Accountant", to: "/accountant" },
+    ],
+  },
+  {
+    id: "reporting",
+    label: "Reporting",
+    icon: BarChart3,
+    permission: "reports.view",
+    entries: [
+      { label: "Reports centre", to: "/reports" },
+      { label: "Expense reports", to: "/expense-management/reports", permission: "expenses.view" },
+    ],
+  },
+  {
+    id: "contacts",
+    label: "Contacts",
+    icon: Users,
+    permission: "company.view",
+    entries: [
+      { label: "All contacts", to: "/contacts" },
+      { label: "Customers", to: "/sales/customers", permission: "sales.view" },
+      { label: "Suppliers", to: "/purchases/suppliers", permission: "purchases.view" },
+      { label: "Customer relationships", to: "/crm", permission: "crm.view" },
+    ],
+  },
+  {
+    id: "payroll",
+    label: "Payroll",
+    icon: WalletCards,
+    permission: "payroll.view",
+    entries: [
+      { label: "Overview", to: "/payroll" },
+      { label: "Employees", to: "/payroll/employees" },
+      { label: "Pay runs", to: "/payroll/runs" },
+      { label: "Payslips", to: "/payroll/payslips" },
+      { label: "Payments", to: "/payroll/payments" },
+      { label: "Payroll reports", to: "/payroll/reports" },
+      { label: "Payroll settings", to: "/payroll/settings" },
+      { label: "People & HR", to: "/hr", permission: "hr.view" },
+    ],
+  },
+  {
+    id: "expenses",
+    label: "Expenses",
+    icon: HandCoins,
+    permission: "expenses.view",
+    entries: [
+      { label: "Overview", to: "/expense-management" },
+      { label: "My expenses", to: "/expense-management/my-expenses" },
+      { label: "Claims", to: "/expense-management/claims" },
+      { label: "Receipts & inbox", to: "/expense-management/receipts" },
+      { label: "Approvals", to: "/expense-management/approvals" },
+      { label: "Reimbursements", to: "/expense-management/reimbursements" },
+      { label: "Mileage", to: "/expense-management/mileage" },
+    ],
+  },
+  {
+    id: "tax",
+    label: "Tax",
+    icon: Percent,
+    permission: "tax.settings",
+    entries: [{ label: "Tax workspace", to: "/tax" }],
+  },
+];
+
+/** Core modules have a primary menu; all other workspaces remain in the launcher. */
+export const LAUNCHER_NAV_ITEMS = navItems.filter(
+  (item) => !GLOBAL_NAV_MENUS.some((menu) => menu.entries.some((entry) => entry.to === item.to)),
+);
+
+/** Permission-aware view models shared by the header, sidebar and launcher. */
+export function visiblePrimaryNavigation(
+  can: (permission: Permission) => boolean,
+): GlobalNavMenu[] {
+  return GLOBAL_NAV_MENUS.flatMap((menu) => {
+    if (menu.permission && !can(menu.permission)) return [];
+    const entries = menu.entries.filter((entry) => !entry.permission || can(entry.permission));
+    return entries.length > 0 ? [{ ...menu, entries }] : [];
+  });
+}
+
+export function visibleLauncherNavigation(can: (permission: Permission) => boolean): NavItem[] {
+  return LAUNCHER_NAV_ITEMS.filter((item) => !item.permission || can(item.permission));
+}

@@ -7,7 +7,7 @@ import {
   type ComponentType,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Calculator,
   ChevronRight,
@@ -91,8 +91,7 @@ const MENU_ORDER = [
   "document_upload",
 ];
 
-export function CreateNewMenu() {
-  const { user } = useRouteContext({ from: "/_authenticated" });
+export function CreateNewMenu({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const { company } = useActiveCompany();
   const role = company?.role;
@@ -110,8 +109,8 @@ export function CreateNewMenu() {
   const flyoverDirty = useRef(false);
 
   useEffect(() => {
-    setPrefs(readCreatePrefs(window.localStorage, user.id));
-  }, [user.id]);
+    setPrefs(readCreatePrefs(window.localStorage, userId));
+  }, [userId]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -137,7 +136,7 @@ export function CreateNewMenu() {
 
   function persist(next: CreatePrefs) {
     setPrefs(next);
-    writeCreatePrefs(window.localStorage, user.id, next);
+    writeCreatePrefs(window.localStorage, userId, next);
   }
 
   function rememberSelection(action: CreateAction) {
@@ -215,15 +214,16 @@ export function CreateNewMenu() {
     <>
       <Button
         ref={buttonRef}
-        size="sm"
+        variant="ghost"
+        size="icon"
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
         aria-controls={menuId}
-        className="gap-1.5 px-3.5"
+        aria-label="Quick create"
+        title="Quick create"
         onClick={() => setMenuOpen((open) => !open)}
       >
-        <Plus className="size-4" />
-        Create
+        <Plus className="size-4" aria-hidden />
       </Button>
 
       {menuOpen ? (

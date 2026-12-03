@@ -158,33 +158,17 @@ export function GlobalSearch({ className }: { className?: string }) {
 
   return (
     <>
-      {/* Desktop: looks like the old search box, opens the palette */}
-      <button
-        type="button"
-        ref={anchorRef}
-        onClick={() => setOpen(true)}
-        aria-label={`Search (${shortcut})`}
-        aria-keyshortcuts="Control+K Meta+K"
-        className={cn(
-          "hidden h-9 w-full max-w-md items-center gap-2 rounded-md border border-input bg-background px-3 text-left text-sm text-muted-foreground shadow-xs transition-colors hover:bg-accent md:flex",
-          className,
-        )}
-      >
-        <Search className="size-4" />
-        <span className="flex-1 truncate">Search invoices, bills, contacts…</span>
-        <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[10px] font-medium">
-          {shortcut}
-        </kbd>
-      </button>
-      {/* Mobile: icon button */}
       <Button
         variant="ghost"
         size="icon"
-        className="md:hidden"
-        aria-label="Search"
+        ref={anchorRef}
+        className={cn("shrink-0", className)}
+        aria-label={`Search (${shortcut})`}
+        aria-keyshortcuts="Control+K Meta+K"
+        title={`Search (${shortcut})`}
         onClick={() => setOpen(true)}
       >
-        <Search className="size-5" aria-hidden />
+        <Search className="size-4" aria-hidden />
       </Button>
 
       <Dialog open={open} onOpenChange={(v) => (v ? setOpen(true) : close())}>

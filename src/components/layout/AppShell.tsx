@@ -1,6 +1,8 @@
 import { SettingsSurface } from "@/components/settings/SettingsSurface";
 import { parseSettingsPanel, panelLabel } from "@/lib/settings/panels";
 import { WorkspaceSettingsShortcut } from "@/components/settings/ModuleSettingsLinks";
+import { SettingsDestinationLink } from "@/components/settings/ModuleSettingsLinks";
+import { workspaceSettingsFor } from "@/lib/settings/module-navigation";
 import {
   lazy,
   Suspense,
@@ -20,21 +22,33 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
+  Ellipsis,
+  History,
+  LifeBuoy,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  Settings,
   Star,
   UserRound,
 } from "lucide-react";
-import { NAV_GROUPS, navItems, type NavItem } from "@/lib/nav";
+import {
+  GLOBAL_NAV_MENUS,
+  navItems,
+  visibleLauncherNavigation,
+  visiblePrimaryNavigation,
+  type NavItem,
+} from "@/lib/nav";
 import { activeNavItem, activeNavLabel } from "@/lib/nav-active";
+import { visiblePrimaryMenuCount } from "@/lib/navigation/primary-menu-overflow";
 import { buildBreadcrumbs } from "@/lib/breadcrumbs";
 import { cn } from "@/lib/utils";
 import { friendlyAuthError, initialsFrom } from "@/lib/auth-helpers";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveCompany } from "@/hooks/use-active-company";
+import { useCan } from "@/hooks/use-can";
 import { CompanySwitcher } from "@/components/layout/CompanySwitcher";
 import { TransactionWorkspaceNavigation } from "@/components/layout/TransactionWorkspaceNavigation";
 import { useTransactionViewport } from "@/components/layout/use-transaction-viewport";
@@ -135,59 +149,211 @@ function UserMenu({ user }: { user: User }) {
 
 function GroupedTopNavigation() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const groups = NAV_GROUPS.filter((group) => group.id !== "footer");
-  const footerItems = navItems.filter((item) => item.group === "footer");
-  const menu = (label: string, items: NavItem[]) => (
-    <DropdownMenu key={label}>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-9 shrink-0 gap-1 px-2.5">
-          {label}
-          <ChevronDown className="size-3.5" aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        className="max-h-[min(70vh,34rem)] min-w-56 overflow-y-auto"
-      >
-        <DropdownMenuLabel>{label}</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {items.map((item) => {
-          const active =
-            item.to === "/"
-              ? pathname === "/"
-              : pathname === item.to || pathname.startsWith(item.to + "/");
-          return (
-            <DropdownMenuItem key={item.to} asChild>
-              <Link
-                to={item.to}
-                {...(item.to === "/settings" ? { search: { section: "overview" } } : {})}
-                aria-current={active ? "page" : undefined}
-                className="gap-2"
-              >
-                <item.icon className="size-4" aria-hidden />
-                <span>{item.label}</span>
-              </Link>
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  const { can } = useCan();
+  const primaryMenus = visiblePrimaryNavigation(can);
+  const navRef = useRef<HTMLElement>(null);
+  const [visibleCount, setVisibleCount] = useState(0);
+  const [pinnedPaths, setPinnedPaths] = useState<string[]>([]);
+  useEffect(() => setPinnedPaths(readWorkspacePaths(NAV_PINS_KEY, NAV_MAX_PINS)), []);
+  const togglePinnedPath = (path: string) => {
+    setPinnedPaths((previous) => {
+      const updated = previous.includes(path)
+        ? previous.filter((item) => item !== path)
+        : [path, ...previous].slice(0, NAV_MAX_PINS);
+      try {
+        window.localStorage.setItem(NAV_PINS_KEY, JSON.stringify(updated));
+        window.dispatchEvent(new Event("streakbooks-navigation-pins-change"));
+      } catch {
+        /* Browser storage may be unavailable. */
+      }
+      return updated;
+    });
+  };
+  const isActive = (to: string) =>
+    to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(to + "/");
+  const menu = (item: (typeof GLOBAL_NAV_MENUS)[number]) => {
+    const { id, label, entries, icon: Icon } = item;
+    const active = entries.some((entry) => isActive(entry.to));
+    const settings = workspaceSettingsFor(entries[0]?.to ?? "");
+    return (
+      <DropdownMenu key={id}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            data-primary-menu={id}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "h-9 shrink-0 gap-1 px-2 text-[13px]",
+              active && "bg-accent/70 text-accent-foreground",
+            )}
+          >
+            <Icon className="size-3.5" aria-hidden />
+            {label}
+            <ChevronDown className="size-3.5" aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          className="max-h-[min(70vh,34rem)] min-w-56 overflow-y-auto"
+        >
+          <DropdownMenuLabel>{label}</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {entries.map((entry) => {
+            const selected = isActive(entry.to);
+            return (
+              <DropdownMenuItem key={entry.to} asChild>
+                <Link to={entry.to} aria-current={selected ? "page" : undefined} className="gap-2">
+                  <Icon className="size-4" aria-hidden />
+                  <span>{entry.label}</span>
+                </Link>
+              </DropdownMenuItem>
+            );
+          })}
+          {(() => {
+            const module = navItems.find((item) => item.to === entries[0]?.to);
+            return module ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => togglePinnedPath(module.to)}>
+                  <Star
+                    className={cn(
+                      "size-4",
+                      pinnedPaths.includes(module.to) && "fill-current text-primary",
+                    )}
+                    aria-hidden
+                  />
+                  {pinnedPaths.includes(module.to) ? "Remove from favourites" : "Add to favourites"}
+                </DropdownMenuItem>
+              </>
+            ) : null;
+          })()}
+          {settings &&
+          (!settings.destination.permission || can(settings.destination.permission)) ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <SettingsDestinationLink destination={settings.destination} className="gap-2">
+                  <Settings className="size-4" aria-hidden />
+                  <span>{settings.label}</span>
+                </SettingsDestinationLink>
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  };
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const updateVisibleMenus = () => {
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.font = "500 13px Inter, sans-serif";
+      const gap = 4;
+      const overflowWidth = 68;
+      const widths = GLOBAL_NAV_MENUS.map((item) => context.measureText(item.label).width + 55);
+      setVisibleCount(visiblePrimaryMenuCount(widths, nav.clientWidth, overflowWidth, gap));
+    };
+    const observer = new ResizeObserver(updateVisibleMenus);
+    observer.observe(nav);
+    window.addEventListener("resize", updateVisibleMenus);
+    updateVisibleMenus();
+    void document.fonts?.ready.then(updateVisibleMenus);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateVisibleMenus);
+    };
+  }, []);
 
   return (
     <nav
+      ref={navRef}
       aria-label="Main navigation"
-      className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto"
+      className="relative hidden min-w-0 flex-1 items-center gap-0.5 overflow-visible min-[600px]:flex"
     >
-      {groups.map((group) => {
-        const items = navItems.filter((item) => item.group === group.id);
-        if (!items.length) return null;
-        const label = group.label ?? "Home";
-        return menu(label, items);
-      })}
-      <FavouritesTopMenu />
-      <RecentTopMenu currentPath={pathname} />
-      {menu("More", footerItems)}
+      {primaryMenus.slice(0, visibleCount).map(menu)}
+      {visibleCount < primaryMenus.length ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="More navigation menus"
+              className="h-9 shrink-0 gap-1 px-2 text-[13px]"
+            >
+              <Ellipsis className="size-4" aria-hidden />
+              More
+              <ChevronDown className="size-3.5" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            className="max-h-[min(75vh,36rem)] w-64 overflow-y-auto"
+          >
+            <DropdownMenuLabel>More modules</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {primaryMenus.slice(visibleCount).map((item) => (
+              <div key={item.id}>
+                <DropdownMenuLabel className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <item.icon className="size-3.5" aria-hidden />
+                  {item.label}
+                </DropdownMenuLabel>
+                {item.entries.map((entry) => (
+                  <DropdownMenuItem key={entry.to} asChild>
+                    <Link
+                      to={entry.to}
+                      aria-current={isActive(entry.to) ? "page" : undefined}
+                      className="gap-2"
+                    >
+                      <item.icon className="size-4" aria-hidden />
+                      {entry.label}
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
+                {(() => {
+                  const module = navItems.find((candidate) => candidate.to === item.entries[0]?.to);
+                  return module ? (
+                    <DropdownMenuItem onSelect={() => togglePinnedPath(module.to)}>
+                      <Star
+                        className={cn(
+                          "size-4",
+                          pinnedPaths.includes(module.to) && "fill-current text-primary",
+                        )}
+                        aria-hidden
+                      />
+                      {pinnedPaths.includes(module.to)
+                        ? "Remove from favourites"
+                        : "Add to favourites"}
+                    </DropdownMenuItem>
+                  ) : null;
+                })()}
+                {(() => {
+                  const settings = workspaceSettingsFor(item.entries[0]?.to ?? "");
+                  return settings &&
+                    (!settings.destination.permission || can(settings.destination.permission)) ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild>
+                        <SettingsDestinationLink
+                          destination={settings.destination}
+                          className="gap-2"
+                        >
+                          <Settings className="size-4" aria-hidden />
+                          <span>{settings.label}</span>
+                        </SettingsDestinationLink>
+                      </DropdownMenuItem>
+                    </>
+                  ) : null;
+                })()}
+              </div>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
     </nav>
   );
 }
@@ -196,22 +362,30 @@ function NavigationLayoutSwitcher({
   value,
   onChange,
   disabled = false,
+  showLabel = false,
 }: {
   value: NavigationLayout;
   onChange: (value: NavigationLayout) => void;
   disabled?: boolean;
+  showLabel?: boolean;
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          size="icon"
+          size={showLabel ? "sm" : "icon"}
           aria-label="Change navigation layout"
           title="Navigation layout"
+          className={
+            showLabel
+              ? "w-full justify-start gap-2 px-2 pointer-coarse:h-11 pointer-coarse:min-h-11"
+              : undefined
+          }
           disabled={disabled}
         >
           <ChevronsUpDown className="size-4" aria-hidden />
+          {showLabel ? <span>Navigation layout</span> : null}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
@@ -233,6 +407,210 @@ function NavigationLayoutSwitcher({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function HeaderTools({
+  companyId,
+  userId,
+  transactionMode,
+  navigationLayout,
+  onNavigationLayoutChange,
+  navigationLayoutDisabled,
+}: {
+  companyId: string | null;
+  userId: string;
+  transactionMode: boolean;
+  navigationLayout: NavigationLayout;
+  onNavigationLayoutChange: (value: NavigationLayout) => void;
+  navigationLayoutDisabled: boolean;
+}) {
+  const currentPath = useRouterState({ select: (state) => state.location.pathname });
+  const { can } = useCan();
+  const primaryMenus = visiblePrimaryNavigation(can);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="More tools"
+          title="More tools"
+          className="shrink-0"
+        >
+          <Ellipsis className="size-4" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56 p-2">
+        <DropdownMenuLabel className="max-[1023px]:block min-[1024px]:hidden">
+          Workspace tools
+        </DropdownMenuLabel>
+        <div
+          role="group"
+          aria-label="Workspace tools"
+          className="flex flex-col items-stretch gap-1 max-[1023px]:flex min-[1024px]:hidden"
+        >
+          <DropdownMenuLabel className="max-[599px]:block min-[600px]:hidden">
+            Primary modules
+          </DropdownMenuLabel>
+          <div className="max-[599px]:block min-[600px]:hidden">
+            {primaryMenus.map((item) => (
+              <div key={item.id}>
+                <DropdownMenuLabel className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <item.icon className="size-3.5" aria-hidden />
+                  {item.label}
+                </DropdownMenuLabel>
+                {item.entries.map((entry) => (
+                  <DropdownMenuItem key={entry.to} asChild>
+                    <Link
+                      to={entry.to}
+                      aria-current={currentPath === entry.to ? "page" : undefined}
+                      className="gap-2"
+                    >
+                      <item.icon className="size-4" aria-hidden />
+                      {entry.label}
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
+                {(() => {
+                  const settings = workspaceSettingsFor(item.entries[0]?.to ?? "");
+                  return settings &&
+                    (!settings.destination.permission || can(settings.destination.permission)) ? (
+                    <DropdownMenuItem asChild>
+                      <SettingsDestinationLink destination={settings.destination} className="gap-2">
+                        <Settings className="size-4" aria-hidden />
+                        {settings.label}
+                      </SettingsDestinationLink>
+                    </DropdownMenuItem>
+                  ) : null;
+                })()}
+              </div>
+            ))}
+            <DropdownMenuSeparator />
+          </div>
+          <CalculatorPopover showLabel />
+          <AppLauncher showLabel />
+          <MessagesBell companyId={companyId} showLabel />
+          <FavouritesTopMenu showLabel />
+          <RecentTopMenu currentPath={currentPath} showLabel />
+          <NotificationBell companyId={companyId} userId={userId} />
+          {can("company.settings.edit") ? (
+            <Button asChild variant="ghost" size="sm" className="w-full justify-start gap-2 px-2">
+              <Link to="/settings" search={{ section: "overview" }}>
+                <Settings className="size-4" aria-hidden />
+                Settings
+              </Link>
+            </Button>
+          ) : null}
+          <Button asChild variant="ghost" size="sm" className="w-full justify-start gap-2 px-2">
+            <Link to="/help" search={{ q: "" }}>
+              <LifeBuoy className="size-4" aria-hidden />
+              Help & support
+            </Link>
+          </Button>
+        </div>
+        <div className="hidden max-[480px]:block">
+          <DropdownMenuSeparator />
+          <div
+            role="group"
+            aria-label="Organisation and quick actions"
+            className="flex flex-col items-stretch gap-1"
+          >
+            <CompanySwitcher compact userId={userId} transactionMode={transactionMode} />
+            <CreateNewMenu userId={userId} />
+          </div>
+        </div>
+        <DropdownMenuSeparator />
+        <NavigationLayoutSwitcher
+          value={navigationLayout}
+          onChange={onNavigationLayoutChange}
+          disabled={navigationLayoutDisabled}
+          showLabel
+        />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function DesktopWorkspaceTools({
+  companyId,
+  userId,
+  currentPath,
+}: {
+  companyId: string | null;
+  userId: string;
+  currentPath: string;
+}) {
+  const { can } = useCan();
+  return (
+    <div
+      role="group"
+      aria-label="Workspace tools"
+      className="hidden shrink-0 items-center gap-0.5 min-[1024px]:flex"
+    >
+      <CalculatorPopover />
+      <AppLauncher />
+      <MessagesBell companyId={companyId} />
+      <FavouritesTopMenu />
+      <RecentTopMenu currentPath={currentPath} />
+      <NotificationBell companyId={companyId} userId={userId} />
+      {can("company.settings.edit") ? (
+        <Button asChild variant="ghost" size="icon" className="shrink-0">
+          <Link
+            to="/settings"
+            search={{ section: "overview" }}
+            aria-label="Settings"
+            title="Settings"
+          >
+            <Settings className="size-4" aria-hidden />
+          </Link>
+        </Button>
+      ) : null}
+      <Button asChild variant="ghost" size="icon" className="shrink-0">
+        <Link to="/help" search={{ q: "" }} aria-label="Help & support" title="Help & support">
+          <LifeBuoy className="size-4" aria-hidden />
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
+function HeaderUtilityToolbar({
+  companyId,
+  user,
+  currentPath,
+  transactionMode,
+  navigationLayout,
+  onNavigationLayoutChange,
+  navigationLayoutDisabled,
+}: {
+  companyId: string | null;
+  user: User;
+  currentPath: string;
+  transactionMode: boolean;
+  navigationLayout: NavigationLayout;
+  onNavigationLayoutChange: (value: NavigationLayout) => void;
+  navigationLayoutDisabled: boolean;
+}) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-0.5 sm:gap-1">
+      <div className="max-[480px]:hidden">
+        <CreateNewMenu userId={user.id} />
+      </div>
+      <GlobalSearch />
+      <VoiceAssistant />
+      <DesktopWorkspaceTools companyId={companyId} userId={user.id} currentPath={currentPath} />
+      <ThemeToggle />
+      <HeaderTools
+        companyId={companyId}
+        userId={user.id}
+        transactionMode={transactionMode}
+        navigationLayout={navigationLayout}
+        onNavigationLayoutChange={onNavigationLayoutChange}
+        navigationLayoutDisabled={navigationLayoutDisabled}
+      />
+      <UserMenu user={user} />
+    </div>
   );
 }
 
@@ -336,21 +714,29 @@ function readWorkspacePaths(key: string, max: number): string[] {
   }
 }
 
-function FavouritesTopMenu() {
+function FavouritesTopMenu({ showLabel = false }: { showLabel?: boolean }) {
   const [paths, setPaths] = useState<string[]>([]);
   useEffect(() => {
-    setPaths(readWorkspacePaths(NAV_PINS_KEY, NAV_MAX_PINS));
+    const syncPins = () => setPaths(readWorkspacePaths(NAV_PINS_KEY, NAV_MAX_PINS));
+    syncPins();
+    window.addEventListener("streakbooks-navigation-pins-change", syncPins);
+    return () => window.removeEventListener("streakbooks-navigation-pins-change", syncPins);
   }, []);
   const items = paths
     .map((path) => navItems.find((item) => item.to === path))
     .filter((item): item is NavItem => Boolean(item));
-  if (!items.length) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-9 shrink-0 gap-1 px-2.5">
-          Favourites
-          <ChevronDown className="size-3.5" aria-hidden />
+        <Button
+          variant="ghost"
+          size={showLabel ? "sm" : "icon"}
+          aria-label="Favourites"
+          title="Favourites"
+          className={showLabel ? "w-full justify-start gap-2 px-2" : "shrink-0"}
+        >
+          <Star className="size-4" aria-hidden />
+          {showLabel ? <span>Favourites</span> : null}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -359,24 +745,36 @@ function FavouritesTopMenu() {
       >
         <DropdownMenuLabel>Favourites</DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {items.map((item) => (
-          <DropdownMenuItem key={item.to} asChild>
-            <Link
-              to={item.to}
-              {...(item.to === "/settings" ? { search: { section: "overview" } } : {})}
-              className="gap-2"
-            >
-              <Star className="size-4 fill-current text-primary" aria-hidden />
-              <span>{item.label}</span>
-            </Link>
-          </DropdownMenuItem>
-        ))}
+        {items.length === 0 ? (
+          <div className="px-2 py-3 text-sm text-muted-foreground">
+            Pin a workspace from the sidebar to keep it here.
+          </div>
+        ) : (
+          items.map((item) => (
+            <DropdownMenuItem key={item.to} asChild>
+              <Link
+                to={item.to}
+                {...(item.to === "/settings" ? { search: { section: "overview" } } : {})}
+                className="gap-2"
+              >
+                <Star className="size-4 fill-current text-primary" aria-hidden />
+                <span>{item.label}</span>
+              </Link>
+            </DropdownMenuItem>
+          ))
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-function RecentTopMenu({ currentPath }: { currentPath: string }) {
+function RecentTopMenu({
+  currentPath,
+  showLabel = false,
+}: {
+  currentPath: string;
+  showLabel?: boolean;
+}) {
   const [paths, setPaths] = useState<string[]>([]);
   useEffect(() => {
     const active = activeNavItem(currentPath)?.to;
@@ -395,13 +793,18 @@ function RecentTopMenu({ currentPath }: { currentPath: string }) {
   const items = paths
     .map((path) => navItems.find((item) => item.to === path))
     .filter((item): item is NavItem => Boolean(item));
-  if (!items.length) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-9 shrink-0 gap-1 px-2.5">
-          Recent
-          <ChevronDown className="size-3.5" aria-hidden />
+        <Button
+          variant="ghost"
+          size={showLabel ? "sm" : "icon"}
+          aria-label="Recent activity"
+          title="Recent activity"
+          className={showLabel ? "w-full justify-start gap-2 px-2" : "shrink-0"}
+        >
+          <History className="size-4" aria-hidden />
+          {showLabel ? <span>Recent</span> : null}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -410,18 +813,22 @@ function RecentTopMenu({ currentPath }: { currentPath: string }) {
       >
         <DropdownMenuLabel>Recently accessed</DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {items.map((item) => (
-          <DropdownMenuItem key={item.to} asChild>
-            <Link
-              to={item.to}
-              {...(item.to === "/settings" ? { search: { section: "overview" } } : {})}
-              className="gap-2"
-            >
-              <item.icon className="size-4" aria-hidden />
-              <span>{item.label}</span>
-            </Link>
-          </DropdownMenuItem>
-        ))}
+        {items.length === 0 ? (
+          <div className="px-2 py-3 text-sm text-muted-foreground">No recent workspaces yet.</div>
+        ) : (
+          items.map((item) => (
+            <DropdownMenuItem key={item.to} asChild>
+              <Link
+                to={item.to}
+                {...(item.to === "/settings" ? { search: { section: "overview" } } : {})}
+                className="gap-2"
+              >
+                <item.icon className="size-4" aria-hidden />
+                <span>{item.label}</span>
+              </Link>
+            </DropdownMenuItem>
+          ))
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -430,11 +837,15 @@ function RecentTopMenu({ currentPath }: { currentPath: string }) {
 function NavList({
   collapsed = false,
   onNavigate,
+  onExpand,
 }: {
   collapsed?: boolean;
   onNavigate?: () => void;
+  onExpand?: () => void;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { can } = useCan();
+  const primaryMenus = visiblePrimaryNavigation(can);
   const brandingOrigin = useRouterState({
     select: (s) => (s.location.search as Record<string, unknown>)["from"],
   });
@@ -442,10 +853,13 @@ function NavList({
   const searchId = useId();
   const [query, setQuery] = useState("");
   const [pins, setPins] = useState<string[]>([]);
-  const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  const [expandedMenus, setExpandedMenus] = useState<string[] | null>(null);
 
   useEffect(() => {
-    setPins(readWorkspacePaths(NAV_PINS_KEY, NAV_MAX_PINS));
+    const syncPins = () => setPins(readWorkspacePaths(NAV_PINS_KEY, NAV_MAX_PINS));
+    syncPins();
+    window.addEventListener("streakbooks-navigation-pins-change", syncPins);
+    return () => window.removeEventListener("streakbooks-navigation-pins-change", syncPins);
   }, []);
 
   function togglePin(path: string) {
@@ -455,6 +869,7 @@ function NavList({
         : [path, ...previous].slice(0, NAV_MAX_PINS);
       try {
         window.localStorage.setItem(NAV_PINS_KEY, JSON.stringify(updated));
+        window.dispatchEvent(new Event("streakbooks-navigation-pins-change"));
       } catch {
         /* browser storage unavailable */
       }
@@ -465,9 +880,16 @@ function NavList({
   const search = query.trim().toLocaleLowerCase();
   const matches = (item: NavItem) =>
     !search || (item.label + " " + item.description).toLocaleLowerCase().includes(search);
-  const main = NAV_GROUPS.filter((g) => g.id !== "footer");
-  const footer = NAV_GROUPS.filter((g) => g.id === "footer");
-  const byPath = (path: string) => navItems.find((item) => item.to === path);
+  const matchesEntry = (label: string) => !search || label.toLocaleLowerCase().includes(search);
+  const visibleWorkspaces = visibleLauncherNavigation(can);
+  const otherWorkspaceMatches = search ? visibleWorkspaces.filter(matches) : [];
+  const routeActive = (path: string) =>
+    path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(path + "/");
+  const activeMenuIds = primaryMenus
+    .filter((menu) => menu.entries.some((entry) => routeActive(entry.to)))
+    .map((menu) => menu.id);
+  const byPath = (path: string) =>
+    navItems.find((item) => item.to === path && (!item.permission || can(item.permission)));
   const shortcutItems = (paths: string[]) =>
     paths.map(byPath).filter((item): item is NavItem => Boolean(item && matches(item)));
   const makeLink = (item: NavItem) => (
@@ -481,49 +903,130 @@ function NavList({
       onTogglePin={togglePin}
     />
   );
-  const renderGroup = (g: (typeof NAV_GROUPS)[number], index: number) => {
-    const items = navItems.filter(
-      (n) =>
-        n.group === g.id && matches(n) && (collapsed || !pins.includes(n.to) || Boolean(search)),
-    );
-    if (items.length === 0) return null;
-    const headingId = "nav-group-" + g.id;
-    const isClosed = !search && closedGroups.includes(g.id);
+  const renderMenu = (menu: (typeof GLOBAL_NAV_MENUS)[number], index: number) => {
+    const entries = menu.entries.filter((entry) => matchesEntry(entry.label));
+    if (entries.length === 0) return null;
+    const headingId = "nav-menu-" + menu.id;
+    const active = menu.entries.some((entry) => routeActive(entry.to));
+    const settings = workspaceSettingsFor(menu.entries[0]?.to ?? "");
+    const expanded =
+      !collapsed &&
+      (search
+        ? entries.length > 0
+        : expandedMenus === null
+          ? active
+          : expandedMenus.includes(menu.id));
     return (
       <div
-        key={g.id}
+        key={menu.id}
         role="group"
-        {...(g.label ? { "aria-labelledby": headingId } : {})}
-        className={cn(index > 0 && "mt-3")}
+        aria-labelledby={headingId}
+        className={cn(index > 0 && "mt-1")}
       >
-        {g.label ? (
-          collapsed ? (
-            <div className="mx-3 mb-1.5 border-t border-sidebar-border" aria-hidden />
+        <button
+          id={headingId}
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={headingId + "-items"}
+          onClick={() => {
+            if (collapsed) {
+              onExpand?.();
+              setExpandedMenus([...activeMenuIds, menu.id]);
+              return;
+            }
+            setExpandedMenus((previous) => {
+              const current = previous ?? activeMenuIds;
+              return current.includes(menu.id)
+                ? current.filter((id) => id !== menu.id)
+                : [...current, menu.id];
+            });
+          }}
+          className={cn(
+            "flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-sidebar-foreground outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11",
+            active && "bg-sidebar-accent/80 text-sidebar-accent-foreground",
+            collapsed && "justify-center px-0",
+          )}
+          title={collapsed ? menu.label : undefined}
+        >
+          <menu.icon className="size-4 shrink-0" aria-hidden />
+          {collapsed ? null : <span className="min-w-0 flex-1 truncate">{menu.label}</span>}
+          {collapsed ? null : expanded ? (
+            <ChevronDown className="size-3.5 shrink-0" aria-hidden />
           ) : (
-            <button
-              id={headingId}
-              type="button"
-              aria-expanded={!isClosed}
-              aria-controls={headingId + "-items"}
-              onClick={() =>
-                setClosedGroups((previous) =>
-                  previous.includes(g.id)
-                    ? previous.filter((id) => id !== g.id)
-                    : [...previous, g.id],
-                )
-              }
-              className="mb-1 flex w-full items-center justify-between rounded-md px-3 py-1 text-left text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/65 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-            >
-              {g.label}
-              {isClosed ? <ChevronRight className="size-3" /> : <ChevronDown className="size-3" />}
-            </button>
-          )
-        ) : null}
+            <ChevronRight className="size-3.5 shrink-0" aria-hidden />
+          )}
+        </button>
         <div
           id={headingId + "-items"}
-          className={cn("space-y-0.5", isClosed && !collapsed && "hidden")}
+          className={cn("space-y-0.5 pl-5 pt-0.5", !expanded && "hidden")}
         >
-          {items.map(makeLink)}
+          {entries.map((entry) => {
+            const selected = routeActive(entry.to);
+            const module = navItems.find((item) => item.to === entry.to);
+            return (
+              <div key={entry.to} className="group/nav flex items-center gap-1 rounded-md">
+                <Link
+                  to={entry.to}
+                  onClick={(event) => {
+                    if (
+                      event.button === 0 &&
+                      !event.ctrlKey &&
+                      !event.metaKey &&
+                      !event.shiftKey &&
+                      !event.altKey
+                    )
+                      onNavigate?.();
+                  }}
+                  aria-current={selected ? "page" : undefined}
+                  data-active={selected ? "true" : undefined}
+                  className={cn(
+                    "flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11",
+                    selected && "bg-sidebar-accent text-sidebar-accent-foreground font-medium",
+                  )}
+                >
+                  <menu.icon className="size-3.5 shrink-0 opacity-70" aria-hidden />
+                  <span className="truncate">{entry.label}</span>
+                </Link>
+                {module ? (
+                  <button
+                    type="button"
+                    onClick={() => togglePin(module.to)}
+                    aria-label={(pins.includes(module.to) ? "Unpin " : "Pin ") + module.label}
+                    aria-pressed={pins.includes(module.to)}
+                    title={
+                      pins.includes(module.to) ? "Remove from favourites" : "Add to favourites"
+                    }
+                    className={cn(
+                      "grid size-8 shrink-0 place-items-center rounded-md text-sidebar-foreground/65 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:size-11",
+                      pins.includes(module.to)
+                        ? "text-sidebar-primary"
+                        : "opacity-70 lg:opacity-0 lg:group-hover/nav:opacity-100 lg:focus:opacity-100",
+                    )}
+                  >
+                    <Star
+                      className={cn("size-3.5", pins.includes(module.to) && "fill-current")}
+                      aria-hidden
+                    />
+                  </button>
+                ) : null}
+              </div>
+            );
+          })}
+          {settings &&
+          !search &&
+          (!settings.destination.permission || can(settings.destination.permission)) ? (
+            <div className="mt-1 border-t border-sidebar-border pt-1">
+              <SettingsDestinationLink
+                destination={settings.destination}
+                ariaLabel={settings.label}
+                className="flex min-h-9 items-center gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground/80 outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11"
+              >
+                <Settings className="size-3.5 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{settings.label}</span>
+                <Settings className="size-3.5 shrink-0 opacity-65" aria-hidden />
+              </SettingsDestinationLink>
+            </div>
+          ) : null}
         </div>
       </div>
     );
@@ -559,14 +1062,37 @@ function NavList({
               <div className="space-y-0.5">{pinnedItems.map(makeLink)}</div>
             </div>
           ) : null}
-          {main.map(renderGroup)}
-          {search && !navItems.some(matches) ? (
+          {primaryMenus.map(renderMenu)}
+          {otherWorkspaceMatches.length > 0 ? (
+            <div
+              role="group"
+              aria-label="Other workspaces"
+              className="mt-3 border-t border-sidebar-border pt-2"
+            >
+              <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/65">
+                Other workspaces
+              </div>
+              {otherWorkspaceMatches.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  aria-current={item.to === activeTo ? "page" : undefined}
+                  className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-sidebar-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                >
+                  <item.icon className="size-4 shrink-0" aria-hidden />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              ))}
+            </div>
+          ) : null}
+          {search &&
+          !primaryMenus.some((menu) => menu.entries.some((entry) => matchesEntry(entry.label))) &&
+          otherWorkspaceMatches.length === 0 ? (
             <p role="status" className="px-3 py-4 text-sm text-sidebar-foreground/70">
               No matching workspace
             </p>
           ) : null}
         </div>
-        <div className="mt-2 border-t border-sidebar-border pt-3">{footer.map(renderGroup)}</div>
       </nav>
     </TooltipProvider>
   );
@@ -690,6 +1216,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
   const unsavedTransactionDialog = useWorkspaceDirtyGuard(mainRef, transactionMode);
   const previousPath = useRef(pathname);
   const { company, isPending } = useActiveCompany();
+  const { can } = useCan();
   const queryClient = useQueryClient();
   const fetchAppearance = useServerFn(getPersonalAppearancePreferences);
   const saveAppearance = useServerFn(savePersonalAppearancePreferences);
@@ -770,6 +1297,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
           "--lb-sidebar-current-width": collapsed
             ? "var(--lb-sidebar-width-collapsed)"
             : "var(--lb-sidebar-width)",
+          ...(configurableTopLayout ? { "--lb-header-height": "5.5rem" } : {}),
         } as CSSProperties
       }
     >
@@ -805,7 +1333,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
             )}
           </Button>
         </div>
-        <NavList collapsed={collapsed} />
+        <NavList collapsed={collapsed} onExpand={() => setCollapsed(false)} />
         <SidebarFooter isDemo={isDemo} collapsed={collapsed} />
       </aside>
 
@@ -822,68 +1350,94 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
         <header
           data-workspace-mode={workspaceMode}
           className={cn(
-            "lb-workspace-topbar sticky top-0 z-30 flex min-h-[var(--lb-header-height)] flex-wrap items-center gap-1 border-b border-border/80 bg-card/95 px-3 py-2 print:hidden sm:flex-nowrap sm:gap-2 md:px-6",
-            transactionMode && "gap-2 px-3 sm:px-4 lg:px-6",
+            "lb-workspace-topbar sticky top-0 z-30 flex h-[var(--lb-header-height)] min-h-[var(--lb-header-height)] flex-nowrap items-center gap-1 overflow-visible border-b border-border/80 bg-card/95 px-2 py-0 print:hidden sm:gap-1.5 sm:px-3 lg:px-5",
+            configurableTopLayout &&
+              "h-auto min-h-0 flex-col items-stretch gap-0 px-2 py-1 sm:px-3 lg:px-5",
+            transactionMode && "gap-1 px-2 sm:px-3 lg:px-5",
           )}
         >
-          {transactionMode ? (
-            <>
-              <TransactionWorkspaceNavigation />
-              <CompanySwitcher compact />
-            </>
-          ) : null}
           {configurableTopLayout ? (
             <>
-              <StreakBooksBrand toHome />
-              <CompanySwitcher compact />
-              <GroupedTopNavigation />
-            </>
-          ) : null}
-
-          {!transactionMode && !configurableTopLayout ? (
-            <>
-              <Sheet open={open} onOpenChange={setOpen}>
-                <SheetTrigger asChild>
-                  <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu">
-                    <Menu className="size-5" />
-                  </Button>
-                </SheetTrigger>
-                <SheetContent
-                  side="left"
-                  className="lb-premium-sidebar w-72 border-0 bg-sidebar p-0"
-                >
-                  <SheetTitle className="sr-only">Navigation</SheetTitle>
-                  <div className="flex h-full flex-col pt-4">
-                    <NavList onNavigate={() => setOpen(false)} />
-                    <SidebarFooter isDemo={isDemo} />
-                  </div>
-                </SheetContent>
-              </Sheet>
-              <div className="flex min-w-0 shrink items-center gap-2">
-                <StreakBooksBrand toHome />
-                <CompanySwitcher compact />
+              <div className="flex min-h-10 w-full min-w-0 flex-nowrap items-center gap-1 sm:gap-2">
+                <StreakBooksBrand toHome className="max-[480px]:hidden max-[640px]:max-w-[112px]" />
+                <StreakBooksBrand toHome collapsed className="hidden max-[480px]:inline-flex" />
+                <div className="min-w-0 max-w-[min(14rem,20vw)] shrink max-[480px]:hidden">
+                  <CompanySwitcher compact userId={user.id} transactionMode={transactionMode} />
+                </div>
+                <HeaderUtilityToolbar
+                  companyId={company?.id ?? null}
+                  user={user}
+                  currentPath={pathname}
+                  transactionMode={transactionMode}
+                  navigationLayout={navigationLayout}
+                  onNavigationLayoutChange={changeNavigationLayout}
+                  navigationLayoutDisabled={
+                    !appearanceQuery.isSuccess || navigationLayoutMutation.isPending
+                  }
+                />
+              </div>
+              <div className="mt-1 hidden w-full min-w-0 items-center justify-center border-t border-border/70 pt-1 min-[600px]:flex">
+                <GroupedTopNavigation />
               </div>
             </>
-          ) : null}
-
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1 sm:gap-2">
-            <div className="min-w-0 md:w-36 xl:w-56">
-              <GlobalSearch />
-            </div>
-            <VoiceAssistant />
-            <CalculatorPopover />
-            <AppLauncher />
-            <MessagesBell companyId={company?.id ?? null} />
-            <NotificationBell companyId={company?.id ?? null} userId={user.id} />
-            <CreateNewMenu />
-            <NavigationLayoutSwitcher
-              value={navigationLayout}
-              onChange={changeNavigationLayout}
-              disabled={!appearanceQuery.isSuccess || navigationLayoutMutation.isPending}
-            />
-            <ThemeToggle />
-            <UserMenu user={user} />
-          </div>
+          ) : (
+            <>
+              {transactionMode ? (
+                <>
+                  <TransactionWorkspaceNavigation />
+                  <div className="min-w-0 max-w-[min(14rem,20vw)] shrink max-[480px]:hidden">
+                    <CompanySwitcher compact userId={user.id} transactionMode={transactionMode} />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Sheet open={open} onOpenChange={setOpen}>
+                    <SheetTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="lg:hidden"
+                        aria-label="Open menu"
+                      >
+                        <Menu className="size-5" />
+                      </Button>
+                    </SheetTrigger>
+                    <SheetContent
+                      side="left"
+                      className="lb-premium-sidebar w-72 border-0 bg-sidebar p-0"
+                    >
+                      <SheetTitle className="sr-only">Navigation</SheetTitle>
+                      <div className="flex h-full flex-col pt-4">
+                        <NavList onNavigate={() => setOpen(false)} />
+                        <SidebarFooter isDemo={isDemo} />
+                      </div>
+                    </SheetContent>
+                  </Sheet>
+                  <div className="flex min-w-0 shrink items-center gap-2">
+                    <StreakBooksBrand
+                      toHome
+                      className="max-[480px]:hidden max-[640px]:max-w-[112px]"
+                    />
+                    <StreakBooksBrand toHome collapsed className="hidden max-[480px]:inline-flex" />
+                    <div className="max-[480px]:hidden">
+                      <CompanySwitcher compact userId={user.id} transactionMode={transactionMode} />
+                    </div>
+                  </div>
+                </>
+              )}
+              <HeaderUtilityToolbar
+                companyId={company?.id ?? null}
+                user={user}
+                currentPath={pathname}
+                transactionMode={transactionMode}
+                navigationLayout={navigationLayout}
+                onNavigationLayoutChange={changeNavigationLayout}
+                navigationLayoutDisabled={
+                  !appearanceQuery.isSuccess || navigationLayoutMutation.isPending
+                }
+              />
+            </>
+          )}
         </header>
 
         <Breadcrumbs fullBleed={!transactionMode && !configurableTopLayout} />
@@ -900,13 +1454,15 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
               <span className="text-foreground">
                 Sample data · Your live organisations are separate.
               </span>
-              <Link
-                to="/settings"
-                search={{ section: "demo" }}
-                className="ml-auto rounded-sm text-sm font-medium underline underline-offset-4"
-              >
-                Manage demo
-              </Link>
+              {can("demo.reset") ? (
+                <Link
+                  to="/settings"
+                  search={{ section: "demo" }}
+                  className="ml-auto rounded-sm text-sm font-medium underline underline-offset-4"
+                >
+                  Manage demo
+                </Link>
+              ) : null}
             </div>
           </div>
         ) : null}

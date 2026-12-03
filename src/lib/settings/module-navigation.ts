@@ -1,10 +1,14 @@
 import type { SettingsPanelId } from "./panels";
 import type { SettingsCategory } from "./registry";
+import type { Permission } from "@/lib/permissions";
 export type SettingsDestination = {
   panel?: SettingsPanelId | undefined;
   to: string;
   section?: SettingsCategory | undefined;
   from?: "sales" | "purchases" | undefined;
+  search?: Record<string, unknown> | undefined;
+  /** UI visibility hint; the linked route and its server functions enforce authorization. */
+  permission?: Permission | undefined;
 };
 export type SettingsLink = SettingsDestination & { label: string; description: string };
 /** Navigation only: every destination reuses an existing settings or setup screen. */
@@ -136,85 +140,177 @@ export const WORKSPACE_SETTINGS: Array<{
   pinned?: boolean | undefined;
   rootHasSettingsLink?: boolean | undefined;
 }> = [
+  // Keep contextual settings destinations in one place so every navigation layout can render
+  // the same final settings shortcut for a workspace.
+  {
+    prefix: "/expense-management",
+    label: "Expenses settings",
+    destination: { to: "/expense-management/settings", permission: "expenses.admin" },
+  },
+  {
+    prefix: "/crm",
+    label: "CRM settings",
+    destination: { to: "/crm/settings", permission: "crm.admin" },
+  },
+  {
+    prefix: "/property-management",
+    label: "Property management settings",
+    destination: { to: "/property-management/settings", permission: "property.settings.manage" },
+  },
+  {
+    prefix: "/nonprofit",
+    label: "Nonprofit settings",
+    destination: { to: "/nonprofit/settings", permission: "nonprofit.admin" },
+  },
+  {
+    prefix: "/education",
+    label: "Education settings",
+    destination: {
+      to: "/education",
+      search: { section: "settings" },
+      permission: "education.settings.manage",
+    },
+  },
+  {
+    prefix: "/real-estate",
+    label: "Real Estate settings",
+    destination: { to: "/real-estate/settings", permission: "realestate.admin" },
+  },
+  {
+    prefix: "/gym",
+    label: "Gym & Fitness settings",
+    destination: { to: "/gym/settings", permission: "gym.admin" },
+  },
+  {
+    prefix: "/hr",
+    label: "People & HR settings",
+    destination: { to: "/hr/settings", permission: "hr.settings.edit" },
+  },
+  {
+    prefix: "/pos",
+    label: "Point of Sale settings",
+    destination: { to: "/pos/registers", permission: "pos.settings.manage" },
+  },
   {
     prefix: "/sales",
     label: "Sales settings",
-    destination: { to: "/sales/settings" },
+    destination: { to: "/sales/settings", permission: "company.settings.edit" },
     pinned: true,
   },
   {
     prefix: "/purchases",
     label: "Purchases settings",
-    destination: { to: "/purchases/settings" },
+    destination: { to: "/purchases/settings", permission: "company.settings.edit" },
     pinned: true,
   },
   {
     prefix: "/banking",
     label: "Banking settings",
-    destination: { to: "/settings", section: "banking" },
+    destination: { to: "/settings", section: "banking", permission: "company.settings.edit" },
     pinned: true,
   },
   {
     prefix: "/contacts",
     label: "Contacts settings",
     rootHasSettingsLink: true,
-    destination: { to: "/contacts/settings" },
+    destination: { to: "/contacts/settings", permission: "company.settings.edit" },
   },
   {
     prefix: "/accounting",
     label: "Accounting settings",
-    destination: { to: "/settings", section: "accounting" },
+    destination: { to: "/settings", section: "accounting", permission: "company.settings.edit" },
   },
   {
     prefix: "/products-services",
     label: "Product settings",
-    destination: { to: "/settings", section: "products" },
+    destination: { to: "/settings", section: "products", permission: "company.settings.edit" },
   },
   {
     prefix: "/reports",
     label: "Report settings",
-    destination: { to: "/settings", section: "reports" },
+    destination: { to: "/settings", section: "reports", permission: "company.settings.edit" },
   },
   {
     prefix: "/budgets",
     label: "Report settings",
-    destination: { to: "/settings", section: "reports" },
+    destination: { to: "/settings", section: "reports", permission: "company.settings.edit" },
   },
-  { prefix: "/tax", label: "Tax settings", destination: { to: "/settings", section: "tax" } },
+  {
+    prefix: "/tax",
+    label: "Tax settings",
+    destination: { to: "/settings", section: "tax", permission: "tax.settings" },
+  },
   {
     prefix: "/projects",
     label: "Tracking & project settings",
-    destination: { to: "/settings", section: "dimensions" },
+    destination: { to: "/settings", section: "dimensions", permission: "company.settings.edit" },
   },
   {
     prefix: "/files",
     label: "Document settings",
-    destination: { to: "/settings", section: "documents" },
+    destination: { to: "/settings", section: "documents", permission: "company.settings.edit" },
+  },
+  {
+    prefix: "/notifications",
+    label: "Notification settings",
+    destination: {
+      to: "/settings",
+      section: "notifications",
+      permission: "company.settings.edit",
+    },
+  },
+  {
+    prefix: "/messages",
+    label: "Messaging settings",
+    destination: { to: "/messages/settings", permission: "messaging.manage_settings" },
+  },
+  {
+    prefix: "/app-store",
+    label: "Integration settings",
+    destination: {
+      to: "/settings",
+      section: "integrations",
+      permission: "appstore.manage_connections",
+    },
+  },
+  {
+    prefix: "/developer",
+    label: "API & integration settings",
+    destination: {
+      to: "/settings",
+      section: "integrations",
+      permission: "developer.manage_apps",
+    },
+  },
+  {
+    prefix: "/advisors-admin",
+    label: "Firm management settings",
+    destination: { to: "/advisors-admin/settings/services-pricing" },
   },
   {
     prefix: "/fixed-assets",
     label: "Accounting settings",
-    destination: { to: "/settings", section: "accounting" },
+    destination: { to: "/settings", section: "accounting", permission: "company.settings.edit" },
   },
   {
     prefix: "/payroll",
     label: "Payroll settings",
-    destination: { to: "/settings", section: "payroll" },
+    destination: { to: "/payroll/settings", permission: "payroll.settings.edit" },
   },
   {
     prefix: "/accountant",
     label: "Accounting settings",
-    destination: { to: "/settings", section: "accounting" },
+    destination: { to: "/settings", section: "accounting", permission: "company.settings.edit" },
   },
   {
     prefix: "/firm",
     label: "Organisation access settings",
-    destination: { to: "/settings", section: "users" },
+    destination: { to: "/settings", section: "users", permission: "company.settings.edit" },
   },
   {
     prefix: "/ai-assistant",
     label: "Automation settings",
-    destination: { to: "/settings", section: "automation" },
+    destination: { to: "/settings", section: "automation", permission: "company.settings.edit" },
   },
 ];
 export function workspaceSettingsFor(pathname: string) {

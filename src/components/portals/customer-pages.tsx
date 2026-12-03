@@ -32,6 +32,7 @@ import {
   uploadPortalFile,
 } from "@/lib/portals/portals.functions";
 import {
+  listPortalMessagingDiscussion,
   portalOpenInvoiceDiscussion,
   portalSendMessagingMessage,
 } from "@/lib/messaging/messaging.functions";
@@ -664,15 +665,28 @@ export function PortalMessages({ conversationId }: { conversationId?: string }) 
   const current = portal.current;
   const qc = useQueryClient();
   const fetchMessages = useServerFn(listPortalMessages);
+  const fetchDiscussionMessages = useServerFn(listPortalMessagingDiscussion);
   const sendMessage = useServerFn(postPortalMessage);
   const sendUnified = useServerFn(portalSendMessagingMessage);
   const [body, setBody] = useState("");
-  const query = useQuery({
+  const legacyMessages = useQuery({
     queryKey: ["portal-messages", current?.membership_id],
-    enabled: Boolean(current),
+    enabled: Boolean(current && !conversationId),
     queryFn: () =>
       fetchMessages({ data: { membershipId: current!.membership_id } }) as Promise<Row[]>,
   });
+  const discussionMessages = useQuery({
+    queryKey: ["portal-messaging-thread", current?.membership_id, conversationId],
+    enabled: Boolean(current && conversationId),
+    queryFn: () =>
+      fetchDiscussionMessages({
+        data: { membershipId: current!.membership_id, conversationId: conversationId! },
+      }) as Promise<Row[]>,
+  });
+  const activeMessages = conversationId ? discussionMessages : legacyMessages;
+  const activeMessagesKey = conversationId
+    ? ["portal-messaging-thread", current?.membership_id, conversationId]
+    : ["portal-messages", current?.membership_id];
   const send = useMutation({
     mutationFn: async () => {
       if (conversationId) {
@@ -689,12 +703,16 @@ export function PortalMessages({ conversationId }: { conversationId?: string }) 
     },
     onSuccess: async () => {
       setBody("");
-      await qc.invalidateQueries({ queryKey: ["portal-messages", current?.membership_id] });
+      await qc.invalidateQueries({ queryKey: activeMessagesKey });
       toast.success(conversationId ? "Message sent to the business" : "Message sent");
     },
     onError: (error) => toast.error(friendlyAuthError(error)),
   });
   if (!current) return <LoadingState />;
+  if (activeMessages.isPending) return <LoadingState />;
+  if (activeMessages.isError) return <QueryErrorState queries={[activeMessages]} />;
+  if (!activeMessages.isSuccess) return <LoadingState />;
+  const messages = (activeMessages.data ?? []) as Row[];
   return (
     <div className="space-y-4">
       {conversationId ? (
@@ -702,50 +720,48 @@ export function PortalMessages({ conversationId }: { conversationId?: string }) 
           You are messaging about an authorised record. Internal staff notes are never shown here.
         </p>
       ) : null}
-      {query.isPending ? (
-        <LoadingState />
-      ) : query.isError ? (
-        <QueryErrorState queries={[query]} />
-      ) : query.isSuccess ? (
-        <ul className="space-y-2">
-          {(query.data ?? []).length === 0 ? (
-            <li className="rounded-md border border-dashed border-border px-3 py-6 text-sm text-muted-foreground">
-              No messages yet.
-            </li>
-          ) : null}
-          {(query.data ?? []).map((message) => (
-            <li
-              key={String(message["id"])}
-              className="rounded-md border border-border px-3 py-2 text-sm"
-            >
-              <p className="text-xs text-muted-foreground">{String(message["author_role"])}</p>
-              <p>{String(message["body"])}</p>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {query.isError ? null : (
-        <form
-          className="space-y-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            send.mutate();
-          }}
-        >
-          <Label htmlFor="portal-message">Message</Label>
-          <Textarea
-            id="portal-message"
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
-          />
-          <Button
-            type="submit"
-            disabled={send.isPending || !body.trim() || !query.isSuccess || query.isError}
+      <ul className="space-y-2">
+        {messages.length === 0 ? (
+          <li className="rounded-md border border-dashed border-border px-3 py-6 text-sm text-muted-foreground">
+            No messages yet.
+          </li>
+        ) : null}
+        {messages.map((message) => (
+          <li
+            key={String(message["id"])}
+            className="rounded-md border border-border px-3 py-2 text-sm"
           >
-            {send.isPending ? "Sending…" : "Send"}
-          </Button>
-        </form>
-      )}
+            <p className="text-xs text-muted-foreground">
+              {message["author_kind"]
+                ? ["portal_customer", "portal_vendor"].includes(String(message["author_kind"]))
+                  ? "You"
+                  : "Business"
+                : String(message["author_role"] ?? "Business")}
+            </p>
+            <p>{message["is_redacted"] ? "Message removed" : String(message["body"] ?? "")}</p>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="space-y-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          send.mutate();
+        }}
+      >
+        <Label htmlFor="portal-message">Message</Label>
+        <Textarea
+          id="portal-message"
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+        />
+        <Button
+          type="submit"
+          disabled={send.isPending || !body.trim() || !activeMessages.isSuccess}
+        >
+          {send.isPending ? "Sending…" : "Send"}
+        </Button>
+      </form>
     </div>
   );
 }

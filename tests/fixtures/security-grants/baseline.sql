@@ -22,6 +22,11 @@ CREATE FUNCTION public.messaging_next_seq(_conversation_id uuid) RETURNS bigint 
 CREATE FUNCTION public.next_journal_number(_company_id uuid) RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path = 'public' AS $$ BEGIN RETURN 1; END $$;
 CREATE FUNCTION public.payroll_seed_default_components(_company_id uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = 'public' AS $$ BEGIN RETURN; END $$;
 
+-- Live functions covered by 20261203130000_security_definer_execute_hardening.sql.
+CREATE FUNCTION public.document_internal_notes_before_insert() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = 'public' AS $$ BEGIN RETURN NEW; END $$;
+CREATE FUNCTION public.list_company_app_install_requests(_company_id uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = 'public' AS $$ SELECT '[]'::jsonb $$;
+CREATE FUNCTION public.realestate_internal_status_allowed(_from text, _to text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT (_from, _to) IN (('planned', 'available')) $$;
+
 -- Stand-in for an existing definer caller such as messaging_send_message (owned by postgres).
 CREATE FUNCTION public.fixture_definer_caller(_company_id uuid) RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path = 'public' AS $$
 BEGIN

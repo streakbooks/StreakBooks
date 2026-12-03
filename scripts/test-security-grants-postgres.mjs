@@ -64,9 +64,14 @@ try {
   const migration = read("supabase/migrations/20261130120000_revoke_internal_definer_execute.sql");
   psql(migration);
   psql(migration);
+  const hygieneMigration = read(
+    "supabase/migrations/20261203130000_security_definer_execute_hardening.sql",
+  );
+  psql(hygieneMigration);
+  psql(hygieneMigration);
   const run = spawnSync("docker", dockerArgs(psqlArgs), {
     env,
-    input: read("tests/integration/security-internal-definer-grants.sql"),
+    input: `${read("tests/integration/security-internal-definer-grants.sql")}\n${read("tests/integration/security-definer-hygiene.sql")}`,
     encoding: "utf8",
   });
   const passes = (run.stderr.match(/NOTICE:\s+PASS /g) ?? []).length;
@@ -75,9 +80,20 @@ try {
     console.error(`security-internal-definer-grants.sql: FAILED after ${passes} passing checks`);
     console.error(run.stderr);
   } else {
-    console.log(
-      `security-internal-definer-grants.sql: ${passes} checks passed (migration applied twice)`,
-    );
+    console.log(`security grant suites: ${passes} checks passed (migrations applied twice)`);
+    psql(read("tests/fixtures/security-grants/rollback-security-definer-hygiene.sql"));
+    psql(hygieneMigration);
+    const replay = spawnSync("docker", dockerArgs(psqlArgs), {
+      env,
+      input: read("tests/integration/security-definer-hygiene.sql"),
+      encoding: "utf8",
+    });
+    const replayPasses = (replay.stderr.match(/NOTICE:\s+PASS /g) ?? []).length;
+    if (replay.status !== 0)
+      throw new Error(
+        `security hygiene reapply failed after ${replayPasses} checks: ${replay.stderr}`,
+      );
+    console.log(`security hygiene rollback/reapply passed (${replayPasses} checks)`);
   }
 } catch (error) {
   failed = true;

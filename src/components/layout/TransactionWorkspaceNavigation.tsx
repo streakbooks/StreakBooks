@@ -28,7 +28,7 @@ export function TransactionWorkspaceNavigation() {
 
   return (
     <>
-      <nav aria-label="Transaction modules" className="hidden min-w-0 items-center gap-1 xl:flex">
+      <nav aria-label="Transaction modules" className="hidden min-w-0 items-center gap-1 2xl:flex">
         {modules.map((item) => (
           <Link
             key={item.to}
@@ -49,7 +49,7 @@ export function TransactionWorkspaceNavigation() {
           </Link>
         ))}
       </nav>
-      <div className="xl:hidden">
+      <div className="2xl:hidden">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

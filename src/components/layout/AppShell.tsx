@@ -592,7 +592,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
         <header
           data-workspace-mode={workspaceMode}
           className={cn(
-            "lb-workspace-topbar sticky top-0 z-30 flex min-h-[var(--lb-header-height)] min-w-0 flex-wrap items-center gap-1 border-b border-border/80 bg-card/95 px-3 py-2 print:hidden sm:flex-nowrap sm:gap-2 md:px-6",
+            "lb-workspace-topbar sticky top-0 z-30 flex min-h-[var(--lb-header-height)] min-w-0 flex-wrap items-center gap-1 border-b border-border/80 bg-card/95 px-3 py-2 print:hidden sm:gap-2 2xl:flex-nowrap md:px-6",
             transactionMode && "gap-2 px-3 sm:px-4 lg:px-6",
             !transactionMode && "lg:-ml-[var(--lb-sidebar-current-width)]",
           )}
@@ -627,7 +627,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
           <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-0">
             <div className="truncate text-sm font-semibold md:hidden">{title}</div>
             <div className="flex min-w-0 items-center gap-4">
-              <GlobalSearch className="lg:ml-auto lg:max-w-sm" />
+              <GlobalSearch className="lg:ml-auto lg:max-w-64" />
             </div>
           </div>
 

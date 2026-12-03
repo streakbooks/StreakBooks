@@ -151,7 +151,7 @@ export function CompanySwitcher({
           className={cn(
             "mx-3 mb-3 flex min-h-11 items-center gap-2.5 rounded-md border border-sidebar-border bg-sidebar-accent/40 p-1.5 text-left text-sidebar-accent-foreground outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring",
             compact &&
-              "mx-0 mb-0 h-10 max-w-[min(14rem,calc(100vw-11rem))] border-border bg-background text-foreground hover:bg-accent focus-visible:ring-ring",
+              "mx-0 mb-0 h-10 max-w-[min(11rem,calc(100vw-11rem))] border-border bg-background text-foreground hover:bg-accent focus-visible:ring-ring",
             collapsed && "mx-auto w-11 justify-center",
           )}
         >

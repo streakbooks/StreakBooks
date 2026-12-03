@@ -404,7 +404,10 @@ function RecentTopMenu({ currentPath }: { currentPath: string }) {
           <ChevronDown className="size-3.5" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-[min(70vh,34rem)] min-w-56 overflow-y-auto">
+      <DropdownMenuContent
+        align="start"
+        className="max-h-[min(70vh,34rem)] min-w-56 overflow-y-auto"
+      >
         <DropdownMenuLabel>Recently accessed</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {items.map((item) => (
@@ -839,20 +842,29 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
           ) : null}
 
           {!transactionMode && !configurableTopLayout ? (
-            <Sheet open={open} onOpenChange={setOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu">
-                  <Menu className="size-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="lb-premium-sidebar w-72 border-0 bg-sidebar p-0">
-                <SheetTitle className="sr-only">Navigation</SheetTitle>
-                <div className="flex h-full flex-col pt-4">
-                  <NavList onNavigate={() => setOpen(false)} />
-                  <SidebarFooter isDemo={isDemo} />
-                </div>
-              </SheetContent>
-            </Sheet>
+            <>
+              <Sheet open={open} onOpenChange={setOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu">
+                    <Menu className="size-5" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent
+                  side="left"
+                  className="lb-premium-sidebar w-72 border-0 bg-sidebar p-0"
+                >
+                  <SheetTitle className="sr-only">Navigation</SheetTitle>
+                  <div className="flex h-full flex-col pt-4">
+                    <NavList onNavigate={() => setOpen(false)} />
+                    <SidebarFooter isDemo={isDemo} />
+                  </div>
+                </SheetContent>
+              </Sheet>
+              <div className="flex min-w-0 shrink items-center gap-2">
+                <StreakBooksBrand toHome />
+                <CompanySwitcher compact />
+              </div>
+            </>
           ) : null}
 
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1 sm:gap-2">

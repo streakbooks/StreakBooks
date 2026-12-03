@@ -199,6 +199,15 @@ export const PERMISSIONS = [
   "gym.trainers.manage",
   "gym.billing.manage",
   "gym.portal.manage",
+  "education.view",
+  "education.settings.manage",
+  "education.academics.manage",
+  "education.admissions.view",
+  "education.admissions.manage",
+  "education.students.view",
+  "education.students.manage",
+  "education.export",
+  "education.sensitive.view",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -398,6 +407,15 @@ export const ROLE_PERMISSION_MATRIX: Record<CompanyRole, readonly Permission[]> 
     "gym.trainers.manage",
     "gym.billing.manage",
     "gym.portal.manage",
+    "education.view",
+    "education.settings.manage",
+    "education.academics.manage",
+    "education.admissions.view",
+    "education.admissions.manage",
+    "education.students.view",
+    "education.students.manage",
+    "education.export",
+    "education.sensitive.view",
   ],
   accountant: [
     "pos.view",
@@ -548,6 +566,8 @@ export const ROLE_PERMISSION_MATRIX: Record<CompanyRole, readonly Permission[]> 
     "gym.export",
     "gym.members.manage",
     "gym.billing.manage",
+    "education.view",
+    "education.export",
   ],
   bookkeeper: [
     "pos.view",
@@ -635,6 +655,7 @@ export const ROLE_PERMISSION_MATRIX: Record<CompanyRole, readonly Permission[]> 
     "gym.export",
     "gym.members.manage",
     "gym.billing.manage",
+    "education.view",
   ],
   staff: [
     "pos.view",
@@ -690,6 +711,7 @@ export const ROLE_PERMISSION_MATRIX: Record<CompanyRole, readonly Permission[]> 
     "gym.members.manage",
     "gym.schedule.manage",
     "gym.attendance.manage",
+    "education.view",
   ],
   read_only: [
     "pos.view",
@@ -724,6 +746,7 @@ export const ROLE_PERMISSION_MATRIX: Record<CompanyRole, readonly Permission[]> 
     "realestate.export",
     "gym.view",
     "gym.export",
+    "education.view",
   ],
 };
 

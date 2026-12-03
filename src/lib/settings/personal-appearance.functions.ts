@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   PERSONAL_APPEARANCE_KEY,
+  isAppearanceDensity,
+  isNavigationLayout,
   normalizePersonalAppearance,
   type PersonalAppearancePreferences,
 } from "@/lib/settings/personal-appearance";
@@ -39,15 +41,29 @@ export const getPersonalAppearancePreferences = createServerFn({ method: "GET" }
 
 export const savePersonalAppearancePreferences = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: { theme: unknown; palette: unknown; customPalette?: unknown }) => {
-    if (!isThemePreference(input.theme)) throw new Error("Choose a supported colour mode");
-    if (!isPaletteId(input.palette)) {
-      throw new Error("Choose a supported named colour palette");
-    }
-    return {
-      preferences: normalizePersonalAppearance(input),
-    };
-  })
+  .validator(
+    (input: {
+      theme: unknown;
+      palette: unknown;
+      customPalette?: unknown;
+      density?: unknown;
+      navigationLayout?: unknown;
+    }) => {
+      if (!isThemePreference(input.theme)) throw new Error("Choose a supported colour mode");
+      if (!isPaletteId(input.palette)) {
+        throw new Error("Choose a supported named colour palette");
+      }
+      if (input.density !== undefined && !isAppearanceDensity(input.density)) {
+        throw new Error("Choose a supported display density");
+      }
+      if (input.navigationLayout !== undefined && !isNavigationLayout(input.navigationLayout)) {
+        throw new Error("Choose a supported navigation layout");
+      }
+      return {
+        preferences: normalizePersonalAppearance(input),
+      };
+    },
+  )
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("user_global_preferences" as never).upsert(
       {

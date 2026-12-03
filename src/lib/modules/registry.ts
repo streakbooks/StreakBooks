@@ -221,6 +221,21 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
       "Fund tags post through the central ledger. Not production-ready: payment gateways, statutory filing and full portals remain inactive.",
   },
   {
+    id: "education",
+    label: "Education",
+    description: "Institution setup, admissions, students and enrolment",
+    path: "/education",
+    group: "records",
+    inSidebar: true,
+    pageKind: "dashboard",
+    viewModes: ["list", "mobile-card"],
+    screenRoot: "src/screens/education",
+    experience: DEFAULT_AUTHENTICATED_EXPERIENCE,
+    premiumStatus: "in-progress",
+    notes:
+      "Foundation batch: institution setup, campuses, academic years, admissions decisions and student enrolment. Fees, academic delivery, portals and integrations are not implemented yet.",
+  },
+  {
     id: "real-estate",
     label: "Real Estate",
     description: "Development inventory, property sales, collections and project costs",

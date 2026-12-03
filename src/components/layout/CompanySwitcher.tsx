@@ -100,7 +100,12 @@ export function CompanySwitcher({
           )}
         />
         {collapsed ? null : (
-          <span className={cn("text-xs", compact ? "text-foreground" : "text-sidebar-foreground")}>
+          <span
+            className={cn(
+              "text-xs",
+              compact ? "text-foreground max-[420px]:hidden" : "text-sidebar-foreground",
+            )}
+          >
             Loading organisations…
           </span>
         )}
@@ -147,26 +152,30 @@ export function CompanySwitcher({
         <button
           type="button"
           aria-label={`Organisation: ${label}. Switch organisation`}
-          title={collapsed ? label : undefined}
+          title={collapsed || compact ? label : undefined}
           className={cn(
             "mx-3 mb-3 flex min-h-11 items-center gap-2.5 rounded-md border border-sidebar-border bg-sidebar-accent/40 p-1.5 text-left text-sidebar-accent-foreground outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring",
             compact &&
-              "mx-0 mb-0 max-w-64 border-border bg-background text-foreground hover:bg-accent focus-visible:ring-ring",
+              "mx-0 mb-0 h-11 w-max max-w-[min(24rem,32vw)] gap-2 border-border bg-background px-3 text-foreground hover:bg-accent focus-visible:ring-ring max-[420px]:max-w-[min(12rem,38vw)]",
             collapsed && "mx-auto w-11 justify-center",
           )}
         >
-          <CompanyAvatar name={label} />
+          {!compact ? <CompanyAvatar name={label} /> : null}
           {collapsed ? null : (
             <>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium leading-tight">{label}</span>
-                <span className="block text-[11px] leading-tight text-sidebar-foreground/70">
-                  {activeIsDemo
-                    ? "Demo Company · sample data"
-                    : (company?.base_currency ?? "Organisation")}
+                <span className="block truncate whitespace-nowrap text-sm font-medium leading-tight">
+                  {label}
                 </span>
+                {!compact ? (
+                  <span className="block text-[11px] leading-tight text-sidebar-foreground/70">
+                    {activeIsDemo
+                      ? "Demo Company · sample data"
+                      : (company?.base_currency ?? "Organisation")}
+                  </span>
+                ) : null}
               </span>
-              {activeIsDemo ? (
+              {activeIsDemo && !compact ? (
                 <span className="rounded bg-warning px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning-foreground">
                   Demo
                 </span>

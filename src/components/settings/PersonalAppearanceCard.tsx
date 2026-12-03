@@ -1,9 +1,16 @@
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { useTheme } from "@/hooks/use-theme";
+import { applyPersonalAppearanceDensity } from "@/hooks/use-personal-appearance-sync";
 import { PALETTE_OPTIONS, isPaletteId, isThemePreference } from "@/lib/theme";
-import type { PersonalAppearancePreferences } from "@/lib/settings/personal-appearance";
+import {
+  DEFAULT_PERSONAL_APPEARANCE,
+  isAppearanceDensity,
+  isNavigationLayout,
+  type PersonalAppearancePreferences,
+} from "@/lib/settings/personal-appearance";
 import {
   getPersonalAppearancePreferences,
   savePersonalAppearancePreferences,
@@ -14,6 +21,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -32,6 +40,12 @@ export function PersonalAppearanceCard({ userId }: { userId: string }) {
     queryKey,
     queryFn: () => fetchPreferences({ data: {} }),
   });
+  const [density, setDensity] = useState(DEFAULT_PERSONAL_APPEARANCE.density);
+  useEffect(() => {
+    if (preferencesQuery.isSuccess && preferencesQuery.data) {
+      setDensity(preferencesQuery.data.density);
+    }
+  }, [preferencesQuery.data, preferencesQuery.isSuccess]);
   const persistedPreferences = preferencesQuery.data;
   const customColors = theme.customColors;
   const customPaletteValue = JSON.stringify(customColors);
@@ -50,6 +64,9 @@ export function PersonalAppearanceCard({ userId }: { userId: string }) {
     theme: theme.preference,
     palette: theme.palette,
     customPalette: theme.customColors,
+    density,
+    navigationLayout:
+      preferencesQuery.data?.navigationLayout ?? DEFAULT_PERSONAL_APPEARANCE.navigationLayout,
   });
   const savingDisabled = preferencesQuery.isPending || mutation.isPending;
 
@@ -65,12 +82,19 @@ export function PersonalAppearanceCard({ userId }: { userId: string }) {
     mutation.mutate({ ...currentPreferences(), palette: value });
   };
 
+  const updateDensity = (value: string) => {
+    if (!isAppearanceDensity(value)) return;
+    setDensity(value);
+    applyPersonalAppearanceDensity(value);
+    mutation.mutate({ ...currentPreferences(), density: value });
+  };
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Appearance</CardTitle>
         <CardDescription>
-          Colour mode and custom or named palettes sync for your account across organisations and
+          Colour mode, palette, and display density sync for your account across organisations and
           devices.
         </CardDescription>
       </CardHeader>
@@ -78,11 +102,55 @@ export function PersonalAppearanceCard({ userId }: { userId: string }) {
         {preferencesQuery.isError ? (
           <Alert variant="destructive">
             <AlertDescription>
-              StreakBooks could not load saved appearance preferences. Changes still apply in this
-              browser; try reloading to sync them.
+              StreakBooks could not load saved appearance preferences. Your current navigation
+              layout stays in place until account preferences can be loaded.
             </AlertDescription>
           </Alert>
         ) : null}
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-medium">Navigation layout</legend>
+          <p className="text-sm text-muted-foreground">
+            Choose how you move between StreakBooks workspaces. Your choice follows your account
+            across organisations and devices.
+          </p>
+          <RadioGroup
+            value={
+              persistedPreferences?.navigationLayout ?? DEFAULT_PERSONAL_APPEARANCE.navigationLayout
+            }
+            onValueChange={(value) => {
+              if (!isNavigationLayout(value) || !persistedPreferences) return;
+              mutation.mutate({ ...currentPreferences(), navigationLayout: value });
+            }}
+            disabled={!preferencesQuery.isSuccess || savingDisabled}
+            aria-label="Navigation layout"
+            className="grid gap-3 sm:grid-cols-2"
+          >
+            {(
+              [
+                ["top", "Top navigation", "Grouped menus across the header"],
+                ["sidebar", "Sidebar navigation", "Expandable workspace groups"],
+              ] as const
+            ).map(([value, label, description]) => (
+              <Label
+                key={value}
+                htmlFor={`navigation-layout-${value}`}
+                className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-4 hover:bg-accent/50"
+              >
+                <RadioGroupItem
+                  id={`navigation-layout-${value}`}
+                  value={value}
+                  className="mt-0.5"
+                />
+                <span className="space-y-1">
+                  <span className="block font-medium">{label}</span>
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {description}
+                  </span>
+                </span>
+              </Label>
+            ))}
+          </RadioGroup>
+        </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="profile-theme">Colour mode</Label>
@@ -115,6 +183,22 @@ export function PersonalAppearanceCard({ userId }: { userId: string }) {
                   </SelectItem>
                 ))}
                 <SelectItem value="custom">Custom palette</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="profile-density">Display density</Label>
+            <Select value={density} onValueChange={updateDensity}>
+              <SelectTrigger
+                id="profile-density"
+                aria-label="Display density"
+                disabled={savingDisabled}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="comfortable">Comfortable</SelectItem>
+                <SelectItem value="compact">Compact</SelectItem>
               </SelectContent>
             </Select>
           </div>

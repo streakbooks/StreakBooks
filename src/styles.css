@@ -235,6 +235,18 @@
   --sidebar-active-indicator: #563d57;
 }
 
+html[data-ui-density="compact"] {
+  --lb-control-height: 2rem;
+  --lb-table-row-height: 2.25rem;
+  --lb-density-gap: 0.5rem;
+}
+
+html[data-ui-density="comfortable"] {
+  --lb-control-height: 2.5rem;
+  --lb-table-row-height: 2.75rem;
+  --lb-density-gap: 0.875rem;
+}
+
 .dark {
   color-scheme: dark;
   --background: oklch(0.18 0.02 258);
@@ -1577,20 +1589,55 @@
 
 /* Intelligent field widths — never stretch contact/date/money across the full content row. */
 .lb-field-contact {
+  width: min(100%, var(--lb-field-contact-max));
   max-width: min(100%, var(--lb-field-contact-max));
+  justify-self: start;
 }
 .lb-field-date {
+  width: min(100%, var(--lb-field-date-max));
   max-width: min(100%, var(--lb-field-date-max));
+  justify-self: start;
 }
 .lb-field-money {
+  width: min(100%, var(--lb-field-money-max));
   max-width: min(100%, var(--lb-field-money-max));
+  justify-self: start;
 }
 .lb-field-currency {
+  width: min(100%, var(--lb-field-currency-max));
   max-width: min(100%, var(--lb-field-currency-max));
+  justify-self: start;
 }
 .lb-field-full {
   max-width: none;
   width: 100%;
+}
+
+html[data-ui-density] :is(
+  .lb-list-workspace,
+  .lb-record-workspace,
+  .lb-transaction-workspace,
+  .lb-form-grid
+) {
+  gap: var(--lb-density-gap, 0.75rem);
+}
+
+html[data-ui-density="compact"] :is(table, [role="grid"]) :is(
+  th,
+  td,
+  [role="columnheader"],
+  [role="gridcell"]
+) {
+  padding-block: 0.25rem;
+}
+
+html[data-ui-density="comfortable"] :is(table, [role="grid"]) :is(
+  th,
+  td,
+  [role="columnheader"],
+  [role="gridcell"]
+) {
+  padding-block: 0.75rem;
 }
 
 /* Compact transaction header labels — professional density without oversized chrome. */

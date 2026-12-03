@@ -6,8 +6,8 @@
   "baseRevision": "48421b1c710f7e4f3dd50e4a496e4fe4c3723ed9",
   "scopeStatement": "No authenticated, support, public, forms, overlays, workflow screens or future module is excluded. An inventory entry is not a test result.",
   "counts": {
-    "sidebarModules": 32,
-    "routeFiles": 210,
+    "sidebarModules": 33,
+    "routeFiles": 213,
     "supportingRoutes": 44
   },
   "moduleAcceptance": [
@@ -217,7 +217,8 @@
         "_authenticated/purchases/route.tsx",
         "_authenticated/purchases/settings.tsx",
         "_authenticated/purchases/statements.tsx",
-        "_authenticated/purchases/suppliers.tsx"
+        "_authenticated/purchases/suppliers.tsx",
+        "_authenticated/purchases/requisitions.new.tsx"
       ],
       "visualReview": "partial_shared_and_record_status_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
@@ -252,7 +253,8 @@
       "routeFiles": [
         "_authenticated/expense-management/$section.tsx",
         "_authenticated/expense-management/claims.$claimId.tsx",
-        "_authenticated/expense-management/index.tsx"
+        "_authenticated/expense-management/index.tsx",
+        "_authenticated/expense-management/my-expenses.new.tsx"
       ],
       "visualReview": "partial_shared_and_record_status_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
@@ -987,6 +989,27 @@
       "changedScreens": [
         "src/routes/_authenticated/help.tsx \u2014 help search, article cards and glossary layouts"
       ]
+    },
+    {
+      "routeFiles": [
+        "_authenticated/real-estate/$section.tsx",
+        "_authenticated/real-estate/index.tsx"
+      ],
+      "verified": false,
+      "sharedFoundation": "shared_workspace_and_tokens",
+      "visualReview": "not_runtime_verified",
+      "href": "/real-estate",
+      "label": "Real Estate"
+    },
+    {
+      "routeFiles": [
+        "_authenticated/education/index.tsx"
+      ],
+      "verified": false,
+      "sharedFoundation": "shared_workspace_and_tokens",
+      "visualReview": "not_runtime_verified",
+      "href": "/education",
+      "label": "Education"
     }
   ],
   "supportingRoutes": [

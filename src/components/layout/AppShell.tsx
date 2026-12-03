@@ -14,11 +14,12 @@ import {
 import { LoadingState } from "@/components/common/states";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@supabase/supabase-js";
 import {
   ChevronDown,
   ChevronRight,
+  ChevronsUpDown,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -31,7 +32,7 @@ import { NAV_GROUPS, navItems, type NavItem } from "@/lib/nav";
 import { activeNavItem, activeNavLabel } from "@/lib/nav-active";
 import { buildBreadcrumbs } from "@/lib/breadcrumbs";
 import { cn } from "@/lib/utils";
-import { initialsFrom } from "@/lib/auth-helpers";
+import { friendlyAuthError, initialsFrom } from "@/lib/auth-helpers";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { CompanySwitcher } from "@/components/layout/CompanySwitcher";
@@ -65,6 +66,15 @@ import { recordFirmClientModuleAccess } from "@/lib/firm/firm.functions";
 import { firmAccessModuleKey } from "@/lib/firm/firm-module-access";
 import { resolveWorkspaceMode, workspaceSidebarVisibilityClass } from "@/lib/workspace-mode";
 import { useWorkspaceDirtyGuard } from "@/components/workspace/use-workspace-dirty-guard";
+import { toast } from "sonner";
+import {
+  DEFAULT_PERSONAL_APPEARANCE,
+  type NavigationLayout,
+} from "@/lib/settings/personal-appearance";
+import {
+  getPersonalAppearancePreferences,
+  savePersonalAppearancePreferences,
+} from "@/lib/settings/personal-appearance.functions";
 
 const COLLAPSE_KEY = "streakbooks-sidebar-collapsed";
 const InPlaceSettingsPanel = lazy(() =>
@@ -117,6 +127,109 @@ function UserMenu({ user }: { user: User }) {
         <DropdownMenuItem onSelect={handleSignOut}>
           <LogOut className="size-4" />
           Log out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function GroupedTopNavigation() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const groups = NAV_GROUPS.filter((group) => group.id !== "footer");
+  const footerItems = navItems.filter((item) => item.group === "footer");
+  const menu = (label: string, items: NavItem[]) => (
+    <DropdownMenu key={label}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" className="h-9 shrink-0 gap-1 px-2.5">
+          {label}
+          <ChevronDown className="size-3.5" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="max-h-[min(70vh,34rem)] min-w-56 overflow-y-auto"
+      >
+        <DropdownMenuLabel>{label}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {items.map((item) => {
+          const active =
+            item.to === "/"
+              ? pathname === "/"
+              : pathname === item.to || pathname.startsWith(item.to + "/");
+          return (
+            <DropdownMenuItem key={item.to} asChild>
+              <Link
+                to={item.to}
+                {...(item.to === "/settings" ? { search: { section: "overview" } } : {})}
+                aria-current={active ? "page" : undefined}
+                className="gap-2"
+              >
+                <item.icon className="size-4" aria-hidden />
+                <span>{item.label}</span>
+              </Link>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  return (
+    <nav
+      aria-label="Main navigation"
+      className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto"
+    >
+      {groups.map((group) => {
+        const items = navItems.filter((item) => item.group === group.id);
+        if (!items.length) return null;
+        const label = group.label ?? "Home";
+        return menu(label, items);
+      })}
+      <FavouritesTopMenu />
+      <RecentTopMenu currentPath={pathname} />
+      {menu("More", footerItems)}
+    </nav>
+  );
+}
+
+function NavigationLayoutSwitcher({
+  value,
+  onChange,
+  disabled = false,
+}: {
+  value: NavigationLayout;
+  onChange: (value: NavigationLayout) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Change navigation layout"
+          title="Navigation layout"
+          disabled={disabled}
+        >
+          <ChevronsUpDown className="size-4" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuLabel>Navigation layout</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={() => onChange("top")}
+          aria-checked={value === "top"}
+          role="menuitemradio"
+        >
+          Top navigation {value === "top" ? "· Selected" : ""}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => onChange("sidebar")}
+          aria-checked={value === "sidebar"}
+          role="menuitemradio"
+        >
+          Sidebar navigation {value === "sidebar" ? "· Selected" : ""}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -206,6 +319,8 @@ function NavLink({
 
 const NAV_PINS_KEY = "streakbooks.workspace.pins.v1";
 const NAV_MAX_PINS = 8;
+const NAV_RECENTS_KEY = "streakbooks.workspace.recent.v1";
+const NAV_MAX_RECENTS = 5;
 
 function readWorkspacePaths(key: string, max: number): string[] {
   try {
@@ -219,6 +334,94 @@ function readWorkspacePaths(key: string, max: number): string[] {
   } catch {
     return [];
   }
+}
+
+function FavouritesTopMenu() {
+  const [paths, setPaths] = useState<string[]>([]);
+  useEffect(() => {
+    setPaths(readWorkspacePaths(NAV_PINS_KEY, NAV_MAX_PINS));
+  }, []);
+  const items = paths
+    .map((path) => navItems.find((item) => item.to === path))
+    .filter((item): item is NavItem => Boolean(item));
+  if (!items.length) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" className="h-9 shrink-0 gap-1 px-2.5">
+          Favourites
+          <ChevronDown className="size-3.5" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="max-h-[min(70vh,34rem)] min-w-56 overflow-y-auto"
+      >
+        <DropdownMenuLabel>Favourites</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {items.map((item) => (
+          <DropdownMenuItem key={item.to} asChild>
+            <Link
+              to={item.to}
+              {...(item.to === "/settings" ? { search: { section: "overview" } } : {})}
+              className="gap-2"
+            >
+              <Star className="size-4 fill-current text-primary" aria-hidden />
+              <span>{item.label}</span>
+            </Link>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function RecentTopMenu({ currentPath }: { currentPath: string }) {
+  const [paths, setPaths] = useState<string[]>([]);
+  useEffect(() => {
+    const active = activeNavItem(currentPath)?.to;
+    const updated = readWorkspacePaths(NAV_RECENTS_KEY, NAV_MAX_RECENTS).filter(
+      (path) => path !== active,
+    );
+    if (active) updated.unshift(active);
+    const limited = updated.slice(0, NAV_MAX_RECENTS);
+    try {
+      window.localStorage.setItem(NAV_RECENTS_KEY, JSON.stringify(limited));
+    } catch {
+      /* Recent workspace history is an optional browser convenience. */
+    }
+    setPaths(limited);
+  }, [currentPath]);
+  const items = paths
+    .map((path) => navItems.find((item) => item.to === path))
+    .filter((item): item is NavItem => Boolean(item));
+  if (!items.length) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" className="h-9 shrink-0 gap-1 px-2.5">
+          Recent
+          <ChevronDown className="size-3.5" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-[min(70vh,34rem)] min-w-56 overflow-y-auto">
+        <DropdownMenuLabel>Recently accessed</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {items.map((item) => (
+          <DropdownMenuItem key={item.to} asChild>
+            <Link
+              to={item.to}
+              {...(item.to === "/settings" ? { search: { section: "overview" } } : {})}
+              className="gap-2"
+            >
+              <item.icon className="size-4" aria-hidden />
+              <span>{item.label}</span>
+            </Link>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 function NavList({
@@ -376,7 +579,7 @@ function SidebarFooter({ isDemo, collapsed }: { isDemo: boolean; collapsed?: boo
 }
 
 /** Breadcrumb trail for the current route; ancestors link only when they are real routes. */
-function Breadcrumbs() {
+function Breadcrumbs({ fullBleed = false }: { fullBleed?: boolean }) {
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const brandingOrigin = useRouterState({
@@ -412,7 +615,14 @@ function Breadcrumbs() {
     Object.prototype.hasOwnProperty.call(router.routesByPath, path) ||
     Object.prototype.hasOwnProperty.call(router.routesByPath, `${path}/`);
   return (
-    <nav aria-label="Breadcrumb" className="hidden min-w-0 lg:block">
+    <nav
+      aria-label="Breadcrumb"
+      className={cn(
+        "lb-page-context-header min-w-0 border-b border-border/50 px-4 py-2 md:px-7 lg:px-9",
+        fullBleed &&
+          "lg:-ml-[var(--lb-sidebar-current-width)] lg:w-[calc(100%+var(--lb-sidebar-current-width))]",
+      )}
+    >
       <ol className="flex items-center gap-1 text-sm text-muted-foreground">
         {crumbs.map((c, i) => (
           <li key={c.to} className="flex min-w-0 items-center gap-1">
@@ -470,10 +680,32 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
   });
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [navigationLayout, setNavigationLayout] = useState<NavigationLayout>(
+    DEFAULT_PERSONAL_APPEARANCE.navigationLayout,
+  );
   const mainRef = useRef<HTMLElement>(null);
   const unsavedTransactionDialog = useWorkspaceDirtyGuard(mainRef, transactionMode);
   const previousPath = useRef(pathname);
   const { company, isPending } = useActiveCompany();
+  const queryClient = useQueryClient();
+  const fetchAppearance = useServerFn(getPersonalAppearancePreferences);
+  const saveAppearance = useServerFn(savePersonalAppearancePreferences);
+  const appearanceKey = ["personal-appearance", user.id] as const;
+  const appearanceQuery = useQuery({
+    queryKey: appearanceKey,
+    queryFn: () => fetchAppearance({ data: {} }),
+  });
+  const navigationLayoutMutation = useMutation({
+    mutationFn: (value: NavigationLayout) =>
+      saveAppearance({
+        data: { ...(appearanceQuery.data ?? DEFAULT_PERSONAL_APPEARANCE), navigationLayout: value },
+      }),
+    onSuccess: (preferences) => queryClient.setQueryData(appearanceKey, preferences),
+    onError: (error) => {
+      setNavigationLayout(appearanceQuery.data?.navigationLayout ?? "sidebar");
+      toast.error(friendlyAuthError(error));
+    },
+  });
   const recordFirmModuleAccess = useServerFn(recordFirmClientModuleAccess);
   const title = useRouterState({
     select: (s) =>
@@ -504,6 +736,15 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
       /* storage unavailable */
     }
   }, []);
+  useEffect(() => {
+    if (appearanceQuery.isSuccess) {
+      setNavigationLayout(appearanceQuery.data.navigationLayout);
+    }
+  }, [appearanceQuery.data, appearanceQuery.isSuccess]);
+  function changeNavigationLayout(value: NavigationLayout) {
+    setNavigationLayout(value);
+    navigationLayoutMutation.mutate(value);
+  }
   function toggleCollapsed() {
     setCollapsed((v) => {
       try {
@@ -516,6 +757,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
   }
 
   const isDemo = Boolean(company?.is_demo);
+  const configurableTopLayout = navigationLayout === "top" && !transactionMode;
 
   return (
     <div
@@ -536,48 +778,31 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
         className={cn(
           "lb-premium-sidebar fixed inset-y-0 left-0 z-40 flex-col border-r border-sidebar-border/65 bg-sidebar transition-[width] duration-[var(--lb-duration-normal)] motion-reduce:transition-none print:hidden",
           workspaceSidebarVisibilityClass(workspaceMode),
+          configurableTopLayout && "hidden",
           collapsed ? "w-[var(--lb-sidebar-width-collapsed)]" : "w-[var(--lb-sidebar-width)]",
         )}
       >
         <div
           className={cn(
-            "flex shrink-0 items-center gap-1 px-3",
-            "h-[var(--lb-brand-bar-height)]",
-            collapsed ? "flex-col justify-center gap-0.5" : "justify-between",
+            "flex h-10 shrink-0 items-center px-2",
+            collapsed ? "justify-center" : "justify-end",
           )}
         >
-          <StreakBooksBrand
-            collapsed={collapsed}
-            toHome
-            {...(collapsed ? { className: "mx-auto" } : {})}
-          />
           <Button
             variant="ghost"
             size="icon"
             onClick={toggleCollapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
-            className={cn(
-              "size-8 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-              collapsed && "hidden",
-            )}
+            className="size-8 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           >
-            <PanelLeftClose className="size-4" />
+            {collapsed ? (
+              <PanelLeftOpen className="size-4" />
+            ) : (
+              <PanelLeftClose className="size-4" />
+            )}
           </Button>
         </div>
-        {collapsed ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={toggleCollapsed}
-            aria-label="Expand sidebar"
-            aria-expanded={false}
-            className="mx-auto mb-2 size-8 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          >
-            <PanelLeftOpen className="size-4" />
-          </Button>
-        ) : null}
-        <CompanySwitcher collapsed={collapsed} />
         <NavList collapsed={collapsed} />
         <SidebarFooter isDemo={isDemo} collapsed={collapsed} />
       </aside>
@@ -585,7 +810,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
       <div
         className={cn(
           "transition-[padding] duration-[var(--lb-duration-normal)] motion-reduce:transition-none print:pl-0",
-          transactionMode
+          transactionMode || configurableTopLayout
             ? "pl-0"
             : collapsed
               ? "lg:pl-[var(--lb-sidebar-width-collapsed)]"
@@ -599,54 +824,58 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
             transactionMode && "gap-2 px-3 sm:px-4 lg:px-6",
           )}
         >
-          <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className={cn("lg:hidden", transactionMode && "hidden")}
-                aria-label="Open menu"
-              >
-                <Menu className="size-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="lb-premium-sidebar w-72 border-0 bg-sidebar p-0">
-              <SheetTitle className="sr-only">Navigation</SheetTitle>
-              <div className="flex h-full flex-col">
-                <div className="flex h-[var(--lb-brand-bar-height)] shrink-0 items-center px-4">
-                  <StreakBooksBrand toHome />
-                </div>
-                <CompanySwitcher />
-                <NavList onNavigate={() => setOpen(false)} />
-                <SidebarFooter isDemo={isDemo} />
-              </div>
-            </SheetContent>
-          </Sheet>
-
           {transactionMode ? (
             <>
               <TransactionWorkspaceNavigation />
               <CompanySwitcher compact />
             </>
           ) : null}
+          {configurableTopLayout ? (
+            <>
+              <StreakBooksBrand toHome />
+              <CompanySwitcher compact />
+              <GroupedTopNavigation />
+            </>
+          ) : null}
 
-          <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-0">
-            <div className="truncate text-sm font-semibold md:hidden">{title}</div>
-            <div className="flex items-center gap-4">
-              <Breadcrumbs />
-              <GlobalSearch className="lg:ml-auto lg:max-w-sm" />
+          {!transactionMode && !configurableTopLayout ? (
+            <Sheet open={open} onOpenChange={setOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu">
+                  <Menu className="size-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="lb-premium-sidebar w-72 border-0 bg-sidebar p-0">
+                <SheetTitle className="sr-only">Navigation</SheetTitle>
+                <div className="flex h-full flex-col pt-4">
+                  <NavList onNavigate={() => setOpen(false)} />
+                  <SidebarFooter isDemo={isDemo} />
+                </div>
+              </SheetContent>
+            </Sheet>
+          ) : null}
+
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1 sm:gap-2">
+            <div className="min-w-0 md:w-36 xl:w-56">
+              <GlobalSearch />
             </div>
+            <VoiceAssistant />
+            <CalculatorPopover />
+            <AppLauncher />
+            <MessagesBell companyId={company?.id ?? null} />
+            <NotificationBell companyId={company?.id ?? null} userId={user.id} />
+            <CreateNewMenu />
+            <NavigationLayoutSwitcher
+              value={navigationLayout}
+              onChange={changeNavigationLayout}
+              disabled={!appearanceQuery.isSuccess || navigationLayoutMutation.isPending}
+            />
+            <ThemeToggle />
+            <UserMenu user={user} />
           </div>
-
-          <VoiceAssistant />
-          <CalculatorPopover />
-          <AppLauncher />
-          <MessagesBell companyId={company?.id ?? null} />
-          <NotificationBell companyId={company?.id ?? null} userId={user.id} />
-          <CreateNewMenu />
-          <ThemeToggle />
-          <UserMenu user={user} />
         </header>
+
+        <Breadcrumbs fullBleed={!transactionMode && !configurableTopLayout} />
 
         <PlatformAnnouncements companyId={company?.id ?? null} />
         {company?.id ? <BillingAccessBanner companyId={company.id} /> : null}
@@ -679,7 +908,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
           tabIndex={-1}
           className={cn(
             "lb-workspace-canvas mx-auto w-full min-w-0 max-w-[1600px] px-4 py-6 outline-none md:px-7 md:py-8 xl:px-9 print:max-w-none print:p-0",
-            transactionMode && "mx-0 max-w-none px-0 py-0",
+            (transactionMode || configurableTopLayout) && "mx-0 max-w-none px-0 py-0",
           )}
         >
           {unsavedTransactionDialog}

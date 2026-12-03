@@ -19,19 +19,25 @@ export function StreakBooksBrand({
   const plate = (
     <span
       className={cn(
-        "inline-flex flex-col items-stretch rounded-lg bg-white shadow-[0_1px_3px_rgba(15,23,42,0.12)] ring-1 ring-[#5cba8a]/55",
-        collapsed ? "p-1.5" : "px-2.5 py-1.5",
+        "inline-flex flex-col items-stretch rounded-lg bg-white",
+        collapsed ? "p-1.5" : showTagline ? "px-2.5 py-1.5" : "px-1.5 py-1",
         className,
       )}
     >
       <img
-        src={collapsed ? "/brand/streakbooks-mark.png" : "/brand/streakbooks-logo.png"}
+        src={
+          collapsed
+            ? "/brand/streakbooks-mark.png"
+            : showTagline
+              ? "/brand/streakbooks-logo.png"
+              : "/brand/streakbooks-compact.svg"
+        }
         alt="StreakBooks"
-        width={collapsed ? 32 : 152}
+        width={collapsed ? 32 : showTagline ? 152 : 59}
         height={collapsed ? 32 : 30}
         className={cn(
           "shrink-0 object-contain object-left",
-          collapsed ? "size-8" : "h-7 w-[9.25rem] max-w-full",
+          collapsed ? "size-8" : showTagline ? "h-7 w-[9.25rem] max-w-full" : "h-8 w-auto max-w-full",
         )}
       />
       {showTagline && !collapsed ? (

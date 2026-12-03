@@ -10,6 +10,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isCanonicalRoutePath } from "./lib/browsing-route-path.mjs";
+import { parseTopLevelSidebarEntries } from "./lib/top-level-sidebar-entries.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const manifest = JSON.parse(
@@ -44,9 +45,7 @@ function compareList(expected, actual, name) {
   }
 }
 
-const parsedSidebar = [...navSource.matchAll(/\{\s*label:\s*"([^"]+)",\s*to:\s*"([^"]+)",/g)].map(
-  (match) => ({ label: match[1], href: match[2] }),
-);
+const parsedSidebar = parseTopLevelSidebarEntries(navSource);
 const sidebar = manifest.modules.map(({ label, href }) => ({ label, href }));
 const publicRouteFiles = manifest.modules.flatMap((module) => module.publicRouteFiles ?? []);
 // A set-based inventory comparison alone cannot detect duplicate sidebar
@@ -357,3 +356,4 @@ console.log(
     ".",
 );
 console.log("Inventory coverage verified; runtime functionality NOT established by this check.");
+

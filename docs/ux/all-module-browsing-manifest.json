@@ -12,8 +12,8 @@
   },
   "invariant": "Every top-level sidebar item and every authenticated route file must appear exactly once in this manifest. New ones require an explicit coverage entry. Inventory inclusion is not implementation verification.",
   "counts": {
-    "sidebarModules": 33,
-    "authenticatedRouteFiles": 195,
+    "sidebarModules": 34,
+    "authenticatedRouteFiles": 196,
     "supportingRouteFiles": 31,
     "publicRouteFiles": 1
   },
@@ -356,6 +356,25 @@
       "remaining": [
         "Verify native navigation, deep links, refresh, Back/Forward and contextual return",
         "Verify real actions, permissions, accessibility and accounting integrity where applicable",
+        "Run authenticated browser, unit and coverage acceptance suites"
+      ],
+      "tests": "NOT RUN"
+    },
+    {
+      "label": "Education",
+      "href": "/education",
+      "routeFiles": [
+        "education/index.tsx"
+      ],
+      "browsingImplementation": "partial_code_not_runtime_verified",
+      "fullyVerified": false,
+      "currentEvidence": [
+        "src/routes/_authenticated/education/index.tsx — authenticated route with validated section search",
+        "src/screens/education/workspace.tsx — shared education workspace screen; source present, runtime not verified"
+      ],
+      "remaining": [
+        "Verify native navigation, deep links, refresh, Back/Forward and contextual return",
+        "Verify education workflows, permissions, accessibility, responsive behavior and data integrity",
         "Run authenticated browser, unit and coverage acceptance suites"
       ],
       "tests": "NOT RUN"
@@ -1427,3 +1446,4 @@
     }
   }
 }
+

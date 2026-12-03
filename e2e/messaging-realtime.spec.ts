@@ -21,15 +21,15 @@ const portalMarkerB = process.env["MESSAGING_PORTAL_USER_B_MESSAGE_MARKER"];
 const portalInternalMarker = process.env["MESSAGING_PORTAL_INTERNAL_NOTE_MARKER"];
 const portalIsolationReady = Boolean(
   portalEnabled &&
-    portalUserAState &&
-    portalUserBState &&
-    portalConversationA &&
-    portalConversationB &&
-    portalConversationA !== portalConversationB &&
-    portalMarkerA &&
-    portalMarkerB &&
-    portalMarkerA !== portalMarkerB &&
-    portalInternalMarker,
+  portalUserAState &&
+  portalUserBState &&
+  portalConversationA &&
+  portalConversationB &&
+  portalConversationA !== portalConversationB &&
+  portalMarkerA &&
+  portalMarkerB &&
+  portalMarkerA !== portalMarkerB &&
+  portalInternalMarker,
 );
 
 test.describe("messaging realtime (two browsers)", () => {
@@ -193,6 +193,7 @@ test.describe("portal messaging bridge", () => {
     await firstInvoice.click();
     await expect(page.getByRole("button", { name: /Message Business/i })).toBeVisible();
     await context.close();
+  });
 
   test("portal record discussions are isolated by membership", async ({ browser }) => {
     test.skip(
@@ -225,6 +226,5 @@ test.describe("portal messaging bridge", () => {
 
     await contextA.close();
     await contextB.close();
-  });
   });
 });

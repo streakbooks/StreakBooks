@@ -822,7 +822,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
         <header
           data-workspace-mode={workspaceMode}
           className={cn(
-            "lb-workspace-topbar sticky top-0 z-30 flex min-h-[var(--lb-header-height)] flex-wrap items-center gap-1 border-b border-border/80 bg-card/95 px-3 py-2 print:hidden sm:flex-nowrap sm:gap-2 md:px-6",
+            "lb-workspace-topbar sticky top-0 z-30 flex min-h-[var(--lb-header-height)] flex-wrap items-center gap-1 border-b border-border/80 bg-card/95 px-3 py-2 print:hidden 2xl:flex-nowrap sm:gap-2 md:px-6",
             transactionMode && "gap-2 px-3 sm:px-4 lg:px-6",
           )}
         >

@@ -31,7 +31,7 @@ export function TransactionWorkspaceNavigation() {
     <>
       <StreakBooksBrand toHome className="mr-1 max-[480px]:hidden" />
       <StreakBooksBrand toHome collapsed className="mr-1 hidden max-[480px]:inline-flex" />
-      <nav aria-label="Transaction modules" className="hidden min-w-0 items-center gap-1 xl:flex">
+      <nav\n        aria-label="Transaction modules"\n        className="hidden min-w-0 items-center gap-1 min-[1440px]:flex"\n      >
         {modules.map((item) => (
           <Link
             key={item.to}
@@ -52,7 +52,7 @@ export function TransactionWorkspaceNavigation() {
           </Link>
         ))}
       </nav>
-      <div className="xl:hidden">
+      <div className="min-[1440px]:hidden">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

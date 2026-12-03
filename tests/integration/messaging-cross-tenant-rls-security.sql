@@ -302,6 +302,14 @@ BEGIN
     _company, 'Portal RPC Isolation Test', 'US', 'USD', 12, 31, 'UTC', _actor_a
   );
 
+  INSERT INTO public.company_members (company_id, user_id, role, status)
+  VALUES (_company, _actor_a, 'owner', 'active');
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('sub', _actor_a, 'role', 'authenticated')::text,
+    true
+  );
+
   INSERT INTO public.contacts (company_id, name, kind)
   VALUES (_company, 'Portal Customer A', 'customer') RETURNING id INTO _contact_a;
   INSERT INTO public.contacts (company_id, name, kind)

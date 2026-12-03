@@ -14,4 +14,9 @@ describe("primary navigation overflow", () => {
     expect(visiblePrimaryMenuCount([], 900)).toBe(0);
     expect(visiblePrimaryMenuCount([40, 40], Number.NaN)).toBe(0);
   });
+  it("fits more primary labels after removing chevron width", () => {
+    expect(visiblePrimaryMenuCount([78, 88, 98], 282)).toBe(3);
+    expect(visiblePrimaryMenuCount([99, 109, 119], 282)).toBe(2);
+  });
+
 });

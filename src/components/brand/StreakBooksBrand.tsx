@@ -37,7 +37,11 @@ export function StreakBooksBrand({
         height={collapsed ? 32 : 30}
         className={cn(
           "shrink-0 object-contain object-left",
-          collapsed ? "size-8" : showTagline ? "h-7 w-[9.25rem] max-w-full" : "h-8 w-auto max-w-full",
+          collapsed
+            ? "size-8"
+            : showTagline
+              ? "h-7 w-[9.25rem] max-w-full"
+              : "h-8 w-auto max-w-full",
         )}
       />
       {showTagline && !collapsed ? (

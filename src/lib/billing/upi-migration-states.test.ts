@@ -119,4 +119,3 @@ describe("upi migration preview amounts", () => {
     expect(noUpfront.proratedEstimateMinor).toBeGreaterThan(0);
   });
 });
-

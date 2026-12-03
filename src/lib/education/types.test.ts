@@ -78,4 +78,3 @@ describe("mapEducationWorkspace", () => {
     expect(result.students[0]).toMatchObject({ first_name: null, last_name: null });
   });
 });
-

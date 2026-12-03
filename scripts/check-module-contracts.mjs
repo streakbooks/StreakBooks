@@ -193,4 +193,3 @@ if (failures.length) {
     `Module contracts passed: ${ids.size} modules, ${sidebar.length} sidebar, ${requiredDocs.length} docs.\n`,
   );
 }
-

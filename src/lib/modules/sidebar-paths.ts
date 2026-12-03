@@ -40,4 +40,3 @@ export const SIDEBAR_MODULE_PATHS = [
   "/settings",
   "/help",
 ] as const;
-

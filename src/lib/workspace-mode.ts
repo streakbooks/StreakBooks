@@ -9,8 +9,11 @@ export function workspaceSidebarVisibilityClass(mode: WorkspaceMode) {
 const transactionRoutePatterns = [
   /(?:^|\/)(?:new|edit|create)(?:\/|$)/i,
   /\.(?:new|edit)(?:\/|$)/i,
+  /(?:^|\/)import$/i,
   /\/banking\/(?:receive-money|spend-money|transfers\/new|money-documents\/new|journal\/new)$/i,
+  /\/banking\/reconcile$/i,
   /\/accounting\/journals\/new$/i,
+  /\/accounting\/journals\/drafts\/[^/]+$/i,
   /\/purchases\/payments\/batch$/i,
   /\/fixed-assets\/new$/i,
 ];

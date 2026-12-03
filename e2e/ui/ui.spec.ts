@@ -294,6 +294,17 @@ test("bill supplier drawer preserves unsaved input and remains contained on mobi
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/?flow=bill");
+  const shellNavigation = page.getByTestId("transaction-shell-navigation");
+  const billWorkspace = page.locator('[data-slot="bill-workspace-layout"]');
+  await expect(shellNavigation).toBeVisible();
+  expect(await billWorkspace.evaluate((node) => getComputedStyle(node).position)).not.toBe("fixed");
+  const [navigationBounds, workspaceBounds] = await Promise.all([
+    shellNavigation.boundingBox(),
+    billWorkspace.boundingBox(),
+  ]);
+  expect(navigationBounds).not.toBeNull();
+  expect(workspaceBounds).not.toBeNull();
+  expect(workspaceBounds!.y).toBeGreaterThanOrEqual(navigationBounds!.y + navigationBounds!.height);
   await page.getByRole("textbox", { name: "Unsaved bill note" }).fill("Unsaved work");
   await page.getByRole("button", { name: "Show supplier summary" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

@@ -20,6 +20,8 @@ AppShell (route-aware workspace shell) → TransactionWorkspace
 
 This composition uses the StreakBooks token system and switches navigation mode from the authenticated route. Transaction entry uses the full available width while retaining the StreakBooks brand, global controls and native browser navigation.
 
+The shell remains the owner of the top navigation in transaction mode. Full-screen document layouts such as bills must stay in normal page flow beneath that bar; they must not use a fixed viewport overlay that covers the shell. Route classification also includes saved journal drafts, dedicated import routes and bank reconciliation while retaining their parent lists and the import hub in workspace mode.
+
 ## Capability principles (not visual copying)
 
 | Principle | StreakBooks implementation |

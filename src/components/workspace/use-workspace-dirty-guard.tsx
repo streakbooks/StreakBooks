@@ -10,6 +10,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+const transactionCleanEvent = "streakbooks:transaction-clean";
+
+/** Clear the shared unsaved-change fallback after a transaction/import has persisted. */
+export function markWorkspaceTransactionClean() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(transactionCleanEvent));
+}
+
 /** Fallback protection for transaction routes whose form has no domain-specific guard yet. */
 export function useWorkspaceDirtyGuard(
   containerRef: RefObject<HTMLElement | null>,
@@ -38,9 +45,14 @@ export function useWorkspaceDirtyGuard(
     };
     container.addEventListener("input", markDirty, true);
     container.addEventListener("change", markDirty, true);
+    const markClean = () => {
+      dirtyRef.current = false;
+    };
+    window.addEventListener(transactionCleanEvent, markClean);
     return () => {
       container.removeEventListener("input", markDirty, true);
       container.removeEventListener("change", markDirty, true);
+      window.removeEventListener(transactionCleanEvent, markClean);
     };
   }, [active, containerRef]);
 

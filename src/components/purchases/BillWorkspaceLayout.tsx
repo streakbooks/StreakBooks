@@ -72,7 +72,7 @@ export function BillWorkspaceLayout({
       data-slot="bill-workspace-layout"
       className={cn(
         "flex min-h-[calc(100vh-var(--lb-header-height,4rem))] min-w-0 flex-col",
-        fullScreen && "fixed inset-0 z-40 min-h-screen overflow-y-auto bg-background",
+        fullScreen && "w-full overflow-x-hidden bg-background",
         stickyActions ? "pb-24" : undefined,
         className,
       )}

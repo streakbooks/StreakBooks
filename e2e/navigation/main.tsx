@@ -16,7 +16,10 @@ import {
   resolveWorkspaceMode,
   workspaceSidebarVisibilityClass,
 } from "../../src/lib/workspace-mode";
-import { useWorkspaceDirtyGuard } from "../../src/components/workspace/use-workspace-dirty-guard";
+import {
+  markWorkspaceTransactionClean,
+  useWorkspaceDirtyGuard,
+} from "../../src/components/workspace/use-workspace-dirty-guard";
 import { REPORTING_TABS, parseReportingCentreSearch } from "../../src/lib/reports/centre-search";
 import "../../src/styles.css";
 
@@ -104,6 +107,61 @@ const invoiceCreate = createRoute({
   path: "/sales/invoices/new",
   component: InvoiceCreateFixture,
 });
+const journalDraft = createRoute({
+  getParentRoute: () => root,
+  path: "/accounting/journals/drafts/$draftId",
+  component: () => <EntryFixture title="Edit journal draft" />,
+});
+const bankImport = createRoute({
+  getParentRoute: () => root,
+  path: "/banking/import",
+  component: BankingImportFixture,
+});
+const bankReconcile = createRoute({
+  getParentRoute: () => root,
+  path: "/banking/reconcile",
+  component: () => <EntryFixture title="Reconcile bank transactions" />,
+});
+const contactImport = createRoute({
+  getParentRoute: () => root,
+  path: "/contacts/import",
+  component: () => <EntryFixture title="Import contacts" />,
+});
+function EntryFixture({ title }: { title: string }) {
+  const formRef = useRef<HTMLDivElement>(null);
+  const guard = useWorkspaceDirtyGuard(formRef, true);
+  return (
+    <>
+      {guard}
+      <div ref={formRef}>
+        <h1>{title}</h1>
+        <label>
+          Entry value
+          <input aria-label="Entry value" defaultValue="" />
+        </label>
+      </div>
+    </>
+  );
+}
+function BankingImportFixture() {
+  const formRef = useRef<HTMLDivElement>(null);
+  const guard = useWorkspaceDirtyGuard(formRef, true);
+  return (
+    <>
+      {guard}
+      <div ref={formRef}>
+        <h1>Import bank statement</h1>
+        <label>
+          Statement content
+          <input aria-label="Statement content" defaultValue="" />
+        </label>
+        <button type="button" onClick={markWorkspaceTransactionClean}>
+          Import statement
+        </button>
+      </div>
+    </>
+  );
+}
 function InvoiceCreateFixture() {
   const formRef = useRef<HTMLDivElement>(null);
   const guard = useWorkspaceDirtyGuard(formRef, true);
@@ -248,6 +306,10 @@ const routeTree = root.addChildren([
   home,
   sales,
   invoiceCreate,
+  journalDraft,
+  bankImport,
+  bankReconcile,
+  contactImport,
   purchases,
   accounting,
   reports,

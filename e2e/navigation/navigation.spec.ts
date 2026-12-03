@@ -46,6 +46,37 @@ test("unsaved transaction edits block module navigation until the user chooses",
   await expect(page).toHaveURL(/\/sales$/);
 });
 
+test("journal drafts, bank imports, reconciliation and contact imports use transaction mode", async ({
+  page,
+}) => {
+  for (const [url, heading] of [
+    ["/accounting/journals/drafts/draft-123", "Edit journal draft"],
+    ["/banking/import", "Import bank statement"],
+    ["/banking/reconcile", "Reconcile bank transactions"],
+    ["/contacts/import", "Import contacts"],
+  ] as const) {
+    await page.goto(url);
+    await expect(page.locator('[data-workspace-mode="transaction"]')).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Transaction navigation" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+  }
+});
+
+test("a successful bank import clears the unsaved-change guard", async ({ page }) => {
+  await page.goto("/banking/import");
+  await page.getByRole("textbox", { name: "Statement content" }).fill("statement rows");
+  await page.getByRole("link", { name: "Modules" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("unsaved changes");
+  await dialog.getByRole("button", { name: "Stay and edit" }).click();
+
+  await page.getByRole("button", { name: "Import statement" }).click();
+  await page.getByRole("link", { name: "Modules" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/sales$/);
+});
+
 test("all reporting subsection destinations are native addressable tabs", async ({ page }) => {
   await page.goto("/reports?tab=home");
   const tabs = page.getByRole("tablist", { name: "Reporting modules" });

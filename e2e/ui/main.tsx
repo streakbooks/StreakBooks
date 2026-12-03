@@ -212,34 +212,43 @@ export function Fixture() {
 function BillFixture() {
   const [tab, setTab] = useState("summary");
   return (
-    <main className="p-4">
-      <BillWorkspaceLayout
-        companyId="fixture-company"
-        contactId="supplier-one"
-        currency="GBP"
-        sidebarState="open"
-        sidebarWidthPx={340}
-        sidebarTab={tab}
-        onSidebarTabChange={setTab}
-        onSidebarStateChange={() => {}}
-        onSidebarWidthChange={() => {}}
-        header={
-          <RecordWorkspace
-            title="New bill"
-            insights={
-              <WorkspaceInsights
-                facts={[{ label: "Supplier", value: "Northfield" }]}
-                footer="Fixture insight rail — ledger facts only."
-              />
-            }
-          >
-            <span className="sr-only">Bill entry workspace</span>
-          </RecordWorkspace>
-        }
+    <div>
+      <header
+        data-testid="transaction-shell-navigation"
+        className="sticky top-0 z-30 flex h-16 items-center border-b bg-card px-4"
       >
-        <Input aria-label="Unsaved bill note" defaultValue="Keep this note" />
-      </BillWorkspaceLayout>
-    </main>
+        Transaction navigation
+      </header>
+      <main className="p-4">
+        <BillWorkspaceLayout
+          fullScreen
+          companyId="fixture-company"
+          contactId="supplier-one"
+          currency="GBP"
+          sidebarState="open"
+          sidebarWidthPx={340}
+          sidebarTab={tab}
+          onSidebarTabChange={setTab}
+          onSidebarStateChange={() => {}}
+          onSidebarWidthChange={() => {}}
+          header={
+            <RecordWorkspace
+              title="New bill"
+              insights={
+                <WorkspaceInsights
+                  facts={[{ label: "Supplier", value: "Northfield" }]}
+                  footer="Fixture insight rail — ledger facts only."
+                />
+              }
+            >
+              <span className="sr-only">Bill entry workspace</span>
+            </RecordWorkspace>
+          }
+        >
+          <Input aria-label="Unsaved bill note" defaultValue="Keep this note" />
+        </BillWorkspaceLayout>
+      </main>
+    </div>
   );
 }
 

@@ -22,6 +22,7 @@ import { moneyFieldMinor } from "@/lib/banking/money-field";
 import { LoadingState, EmptyState } from "@/components/common/states";
 import { MeasuredProgress } from "@/components/common/MeasuredProgress";
 import { ListWorkspace } from "@/components/workspace/ListWorkspace";
+import { markWorkspaceTransactionClean } from "@/components/workspace/use-workspace-dirty-guard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -166,6 +167,7 @@ function Reconcile() {
       await qc.invalidateQueries({ queryKey: ["bank-transactions", companyId] });
       await qc.invalidateQueries({ queryKey: ["bank-account-summaries", companyId] });
       await qc.invalidateQueries({ queryKey: ["banking-counts", companyId] });
+      markWorkspaceTransactionClean();
     },
     onError: (e) => toast.error(friendlyAuthError(e)),
   });

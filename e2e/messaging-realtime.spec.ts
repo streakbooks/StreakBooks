@@ -112,13 +112,13 @@ test.describe("firm multi-client isolation (gated)", () => {
   const clientBMarker = process.env["MESSAGING_FIRM_CLIENT_B_CONVERSATION_MARKER"];
   const firmIsolationReady = Boolean(
     firmEnabled &&
-      firmState &&
-      clientAPath &&
-      clientBPath &&
-      clientAPath !== clientBPath &&
-      clientAMarker &&
-      clientBMarker &&
-      clientAMarker !== clientBMarker,
+    firmState &&
+    clientAPath &&
+    clientBPath &&
+    clientAPath !== clientBPath &&
+    clientAMarker &&
+    clientBMarker &&
+    clientAMarker !== clientBMarker,
   );
 
   test.skip(

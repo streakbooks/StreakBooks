@@ -204,7 +204,8 @@ test.describe("portal messaging bridge", () => {
     const contextB = await browser.newContext({ storageState: portalUserBState, baseURL });
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
-    const threadPath = (id: string) => `/portal/app/messages?conversation=${encodeURIComponent(id)}`;
+    const threadPath = (id: string) =>
+      `/portal/app/messages?conversation=${encodeURIComponent(id)}`;
 
     await pageA.goto(threadPath(portalConversationA!));
     await expect(pageA.locator("body")).toContainText(portalMarkerA!, { timeout: 20_000 });

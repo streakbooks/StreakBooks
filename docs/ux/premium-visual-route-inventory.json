@@ -6,9 +6,9 @@
   "baseRevision": "48421b1c710f7e4f3dd50e4a496e4fe4c3723ed9",
   "scopeStatement": "No authenticated, support, public, forms, overlays, workflow screens or future module is excluded. An inventory entry is not a test result.",
   "counts": {
-    "sidebarModules": 33,
-    "routeFiles": 213,
-    "supportingRoutes": 44
+    "sidebarModules": 34,
+    "routeFiles": 231,
+    "supportingRoutes": 60
   },
   "moduleAcceptance": [
     "layout_hierarchy",
@@ -401,7 +401,9 @@
       "href": "/accounting",
       "routeFiles": [
         "_authenticated/accounting.tsx",
-        "_authenticated/accounting/journals.new.tsx"
+        "_authenticated/accounting/journals.new.tsx",
+        "_authenticated/accounting/accounts.$accountId.tsx",
+        "_authenticated/accounting/journals.drafts.$draftId.tsx"
       ],
       "visualReview": "partial_shared_and_record_status_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
@@ -1022,6 +1024,22 @@
     "_authenticated/onboarding.tsx",
     "_authenticated/platform.automation.tsx",
     "_authenticated/platform.billing.tsx",
+    "_authenticated/platform.access.tsx",
+    "_authenticated/platform.addons.$addonCode.tsx",
+    "_authenticated/platform.addons.index.tsx",
+    "_authenticated/platform.audit.tsx",
+    "_authenticated/platform.customers.$companyId.tsx",
+    "_authenticated/platform.customers.index.tsx",
+    "_authenticated/platform.features.$featureKey.tsx",
+    "_authenticated/platform.features.index.tsx",
+    "_authenticated/platform.industries.$code.tsx",
+    "_authenticated/platform.industries.index.tsx",
+    "_authenticated/platform.plans.$planCode.tsx",
+    "_authenticated/platform.plans.index.tsx",
+    "_authenticated/platform.promotions.$code.tsx",
+    "_authenticated/platform.promotions.index.tsx",
+    "_authenticated/platform.subscriptions.$companyId.tsx",
+    "_authenticated/platform.subscriptions.index.tsx",
     "_authenticated/platform.index.tsx",
     "_authenticated/platform.operations.tsx",
     "_authenticated/platform.tsx",
@@ -1140,3 +1158,4 @@
     "note": "Parallel Cursor main includes real App Store/Developer pages. Do not overwrite, duplicate, or mark them visually verified. Branch-scoped route guard remains accurate for this isolated visual feature branch."
   }
 }
+

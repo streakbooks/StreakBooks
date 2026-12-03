@@ -98,7 +98,6 @@ describe("upi migration preview amounts", () => {
       targetAmountMinor: 99900,
       periodStartIso: start,
       periodEndIso: end,
-      now: new Date("2026-11-15T00:00:00.000Z"),
       currency: "INR",
       env: { RAZORPAY_UPI_MIGRATION_UPFRONT: "1" },
       now,
@@ -112,7 +111,6 @@ describe("upi migration preview amounts", () => {
       targetAmountMinor: 99900,
       periodStartIso: start,
       periodEndIso: end,
-      now: new Date("2026-11-15T00:00:00.000Z"),
       currency: "INR",
       env: { RAZORPAY_UPI_MIGRATION_UPFRONT: "0" },
       now,
@@ -121,3 +119,4 @@ describe("upi migration preview amounts", () => {
     expect(noUpfront.proratedEstimateMinor).toBeGreaterThan(0);
   });
 });
+

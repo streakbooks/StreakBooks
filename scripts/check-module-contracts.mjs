@@ -68,8 +68,8 @@ if (!navItemsBlock) failures.push("Could not parse export const navItems from sr
 const navEntries = [
   ...(navItemsBlock?.[1].matchAll(/\{\s*label:\s*"([^"]+)"[\s\S]*?to:\s*"([^"]+)"/g) ?? []),
 ].map((m) => ({ label: m[1], to: m[2] }));
-if (navEntries.length !== 33) {
-  failures.push(`Expected 33 navItems, found ${navEntries.length}`);
+if (navEntries.length !== 34) {
+  failures.push(`Expected 34 navItems, found ${navEntries.length}`);
 }
 if (sidebar.length !== navEntries.length) {
   failures.push(
@@ -193,3 +193,4 @@ if (failures.length) {
     `Module contracts passed: ${ids.size} modules, ${sidebar.length} sidebar, ${requiredDocs.length} docs.\n`,
   );
 }
+

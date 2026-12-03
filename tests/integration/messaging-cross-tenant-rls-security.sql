@@ -303,7 +303,7 @@ BEGIN
   );
 
   INSERT INTO public.company_members (company_id, user_id, role, status)
-  VALUES (_company, _actor_a, 'owner', 'active');
+  VALUES (_company, _actor_a, 'accountant', 'active');
   PERFORM set_config(
     'request.jwt.claims',
     jsonb_build_object('sub', _actor_a, 'role', 'authenticated')::text,

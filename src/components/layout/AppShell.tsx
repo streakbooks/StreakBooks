@@ -155,6 +155,8 @@ function GroupedTopNavigation() {
   const { can } = useCan();
   const primaryMenus = visiblePrimaryNavigation(can);
   const navRef = useRef<HTMLElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const moreMeasureRef = useRef<HTMLButtonElement>(null);
   const [visibleCount, setVisibleCount] = useState(0);
   const [compactViewport, setCompactViewport] = useState(false);
   const [expandedOverflowId, setExpandedOverflowId] = useState<string | null>(null);
@@ -181,6 +183,7 @@ function GroupedTopNavigation() {
   };
   const isActive = (to: string) =>
     to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(to + "/");
+  const menuSignature = primaryMenus.map((item) => item.id).join("|");
   const overflowEntries = (item: (typeof GLOBAL_NAV_MENUS)[number]) => {
     const module = navItems.find((candidate) => candidate.to === item.entries[0]?.to);
     const settings = workspaceSettingsFor(item.entries[0]?.to ?? "");
@@ -402,21 +405,34 @@ function GroupedTopNavigation() {
 
   useEffect(() => {
     const nav = navRef.current;
-    if (!nav) return;
+    const measurements = measureRef.current;
+    const moreMeasurement = moreMeasureRef.current;
+    if (!nav || !measurements || !moreMeasurement) return;
     let mounted = true;
     const updateVisibleMenus = () => {
       if (!mounted) return;
-      const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d");
-      if (!context) return;
-      context.font = "500 13px Inter, sans-serif";
-      const gap = 2;
-      const overflowWidth = 68;
-      const widths = GLOBAL_NAV_MENUS.map((item) => context.measureText(item.label).width + 39);
-      setVisibleCount(visiblePrimaryMenuCount(widths, nav.clientWidth, overflowWidth, gap));
+      const widths = Array.from(
+        measurements.querySelectorAll<HTMLElement>("[data-nav-measure-item]"),
+        (item) => item.getBoundingClientRect().width,
+      );
+      const gap = Number.parseFloat(window.getComputedStyle(nav).columnGap) || 0;
+      const availableWidth = nav.getBoundingClientRect().width;
+      const overflowWidth = moreMeasurement.getBoundingClientRect().width;
+      setVisibleCount(visiblePrimaryMenuCount(widths, availableWidth, overflowWidth, gap));
     };
     const observer = new ResizeObserver(updateVisibleMenus);
     observer.observe(nav);
+    observer.observe(measurements);
+    observer.observe(moreMeasurement);
+    measurements
+      .querySelectorAll<HTMLElement>("[data-nav-measure-item]")
+      .forEach((item) => observer.observe(item));
+    const header = nav.closest("header");
+    header
+      ?.querySelectorAll<HTMLElement>(
+        "[data-header-company-switcher], [data-header-utility-toolbar]",
+      )
+      .forEach((item) => observer.observe(item));
     window.addEventListener("resize", updateVisibleMenus);
     updateVisibleMenus();
     void document.fonts?.ready.then(() => {
@@ -427,7 +443,7 @@ function GroupedTopNavigation() {
       observer.disconnect();
       window.removeEventListener("resize", updateVisibleMenus);
     };
-  }, [compactViewport]);
+  }, [compactViewport, menuSignature]);
 
   return (
     <nav
@@ -435,6 +451,38 @@ function GroupedTopNavigation() {
       aria-label="Main navigation"
       className="relative flex min-w-0 flex-1 items-center gap-0.5 overflow-visible"
     >
+      <div
+        ref={measureRef}
+        aria-hidden="true"
+        className="pointer-events-none invisible absolute left-0 top-0 flex w-max items-center gap-0.5 whitespace-nowrap"
+      >
+        {primaryMenus.map((item) => (
+          <Button
+            key={item.id}
+            variant="ghost"
+            size="sm"
+            tabIndex={-1}
+            data-nav-measure-item
+            className="h-9 shrink-0 gap-1 px-2 text-[13px]"
+          >
+            {item.label}
+          </Button>
+        ))}
+        <Button
+          ref={moreMeasureRef}
+          variant="ghost"
+          size="sm"
+          tabIndex={-1}
+          className="h-9 shrink-0 gap-1 px-2 text-[13px]"
+        >
+          {compactViewport ? (
+            <Menu className="size-4" aria-hidden />
+          ) : (
+            <Ellipsis className="size-4" aria-hidden />
+          )}
+          <span className="max-[799px]:hidden">More</span>
+        </Button>
+      </div>
       {primaryMenus.slice(0, visibleCount).map(menu)}
       {visibleCount < primaryMenus.length ? overflowMenu : null}
     </nav>
@@ -643,6 +691,7 @@ function HeaderUtilityToolbar({
 }) {
   return (
     <div
+      data-header-utility-toolbar
       className={cn(
         "flex min-w-0 flex-nowrap items-center justify-end gap-0.5 sm:gap-1",
         fitContent ? "shrink-0" : "flex-1",
@@ -1417,7 +1466,10 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
               <div className="flex min-h-10 w-full min-w-0 flex-nowrap items-center gap-1 sm:gap-2">
                 <StreakBooksBrand toHome className="max-[480px]:hidden max-[640px]:max-w-[112px]" />
                 <StreakBooksBrand toHome collapsed className="hidden max-[480px]:inline-flex" />
-                <div className="min-w-0 max-w-[min(24rem,30vw)] shrink max-[480px]:hidden">
+                <div
+                  data-header-company-switcher
+                  className="min-w-0 max-w-[min(24rem,30vw)] shrink max-[480px]:hidden"
+                >
                   <CompanySwitcher compact userId={user.id} transactionMode={transactionMode} />
                 </div>
                 <div className="min-w-0 flex-1">

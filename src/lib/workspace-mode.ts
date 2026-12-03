@@ -1,9 +1,13 @@
 /** Route-level shell mode shared by every authenticated module. */
 export type WorkspaceMode = "workspace" | "transaction";
+export type NavigationLayout = "sidebar" | "top";
 
 /** Sidebar visibility policy consumed by the authenticated shell and browser fixture. */
-export function workspaceSidebarVisibilityClass(mode: WorkspaceMode) {
-  return mode === "transaction" ? "hidden" : "hidden lg:flex";
+export function workspaceSidebarVisibilityClass(
+  mode: WorkspaceMode,
+  navigationLayout: NavigationLayout = "sidebar",
+) {
+  return mode === "transaction" || navigationLayout === "top" ? "hidden" : "hidden lg:flex";
 }
 
 const transactionRoutePatterns = [

@@ -14,6 +14,7 @@ export const SIDEBAR_MODULE_PATHS = [
   "/crm",
   "/property-management",
   "/nonprofit",
+  "/education",
   "/real-estate",
   "/gym",
   "/hr",

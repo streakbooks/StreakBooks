@@ -89,6 +89,7 @@ import { Route as AuthenticatedCrmSectionRouteImport } from './routes/_authentic
 import { Route as AuthenticatedDeveloperIndexRouteImport } from './routes/_authenticated/developer/index'
 import { Route as AuthenticatedDeveloperSectionRouteImport } from './routes/_authenticated/developer/$section'
 import { Route as AuthenticatedDocumentsBrandingRouteImport } from './routes/_authenticated/documents.branding'
+import { Route as AuthenticatedEducationIndexRouteImport } from './routes/_authenticated/education/index'
 import { Route as AuthenticatedExpenseManagementIndexRouteImport } from './routes/_authenticated/expense-management/index'
 import { Route as AuthenticatedExpenseManagementSectionRouteImport } from './routes/_authenticated/expense-management/$section'
 import { Route as AuthenticatedFirmInviteTokenRouteImport } from './routes/_authenticated/firm-invite.$token'
@@ -685,6 +686,12 @@ const AuthenticatedDocumentsBrandingRoute =
   AuthenticatedDocumentsBrandingRouteImport.update({
     id: '/documents/branding',
     path: '/documents/branding',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedEducationIndexRoute =
+  AuthenticatedEducationIndexRouteImport.update({
+    id: '/education/',
+    path: '/education/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedExpenseManagementIndexRoute =
@@ -1699,6 +1706,7 @@ export interface FileRoutesByFullPath {
   '/contacts/': typeof AuthenticatedContactsIndexRoute
   '/crm/': typeof AuthenticatedCrmIndexRoute
   '/developer/': typeof AuthenticatedDeveloperIndexRoute
+  '/education/': typeof AuthenticatedEducationIndexRoute
   '/expense-management/': typeof AuthenticatedExpenseManagementIndexRoute
   '/fixed-assets/': typeof AuthenticatedFixedAssetsIndexRoute
   '/gym/': typeof AuthenticatedGymIndexRoute
@@ -1923,6 +1931,7 @@ export interface FileRoutesByTo {
   '/contacts': typeof AuthenticatedContactsIndexRoute
   '/crm': typeof AuthenticatedCrmIndexRoute
   '/developer': typeof AuthenticatedDeveloperIndexRoute
+  '/education': typeof AuthenticatedEducationIndexRoute
   '/expense-management': typeof AuthenticatedExpenseManagementIndexRoute
   '/fixed-assets': typeof AuthenticatedFixedAssetsIndexRoute
   '/gym': typeof AuthenticatedGymIndexRoute
@@ -2154,6 +2163,7 @@ export interface FileRoutesById {
   '/_authenticated/contacts/': typeof AuthenticatedContactsIndexRoute
   '/_authenticated/crm/': typeof AuthenticatedCrmIndexRoute
   '/_authenticated/developer/': typeof AuthenticatedDeveloperIndexRoute
+  '/_authenticated/education/': typeof AuthenticatedEducationIndexRoute
   '/_authenticated/expense-management/': typeof AuthenticatedExpenseManagementIndexRoute
   '/_authenticated/fixed-assets/': typeof AuthenticatedFixedAssetsIndexRoute
   '/_authenticated/gym/': typeof AuthenticatedGymIndexRoute
@@ -2388,6 +2398,7 @@ export interface FileRouteTypes {
     | '/contacts/'
     | '/crm/'
     | '/developer/'
+    | '/education/'
     | '/expense-management/'
     | '/fixed-assets/'
     | '/gym/'
@@ -2612,6 +2623,7 @@ export interface FileRouteTypes {
     | '/contacts'
     | '/crm'
     | '/developer'
+    | '/education'
     | '/expense-management'
     | '/fixed-assets'
     | '/gym'
@@ -2842,6 +2854,7 @@ export interface FileRouteTypes {
     | '/_authenticated/contacts/'
     | '/_authenticated/crm/'
     | '/_authenticated/developer/'
+    | '/_authenticated/education/'
     | '/_authenticated/expense-management/'
     | '/_authenticated/fixed-assets/'
     | '/_authenticated/gym/'
@@ -3529,6 +3542,13 @@ declare module '@tanstack/react-router' {
       path: '/documents/branding'
       fullPath: '/documents/branding'
       preLoaderRoute: typeof AuthenticatedDocumentsBrandingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/education/': {
+      id: '/_authenticated/education/'
+      path: '/education'
+      fullPath: '/education/'
+      preLoaderRoute: typeof AuthenticatedEducationIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/expense-management/': {
@@ -5134,6 +5154,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedContactsIndexRoute: typeof AuthenticatedContactsIndexRoute
   AuthenticatedCrmIndexRoute: typeof AuthenticatedCrmIndexRoute
   AuthenticatedDeveloperIndexRoute: typeof AuthenticatedDeveloperIndexRoute
+  AuthenticatedEducationIndexRoute: typeof AuthenticatedEducationIndexRoute
   AuthenticatedExpenseManagementIndexRoute: typeof AuthenticatedExpenseManagementIndexRoute
   AuthenticatedFixedAssetsIndexRoute: typeof AuthenticatedFixedAssetsIndexRoute
   AuthenticatedGymIndexRoute: typeof AuthenticatedGymIndexRoute
@@ -5217,6 +5238,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedContactsIndexRoute: AuthenticatedContactsIndexRoute,
   AuthenticatedCrmIndexRoute: AuthenticatedCrmIndexRoute,
   AuthenticatedDeveloperIndexRoute: AuthenticatedDeveloperIndexRoute,
+  AuthenticatedEducationIndexRoute: AuthenticatedEducationIndexRoute,
   AuthenticatedExpenseManagementIndexRoute:
     AuthenticatedExpenseManagementIndexRoute,
   AuthenticatedFixedAssetsIndexRoute: AuthenticatedFixedAssetsIndexRoute,

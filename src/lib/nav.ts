@@ -133,6 +133,13 @@ export const navItems: NavItem[] = [
     description: "Memberships, scheduling, collections and deferred revenue",
   },
   {
+    label: "Education",
+    to: "/education",
+    icon: BookOpen,
+    group: "records",
+    description: "Admissions, students and academic-year setup",
+  },
+  {
     label: "Contacts",
     to: "/contacts",
     icon: Users,

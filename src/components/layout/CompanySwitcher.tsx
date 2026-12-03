@@ -100,7 +100,12 @@ export function CompanySwitcher({
           )}
         />
         {collapsed ? null : (
-          <span className={cn("text-xs", compact ? "text-foreground" : "text-sidebar-foreground")}>
+          <span
+            className={cn(
+              "text-xs",
+              compact ? "text-foreground max-[420px]:hidden" : "text-sidebar-foreground",
+            )}
+          >
             Loading organisations…
           </span>
         )}
@@ -170,7 +175,7 @@ export function CompanySwitcher({
                   </span>
                 )}
               </span>
-              {activeIsDemo ? (
+              {activeIsDemo && !compact ? (
                 <span className="rounded bg-warning px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning-foreground">
                   Demo
                 </span>

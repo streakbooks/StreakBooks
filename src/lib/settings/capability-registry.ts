@@ -709,17 +709,17 @@ export const SETTING_CAPABILITY_REGISTRY: readonly SettingCapability[] = [
     moduleId: "profile",
     route: "/profile",
     scope: "user",
-    defaultValue: "System colour mode and the StreakBooks Classic palette",
+    defaultValue: "System colour mode, the StreakBooks Classic palette, and comfortable density",
     validation:
-      "Theme and palette values are validated; custom palettes require every supplied colour to pass the supported colour validator",
+      "Theme, palette, and density values are allowlisted; custom palettes require every supplied colour to pass the supported colour validator",
     permission:
       "Authenticated user can read and write only their own preference row under auth.uid() RLS",
     entitlement: null,
     persistence: "user_global_preferences keyed by authenticated user and personal_appearance",
     audit: "No company audit is recorded for this non-financial, user-owned display preference",
     consumer:
-      "Profile appearance loads independently of the selected organisation and applies across workspaces and devices",
-    test: "src/lib/settings/personal-appearance.functions.test.ts and tests/integration/user-global-appearance-preferences.sql",
+      "Profile appearance loads independently of the selected organisation and applies theme, palette, and density across workspaces and devices",
+    test: "src/lib/settings/personal-appearance.test.ts, src/lib/settings/personal-appearance.functions.test.ts, and tests/integration/user-global-appearance-preferences.sql",
   },
   {
     key: "notifications.reply_to",
@@ -1013,6 +1013,12 @@ export const MODULE_SETTINGS_COVERAGE: readonly ModuleSettingsCoverage[] = [
     moduleId: "gym",
     status: "partial",
     expected: "Activation, currency, timezone and ledger account mapping inside Gym settings",
+  },
+  {
+    moduleId: "education",
+    status: "partial",
+    expected:
+      "Institution, campus and academic-year setup; detailed education policy controls remain unbuilt",
   },
   { moduleId: "hr", status: "partial", expected: "Organisation, leave and workforce policy" },
   {

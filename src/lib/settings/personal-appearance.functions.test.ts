@@ -105,6 +105,8 @@ describe("personal appearance server functions", () => {
         lightBackground: "#aabbcc",
         darkBackground: "#010203",
       },
+      density: "comfortable",
+      navigationLayout: "sidebar",
     });
     expect(supabase.from).toHaveBeenCalledWith("user_global_preferences");
     expect(supabase.from).toHaveBeenCalledTimes(1);
@@ -116,7 +118,13 @@ describe("personal appearance server functions", () => {
     const query = makeQuery();
     const supabase = { from: vi.fn(() => query) };
     const invoke = savePersonalAppearancePreferences as unknown as (args: {
-      data: { theme: unknown; palette: unknown; customPalette?: unknown };
+      data: {
+        theme: unknown;
+        palette: unknown;
+        customPalette?: unknown;
+        density?: unknown;
+        navigationLayout?: unknown;
+      };
       context: { supabase: typeof supabase; userId: string };
     }) => Promise<unknown>;
 
@@ -145,6 +153,8 @@ describe("personal appearance server functions", () => {
         lightBackground: "#aabbcc",
         darkBackground: "#010203",
       },
+      density: "comfortable",
+      navigationLayout: "sidebar",
     });
     expect(query.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -160,6 +170,8 @@ describe("personal appearance server functions", () => {
             lightBackground: "#aabbcc",
             darkBackground: "#010203",
           },
+          density: "comfortable",
+          navigationLayout: "sidebar",
         },
       }),
       { onConflict: "user_id,preference_key" },
@@ -171,5 +183,17 @@ describe("personal appearance server functions", () => {
         context: { supabase, userId },
       }),
     ).toThrow("Choose a supported named colour palette");
+    expect(() =>
+      invoke({
+        data: { theme: "dark", palette: "classic", density: "extra-compact" },
+        context: { supabase, userId },
+      }),
+    ).toThrow("Choose a supported display density");
+    expect(() =>
+      invoke({
+        data: { theme: "dark", palette: "classic", navigationLayout: "floating" },
+        context: { supabase, userId },
+      }),
+    ).toThrow("Choose a supported navigation layout");
   });
 });

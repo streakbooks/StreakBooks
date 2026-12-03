@@ -16,6 +16,7 @@ const REQUIRED_MODULES = [
   ["Nonprofit", "/nonprofit"],
   ["Real Estate", "/real-estate"],
   ["Gym & Fitness", "/gym"],
+  ["Education", "/education"],
   ["HR", "/hr"],
   ["Products & Services", "/products-services"],
   ["Files", "/files"],

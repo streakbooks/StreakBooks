@@ -7,7 +7,7 @@
 
 This inventory classifies surfaces. It does **not** mark screens DONE under the finished-screen acceptance contract.
 
-## Sidebar modules (29)
+## Sidebar modules (33)
 
 | Module | Path | Subnav / tabs | Screen type | Premium status | Owner notes |
 | ------ | ---- | ------------- | ----------- | -------------- | ----------- |
@@ -19,6 +19,8 @@ This inventory classifies surfaces. It does **not** mark screens DONE under the 
 | Expenses | `/expense-management` | 16 sections | list/record | partial | Dedicated subnav |
 | CRM | `/crm` | CRM_SUBNAV | dashboard/kanban | partial | Multi-view; share chrome |
 | Property Management | `/property-management` | PM_SUBNAV | dashboard/list | partial | Foundation in progress |
+| Real Estate | `/real-estate` | module sections | dashboard/list | partial | New module foundation; route-level visual acceptance remains open |
+| Education | `/education` | — | dashboard/tool | partial | New module foundation; route-level visual acceptance remains open |
 | HR | `/hr` | HR_SUBNAV | dashboard/list | partial | Foundation in progress |
 | Contacts | `/contacts` | `?view=` + detail `?tab=` | list/record | partial | Native tab keyboard handlers |
 | Products & Services | `/products-services` | — | list | partial | |

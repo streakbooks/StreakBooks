@@ -35,6 +35,18 @@
 - Transaction entry follows [TRANSACTION_WORKSPACE_UX.md](./TRANSACTION_WORKSPACE_UX.md).
 - Semantic colour meaning follows [SEMANTIC_COLOUR_SYSTEM.md](./SEMANTIC_COLOUR_SYSTEM.md); originality rules in [ORIGINALITY_AND_REFERENCE_POLICY.md](./ORIGINALITY_AND_REFERENCE_POLICY.md).
 
+## Global field sizing and responsive layout
+
+- `FormControlShell` width variants constrain both the wrapper and its control: contact selectors up to 420px, dates up to 180px, money up to 160px, and currency up to 120px. They shrink to the available column and align to its start instead of stretching to the full row.
+- Use `width="full"` for descriptions, addresses, notes, and other text that benefits from the available width. Unclassified controls retain their parent layout's sizing.
+- Use `FormGrid` for related transaction fields and `FormSection` for settings groups. Keep grid children `min-w-0`; long values must wrap, scroll within their own table region, or expose a responsive card view.
+- Data tables may scroll horizontally inside their own bounded container when columns cannot remain readable. The page itself must not acquire horizontal overflow.
+- Shared controls keep visible keyboard focus, associated labels, reduced-motion support, and coarse-pointer sizing from the global tokens. Screen-level browser and assistive-technology acceptance remains tracked in the route inventory; source reuse alone does not establish that acceptance.
+
+### Required coverage evidence
+
+The visual route inventory at `docs/ux/premium-visual-route-inventory.json` lists every sidebar module and route. `npm run check:visual-coverage` enforces inventory completeness only; it does not assert visual quality. Mark a route or module runtime-verified only after recording desktop, tablet, mobile, keyboard/accessibility, theme, and browser evidence for its actual workflow.
+
 ## Component inventory (contracts)
 
 | Component | Behaviour contract |

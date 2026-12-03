@@ -12,7 +12,13 @@ import {
 import { ModuleSettingsLinks } from "@/components/settings/ModuleSettingsLinks";
 import { WakeSettings } from "@/components/ai-voice/WakeSettings";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useBlocker, useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  Link,
+  useBlocker,
+  useNavigate,
+  useRouterState,
+  useRouteContext,
+} from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Search, Settings2 } from "lucide-react";
@@ -83,6 +89,7 @@ import { FirmClientAccessLog } from "@/components/firm/FirmClientAccessLog";
 import { FirmPermissionApprovals } from "@/components/firm/FirmPermissionApprovals";
 import { SettingsNav } from "@/components/settings/SettingsNav";
 import { SettingsMobileNav } from "@/components/settings/SettingsMobileNav";
+import { PersonalAppearanceCard } from "@/components/settings/PersonalAppearanceCard";
 import { SettingsOverviewPanel } from "@/components/settings/SettingsOverviewPanel";
 import { SettingsFeatureManager } from "@/components/settings/SettingsFeatureManager";
 import { SettingsAccountingLocksPanel } from "@/components/settings/SettingsAccountingLocksPanel";
@@ -148,6 +155,7 @@ const CONFIG_SECTIONS: SettingsCategory[] = [
 ];
 
 export function SettingsPage() {
+  const { user } = useRouteContext({ from: "/_authenticated" });
   const { company, isPending: companyPending } = useActiveCompany();
   const companyId = company?.id ?? null;
 
@@ -168,15 +176,17 @@ export function SettingsPage() {
     );
   }
 
-  return <SettingsForCompany key={companyId} companyId={companyId} />;
+  return <SettingsForCompany key={companyId} companyId={companyId} userId={user.id} />;
 }
 
 export function SettingsForCompany({
   companyId,
   embeddedSection,
+  userId,
 }: {
   companyId: string;
   embeddedSection?: SettingsCategory;
+  userId?: string;
 }) {
   const navigate = useNavigate();
   const location = useRouterState({ select: (s) => s.location });
@@ -839,6 +849,7 @@ export function SettingsForCompany({
                   onOpenSearch={() => setCmdOpen(true)}
                 />
               ) : null}
+              {section === "personal" && userId ? <PersonalAppearanceCard userId={userId} /> : null}
               {section === "features" ? (
                 <SettingsFeatureManager companyId={companyId} canEdit={canEdit} />
               ) : null}

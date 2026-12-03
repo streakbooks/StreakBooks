@@ -851,6 +851,58 @@ export const ACCESS_AREAS: readonly AccessArea[] = [
     ],
   },
   {
+    id: "education",
+    label: "School & Education",
+    description: "Institution setup, admissions and student record access.",
+    items: [
+      {
+        permission: "education.view",
+        label: "View Education overview",
+        detail: "Open setup status and aggregate education metrics.",
+      },
+      {
+        permission: "education.settings.manage",
+        label: "Manage institution setup",
+        detail: "Update institution identity and add campuses.",
+      },
+      {
+        permission: "education.academics.manage",
+        label: "Manage academic years",
+        detail: "Create academic years and control their lifecycle.",
+      },
+      {
+        permission: "education.admissions.view",
+        label: "View admission records",
+        detail: "See applicant and guardian contact details.",
+      },
+      {
+        permission: "education.admissions.manage",
+        label: "Manage admissions",
+        detail: "Create applications, record decisions and accept offers.",
+      },
+      {
+        permission: "education.students.view",
+        label: "View student records",
+        detail: "See student identity and enrolment records.",
+      },
+      {
+        permission: "education.students.manage",
+        label: "Manage student records",
+        detail: "Create student records through approved enrolment.",
+      },
+      {
+        permission: "education.export",
+        label: "Export education records",
+        detail: "Export permitted education reports.",
+      },
+      {
+        permission: "education.sensitive.view",
+        label: "View sensitive student records",
+        detail: "Reserved for explicitly authorised health and safeguarding workflows.",
+      },
+    ],
+  },
+  {
     id: "nonprofit",
     label: "Nonprofit Management",
     description: "Funds, donations, grants and restricted-resource controls.",

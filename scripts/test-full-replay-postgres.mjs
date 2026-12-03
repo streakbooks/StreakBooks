@@ -232,6 +232,95 @@ try {
       );
     }
   }
+
+  // Exercise the Education rollback on the fully replayed schema, then reapply it so
+  // the test leaves the database at the repository-head schema.
+  const scalar = (query) =>
+    docker(
+      [
+        "exec",
+        "-i",
+        name,
+        "psql",
+        "-X",
+        "-q",
+        "-A",
+        "-t",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+      ],
+      query,
+    ).trim();
+  psql(read("supabase/rollback/20261203120000_education_admissions_foundation.sql"));
+  const count = (query) => Number(scalar(query));
+  const educationTablesQuery =
+    "SELECT count(*) FROM pg_tables " +
+    "WHERE schemaname='public' AND left(tablename, 10)='education_'";
+  const educationFunctionsQuery =
+    "SELECT count(*) FROM pg_proc p " +
+    "JOIN pg_namespace n ON n.oid=p.pronamespace " +
+    "WHERE n.nspname='public' AND left(p.proname::text, 10)='education_'";
+  const educationPermissionsQuery =
+    "SELECT count(*) FROM public.role_permissions WHERE left(permission, 10)='education.'";
+  const rollbackState = {
+    tables: count(educationTablesQuery),
+    functions: count(educationFunctionsQuery),
+    permissions: count(educationPermissionsQuery),
+  };
+  if (
+    rollbackState.tables !== 0 ||
+    rollbackState.functions !== 0 ||
+    rollbackState.permissions !== 0
+  ) {
+    throw new Error(
+      "Education rollback left schema or permission state behind: " + JSON.stringify(rollbackState),
+    );
+  }
+  psql(read("supabase/migrations/20261203120000_education_admissions_foundation.sql"));
+  const replayState = {
+    tables: count(educationTablesQuery),
+    functions: count(educationFunctionsQuery),
+    permissions: count(educationPermissionsQuery),
+  };
+  if (replayState.tables !== 8 || replayState.functions !== 10 || replayState.permissions !== 24) {
+    throw new Error(
+      "Education rollback/replay did not restore expected state: " + JSON.stringify(replayState),
+    );
+  }
+  const securityState = {
+    rowLevelSecuredTables: count(
+      "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace " +
+        "WHERE n.nspname='public' AND c.relkind IN ('r','p') " +
+        "AND left(c.relname, 10)='education_' AND c.relrowsecurity",
+    ),
+    anonymousSettingsSelect: scalar(
+      "SELECT has_table_privilege('anon', 'public.education_settings', 'SELECT')::int",
+    ),
+    anonymousWorkspaceExecute: scalar(
+      "SELECT has_function_privilege('anon', 'public.education_workspace(uuid)', 'EXECUTE')::int",
+    ),
+    authenticatedWorkspaceExecute: scalar(
+      "SELECT has_function_privilege('authenticated', 'public.education_workspace(uuid)', 'EXECUTE')::int",
+    ),
+  };
+  if (
+    securityState.rowLevelSecuredTables !== 8 ||
+    securityState.anonymousSettingsSelect !== "0" ||
+    securityState.anonymousWorkspaceExecute !== "0" ||
+    securityState.authenticatedWorkspaceExecute !== "1"
+  ) {
+    throw new Error("Education grants or RLS checks failed: " + JSON.stringify(securityState));
+  }
+  console.log(
+    "education migration rollback/replay: 8 tables, 10 functions, 24 permissions restored",
+  );
+  console.log(
+    "education security: all 8 tables use RLS; anonymous access denied; authenticated RPC allowed",
+  );
 } catch (error) {
   failed = true;
   console.error(error?.message || error);

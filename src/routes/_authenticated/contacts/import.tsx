@@ -10,6 +10,7 @@ import { buildContactsCsv, parseContactsCsv } from "@/lib/contacts/contact-helpe
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import { EmptyState } from "@/components/common/states";
 import { ListWorkspace } from "@/components/workspace/ListWorkspace";
+import { markWorkspaceTransactionClean } from "@/components/workspace/use-workspace-dirty-guard";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -89,7 +90,10 @@ function ContactImportPage() {
       ]);
       if (res.failed > 0)
         toast.warning(`Import finished with ${res.failed} row errors. Review the results below.`);
-      else toast.success(`Import finished: ${res.created} created`);
+      else {
+        toast.success(`Import finished: ${res.created} created`);
+        markWorkspaceTransactionClean();
+      }
     },
     onError: (e) => toast.error(friendlyAuthError(e)),
   });

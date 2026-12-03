@@ -47,6 +47,7 @@ import { friendlyAuthError } from "@/lib/auth-helpers";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { LoadingState, EmptyState } from "@/components/common/states";
 import { ListWorkspace } from "@/components/workspace/ListWorkspace";
+import { markWorkspaceTransactionClean } from "@/components/workspace/use-workspace-dirty-guard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -383,6 +384,7 @@ export function BankImportContent({ embedded = false }: { embedded?: boolean }) 
       setOfxInfo(null);
       setMapping(null);
       setIncludeDuplicates(false);
+      markWorkspaceTransactionClean();
     },
     onError: (e) => toast.error(friendlyAuthError(e)),
   });

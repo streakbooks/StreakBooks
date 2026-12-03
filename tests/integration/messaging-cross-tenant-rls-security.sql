@@ -12,6 +12,7 @@ DO $$
 DECLARE
   _record_discussion_definition TEXT;
   _record_discussion_oid OID;
+  _portal_thread_oid OID;
 BEGIN
   RAISE NOTICE 'messaging-cross-tenant-rls-security: structural checks';
 
@@ -75,6 +76,22 @@ BEGIN
   END IF;
   IF has_function_privilege('anon', _record_discussion_oid, 'EXECUTE') THEN
     RAISE EXCEPTION 'anonymous role can execute record discussion RPC';
+  END IF;
+
+  SELECT p.oid INTO _portal_thread_oid
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public'
+    AND p.proname = 'messaging_portal_list_thread'
+    AND p.pronargs = 2;
+  IF _portal_thread_oid IS NULL THEN
+    RAISE EXCEPTION 'messaging_portal_list_thread RPC missing';
+  END IF;
+  IF has_function_privilege('anon', _portal_thread_oid, 'EXECUTE') THEN
+    RAISE EXCEPTION 'anonymous role can execute portal discussion read RPC';
+  END IF;
+  IF NOT has_function_privilege('authenticated', _portal_thread_oid, 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated role cannot execute portal discussion read RPC';
   END IF;
   IF position('has_company_permission(_company_id, _required_permission)' IN _record_discussion_definition) = 0 THEN
     RAISE EXCEPTION 'record discussion RPC does not enforce module view permission';

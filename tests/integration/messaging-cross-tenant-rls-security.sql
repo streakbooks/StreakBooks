@@ -12,6 +12,7 @@ DO $$
 DECLARE
   _record_discussion_definition TEXT;
   _record_discussion_oid OID;
+  _portal_thread_oid OID;
 BEGIN
   RAISE NOTICE 'messaging-cross-tenant-rls-security: structural checks';
 
@@ -75,6 +76,27 @@ BEGIN
   END IF;
   IF has_function_privilege('anon', _record_discussion_oid, 'EXECUTE') THEN
     RAISE EXCEPTION 'anonymous role can execute record discussion RPC';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.messaging_on_company_member_status()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.messaging_on_company_member_status()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'trigger-only messaging status hook is directly executable';
+  END IF;
+
+  SELECT p.oid INTO _portal_thread_oid
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public'
+    AND p.proname = 'messaging_portal_list_thread'
+    AND p.pronargs = 2;
+  IF _portal_thread_oid IS NULL THEN
+    RAISE EXCEPTION 'messaging_portal_list_thread RPC missing';
+  END IF;
+  IF has_function_privilege('anon', _portal_thread_oid, 'EXECUTE') THEN
+    RAISE EXCEPTION 'anonymous role can execute portal discussion read RPC';
+  END IF;
+  IF NOT has_function_privilege('authenticated', _portal_thread_oid, 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated role cannot execute portal discussion read RPC';
   END IF;
   IF position('has_company_permission(_company_id, _required_permission)' IN _record_discussion_definition) = 0 THEN
     RAISE EXCEPTION 'record discussion RPC does not enforce module view permission';
@@ -244,5 +266,152 @@ BEGIN
   END;
 
   RAISE NOTICE 'messaging record discussion direct-RPC authorization checks passed';
+END $$;
+ROLLBACK;
+
+-- Functional portal discussion RPC checks: only the bound active membership may read
+-- its invoice thread; another portal contact and an internal conversation are denied.
+BEGIN;
+DO $$
+DECLARE
+  _actor_a UUID := gen_random_uuid();
+  _actor_b UUID := gen_random_uuid();
+  _company UUID := gen_random_uuid();
+  _contact_a UUID;
+  _contact_b UUID;
+  _membership_a UUID;
+  _membership_b UUID;
+  _invoice_a UUID;
+  _invoice_b UUID;
+  _conversation_a UUID := gen_random_uuid();
+  _conversation_b UUID := gen_random_uuid();
+  _internal_conversation UUID := gen_random_uuid();
+  _message_count INTEGER;
+  _marker_a CONSTANT TEXT := 'portal-thread-owner-a-' || gen_random_uuid()::text;
+  _marker_b CONSTANT TEXT := 'portal-thread-owner-b-' || gen_random_uuid()::text;
+BEGIN
+  INSERT INTO auth.users (id, email, role, raw_app_meta_data, raw_user_meta_data)
+  VALUES
+    (_actor_a, 'portal-rpc-a-' || _actor_a::text || '@example.invalid', 'authenticated', '{}'::jsonb, '{}'::jsonb),
+    (_actor_b, 'portal-rpc-b-' || _actor_b::text || '@example.invalid', 'authenticated', '{}'::jsonb, '{}'::jsonb);
+
+  INSERT INTO public.companies (
+    id, name, country_code, base_currency, fiscal_year_end_month,
+    fiscal_year_end_day, timezone, created_by
+  ) VALUES (
+    _company, 'Portal RPC Isolation Test', 'US', 'USD', 12, 31, 'UTC', _actor_a
+  );
+
+  INSERT INTO public.company_members (company_id, user_id, role, status)
+  VALUES (_company, _actor_a, 'accountant', 'active');
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('sub', _actor_a, 'role', 'authenticated')::text,
+    true
+  );
+
+  INSERT INTO public.contacts (company_id, name, kind)
+  VALUES (_company, 'Portal Customer A', 'customer') RETURNING id INTO _contact_a;
+  INSERT INTO public.contacts (company_id, name, kind)
+  VALUES (_company, 'Portal Customer B', 'customer') RETURNING id INTO _contact_b;
+
+  INSERT INTO public.sales_invoices (
+    company_id, contact_id, invoice_date, due_date, currency_code, created_by
+  ) VALUES
+    (_company, _contact_a, current_date, current_date + 30, 'USD', _actor_a)
+  RETURNING id INTO _invoice_a;
+  INSERT INTO public.sales_invoices (
+    company_id, contact_id, invoice_date, due_date, currency_code, created_by
+  ) VALUES
+    (_company, _contact_b, current_date, current_date + 30, 'USD', _actor_a)
+  RETURNING id INTO _invoice_b;
+
+  INSERT INTO public.portal_memberships (
+    company_id, contact_id, user_id, email, portal_role, status
+  ) VALUES
+    (_company, _contact_a, _actor_a, 'portal-a@example.invalid', 'customer', 'active')
+  RETURNING id INTO _membership_a;
+  INSERT INTO public.portal_memberships (
+    company_id, contact_id, user_id, email, portal_role, status
+  ) VALUES
+    (_company, _contact_b, _actor_b, 'portal-b@example.invalid', 'customer', 'active')
+  RETURNING id INTO _membership_b;
+
+  INSERT INTO public.messaging_settings (company_id, enabled, allow_customer)
+  VALUES (_company, true, true);
+
+  INSERT INTO public.messaging_conversations (
+    id, company_id, conversation_type, visibility, created_by
+  ) VALUES
+    (_conversation_a, _company, 'customer', 'customer', _actor_a),
+    (_conversation_b, _company, 'customer', 'customer', _actor_a),
+    (_internal_conversation, _company, 'record', 'internal', _actor_a);
+
+  INSERT INTO public.messaging_record_links (
+    company_id, conversation_id, record_type, record_id
+  ) VALUES
+    (_company, _conversation_a, 'sales_invoice', _invoice_a),
+    (_company, _conversation_b, 'sales_invoice', _invoice_b),
+    (_company, _internal_conversation, 'sales_invoice', _invoice_a);
+
+  INSERT INTO public.messaging_conversation_members (
+    company_id, conversation_id, participant_kind, user_id, portal_membership_id, status
+  ) VALUES
+    (_company, _conversation_a, 'portal_customer', _actor_a, _membership_a, 'active'),
+    (_company, _conversation_b, 'portal_customer', _actor_b, _membership_b, 'active'),
+    (_company, _internal_conversation, 'portal_customer', _actor_a, _membership_a, 'active');
+
+  INSERT INTO public.messaging_messages (
+    company_id, conversation_id, seq, author_user_id, author_kind, body, idempotency_key
+  ) VALUES
+    (_company, _conversation_a, 1, _actor_a, 'portal_customer', _marker_a, gen_random_uuid()),
+    (_company, _conversation_b, 1, _actor_b, 'portal_customer', _marker_b, gen_random_uuid()),
+    (_company, _internal_conversation, 1, _actor_a, 'member', 'internal-only-marker', gen_random_uuid());
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('sub', _actor_a, 'role', 'authenticated')::text,
+    true
+  );
+
+  SELECT count(*) INTO _message_count
+  FROM public.messaging_portal_list_thread(_membership_a, _conversation_a)
+  WHERE body = _marker_a;
+  IF _message_count <> 1 THEN
+    RAISE EXCEPTION 'portal member could not read their invoice discussion';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM public.messaging_portal_list_thread(_membership_a, _conversation_a)
+    WHERE body IN (_marker_b, 'internal-only-marker')
+  ) THEN
+    RAISE EXCEPTION 'portal discussion returned another customer or internal content';
+  END IF;
+
+  BEGIN
+    PERFORM 1 FROM public.messaging_portal_list_thread(_membership_a, _conversation_b);
+    RAISE EXCEPTION 'portal member A read customer B conversation';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'conversation unavailable' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    PERFORM 1 FROM public.messaging_portal_list_thread(_membership_a, _internal_conversation);
+    RAISE EXCEPTION 'portal member read an internal conversation';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'conversation unavailable' THEN RAISE; END IF;
+  END;
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('sub', _actor_b, 'role', 'authenticated')::text,
+    true
+  );
+  BEGIN
+    PERFORM 1 FROM public.messaging_portal_list_thread(_membership_b, _conversation_a);
+    RAISE EXCEPTION 'portal member B read customer A conversation';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'conversation unavailable' THEN RAISE; END IF;
+  END;
 END $$;
 ROLLBACK;

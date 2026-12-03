@@ -15,6 +15,7 @@
 | Retention purge execute | Fail-closed unless `MESSAGING_RETENTION_PURGE_EXECUTE=1` |
 | Dual-browser realtime E2E | Scaffolded; not executed; run with `STREAKBOOKS_E2E_MESSAGING=1` before claiming Phase 1 verified |
 | Firm multi-client isolation E2E | Requires distinct client paths and seeded unique conversation markers; gated and not executed against authenticated staging |
+| Portal record-discussion thread reads | Membership-scoped RPC and portal UI support are included in the pending follow-up migration; authenticated cross-customer E2E remains required before unlocking portals |
 | Quality CI workflow | Active on push, pull request and manual dispatch; see `.github/workflows/quality.yml` |
 
 ## Production defaults
@@ -27,7 +28,7 @@
 ## Remaining production gates
 
 - Investigate and record the safety evidence for the already-applied migration. The repository records no automatic backups/PITR for `qugoaaizclvkzesptovm`, and its historical backup evidence is for another project. Do not claim the backup precondition was met or run additional hosted migrations until the release owner reconciles the gap and records a target-specific recovery plan.
-- Run authenticated internal two-browser realtime, portal isolation, and firm multi-client E2E with approved fixtures.
+- Run authenticated internal two-browser realtime, portal record-discussion, and firm multi-client E2E with approved fixtures. The new portal read RPC migration must be applied in the authorized staging/production sequence before it can run.
 - Verify actual email delivery and retry/diagnostic behavior with the configured provider.
 - Supabase `reporting-worker` Edge Function v2 is active. Its first observed post-deploy scheduled request returned HTTP 200 at 2026-12-03 04:11:03 UTC, the critical health query was clear at 04:11 UTC, and the live heartbeat at 04:12 UTC confirmed `provider_configured=false` with no sender. This clears the worker 5xx alert; outbound report delivery remains paused. Configure `RESEND_API_KEY` and a verified `EMAIL_FROM`, then test real delivery before calling email production-ready.
 - Production deployment is not verified. PR #159 Vercel contexts report that the private organization repository cannot deploy on the Hobby plan; the connected Vercel account also lacks access to the `streak-books` team scope.

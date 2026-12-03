@@ -14,6 +14,7 @@
 | Cron endpoints require `STREAKBOOKS_CRON_SECRET` | Yes (`digest`, `retention`, `outbox`) |
 | Retention purge execute | Fail-closed unless `MESSAGING_RETENTION_PURGE_EXECUTE=1` |
 | Dual-browser realtime E2E | Scaffolded; not executed; run with `STREAKBOOKS_E2E_MESSAGING=1` before claiming Phase 1 verified |
+| Firm multi-client isolation E2E | Requires distinct client paths and seeded unique conversation markers; gated and not executed against authenticated staging |
 | Quality CI workflow | Active on push, pull request and manual dispatch; see `.github/workflows/quality.yml` |
 
 ## Production defaults

@@ -293,10 +293,12 @@ test("bill supplier drawer preserves unsaved input and remains contained on mobi
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/?flow=bill");
+  await page.goto("/purchases/bills/new");
+  await expect(page.locator('[data-workspace-mode="transaction"]')).toBeVisible();
   const shellNavigation = page.getByTestId("transaction-shell-navigation");
   const billWorkspace = page.locator('[data-slot="bill-workspace-layout"]');
   await expect(shellNavigation).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open module menu" })).toBeVisible();
   expect(await billWorkspace.evaluate((node) => getComputedStyle(node).position)).not.toBe("fixed");
   const [navigationBounds, workspaceBounds] = await Promise.all([
     shellNavigation.boundingBox(),
@@ -315,6 +317,27 @@ test("bill supplier drawer preserves unsaved input and remains contained on mobi
   await expect(page.getByRole("textbox", { name: "Unsaved bill note" })).toHaveValue(
     "Unsaved work",
   );
+});
+
+test("bill route shows shared horizontal module navigation on desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/purchases/bills/new");
+  await expect(page.locator('[data-workspace-mode="transaction"]')).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Workspace sidebar" })).toHaveCount(0);
+  const shellNavigation = page.getByTestId("transaction-shell-navigation");
+  const moduleNavigation = page.getByRole("navigation", { name: "Transaction modules" });
+  await expect(shellNavigation).toBeVisible();
+  await expect(moduleNavigation).toBeVisible();
+  await expect(moduleNavigation.getByRole("link", { name: "Purchases" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const [navigationBounds, workspaceBounds] = await Promise.all([
+    shellNavigation.boundingBox(),
+    page.locator('[data-slot="bill-workspace-layout"]').boundingBox(),
+  ]);
+  expect(workspaceBounds!.y).toBeGreaterThanOrEqual(navigationBounds!.y + navigationBounds!.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test.describe("touch input", () => {

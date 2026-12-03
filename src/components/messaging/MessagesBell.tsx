@@ -17,7 +17,13 @@ import {
 } from "@/hooks/use-messaging";
 
 /** Header slide-out messaging panel. Preserves the current page underneath. */
-export function MessagesBell({ companyId }: { companyId: string | null }) {
+export function MessagesBell({
+  companyId,
+  showLabel = false,
+}: {
+  companyId: string | null;
+  showLabel?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const unread = useMessagingUnread(companyId);
   const settings = useMessagingSettings(companyId);
@@ -32,12 +38,18 @@ export function MessagesBell({ companyId }: { companyId: string | null }) {
       <SheetTrigger asChild>
         <Button
           variant="ghost"
-          size="icon"
-          className="relative shrink-0"
+          size={showLabel ? "sm" : "icon"}
+          className={
+            showLabel
+              ? "relative w-full justify-start gap-2 px-2 pointer-coarse:h-11 pointer-coarse:min-h-11"
+              : "relative shrink-0"
+          }
           aria-label={`Messages, ${count} unread`}
+          title="Messages"
           disabled={!companyId}
         >
           <MessageSquare className="size-4" aria-hidden />
+          {showLabel ? <span>Messages</span> : null}
           {count > 0 && (
             <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1 text-[10px] text-primary-foreground">
               {count > 99 ? "99+" : count}

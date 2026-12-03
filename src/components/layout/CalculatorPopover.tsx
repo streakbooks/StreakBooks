@@ -29,7 +29,7 @@ const keys = [
   "=",
 ];
 
-export function CalculatorPopover() {
+export function CalculatorPopover({ showLabel = false }: { showLabel?: boolean }) {
   const [open, setOpen] = useState(false);
   const [expression, setExpression] = useState("");
   const [answer, setAnswer] = useState<string | null>(null);
@@ -92,12 +92,17 @@ export function CalculatorPopover() {
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          size="icon"
-          className="shrink-0"
+          size={showLabel ? "sm" : "icon"}
+          className={
+            showLabel
+              ? "w-full justify-start gap-2 px-2 pointer-coarse:h-11 pointer-coarse:min-h-11"
+              : "shrink-0"
+          }
           aria-label="Open calculator"
           title="Calculator"
         >
-          <Calculator className="size-5" />
+          <Calculator className="size-4" />
+          {showLabel ? <span>Calculator</span> : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent

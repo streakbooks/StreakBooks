@@ -14,6 +14,7 @@ export function VoiceAssistant() {
       session={session}
       expanded={expanded}
       onExpandedChange={setExpanded}
+      compact
     />
   );
 }

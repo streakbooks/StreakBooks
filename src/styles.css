@@ -100,7 +100,7 @@
   /* Density / chrome layout (Batch 25 + Batch 40 field widths). */
   --lb-sidebar-width: 16rem;
   --lb-sidebar-width-collapsed: 4.5rem;
-  --lb-header-height: 4rem;
+  --lb-header-height: 3.75rem;
   --lb-brand-bar-height: 3.5rem;
   --lb-control-height: 2.25rem; /* 36px — standard inputs/buttons */
   --lb-control-height-coarse: 2.75rem;
@@ -125,7 +125,7 @@
   --radius: 0.625rem;
   --lb-sidebar-width: 16rem;
   --lb-sidebar-width-collapsed: 4.5rem;
-  --lb-header-height: 4rem;
+  --lb-header-height: 3.75rem;
   --lb-brand-bar-height: 3.5rem;
   --lb-control-height: 2.25rem;
   --lb-control-height-coarse: 2.75rem;
@@ -605,6 +605,26 @@ html[data-ui-density="comfortable"] {
   border-radius: 14px;
   background: var(--card);
   box-shadow: 0 2px 12px color-mix(in oklab, var(--primary) 6%, transparent);
+}
+.voice-signal[data-compact="true"] .voice-signal-pill {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.voice-signal[data-compact="true"] .voice-signal-trigger {
+  width: 2.25rem;
+  height: 2.25rem;
+  min-height: 2.25rem;
+  justify-content: center;
+  padding: 2px;
+}
+.voice-signal[data-compact="true"] .voice-signal-name,
+.voice-signal[data-compact="true"] .voice-signal-trigger > svg,
+.voice-signal[data-compact="true"] .voice-signal-pill > button:not(.voice-signal-trigger) {
+  display: none;
+}
+.voice-signal[data-compact="true"] .voice-signal-core {
+  transform: scale(0.72);
 }
 .voice-signal-trigger {
   display: flex;
@@ -1613,30 +1633,20 @@ html[data-ui-density="comfortable"] {
   width: 100%;
 }
 
-html[data-ui-density] :is(
-  .lb-list-workspace,
-  .lb-record-workspace,
-  .lb-transaction-workspace,
-  .lb-form-grid
-) {
+html[data-ui-density]
+  :is(.lb-list-workspace, .lb-record-workspace, .lb-transaction-workspace, .lb-form-grid) {
   gap: var(--lb-density-gap, 0.75rem);
 }
 
-html[data-ui-density="compact"] :is(table, [role="grid"]) :is(
-  th,
-  td,
-  [role="columnheader"],
-  [role="gridcell"]
-) {
+html[data-ui-density="compact"]
+  :is(table, [role="grid"])
+  :is(th, td, [role="columnheader"], [role="gridcell"]) {
   padding-block: 0.25rem;
 }
 
-html[data-ui-density="comfortable"] :is(table, [role="grid"]) :is(
-  th,
-  td,
-  [role="columnheader"],
-  [role="gridcell"]
-) {
+html[data-ui-density="comfortable"]
+  :is(table, [role="grid"])
+  :is(th, td, [role="columnheader"], [role="gridcell"]) {
   padding-block: 0.75rem;
 }
 

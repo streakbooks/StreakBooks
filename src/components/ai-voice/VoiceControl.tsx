@@ -26,11 +26,13 @@ export function VoiceControl({
   wake,
   expanded,
   onExpandedChange,
+  compact = false,
 }: {
   session: AssistantController;
   wake: WakeController;
   expanded: boolean;
   onExpandedChange(value: boolean): void;
+  compact?: boolean;
 }) {
   const state = useVoiceSnapshot(session);
   const standby = useWakeSnapshot(wake);
@@ -61,6 +63,7 @@ export function VoiceControl({
       className="voice-signal print:hidden"
       data-phase={state.phase}
       data-wake={wakeMic ? "on" : "off"}
+      data-compact={compact ? "true" : undefined}
     >
       <div className="voice-signal-pill">
         <button

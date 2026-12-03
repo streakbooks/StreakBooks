@@ -175,12 +175,22 @@ const EXPECTED_TOP_LEVEL = new Map([
   ["Help", "/help"],
 ]);
 const registeredRoutePaths = new Set(
-  [...read("src/routeTree.gen.ts").matchAll(/\bpath:\s*'([^']+)'/g)].map(
+  [...read("src/routeTree.gen.ts").matchAll(/(?:\bpath:|\bfullPath:|\|)\s*'([^']+)'/g)].map(
     (match) => match[1].replace(/\/+$/, "") || "/",
   ),
 );
+const registeredRouteTemplates = [...registeredRoutePaths].map(
+  (path) =>
+    new RegExp(`^${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\$[^/]+/g, "[^/]+")}$`),
+);
+const hasRegisteredRoute = (path) =>
+  registeredRoutePaths.has(path) ||
+  registeredRouteTemplates.some((template) => template.test(path));
+const navSource = read("src/lib/nav.ts");
+const sidebarCatalogue = navSource.match(/export const navItems:[\s\S]*?\n\];/)?.[0] ?? "";
+const globalMenuSource = navSource.match(/export const GLOBAL_NAV_MENUS:[\s\S]*?\n\];/)?.[0] ?? "";
 const navigationEntries = [
-  ...read("src/lib/nav.ts").matchAll(/\blabel:\s*"([^"]+)"\s*,\s*to:\s*"([^"]+)"/g),
+  ...sidebarCatalogue.matchAll(/\blabel:\s*"([^"]+)"\s*,\s*to:\s*"([^"]+)"/g),
 ].map((match) => ({ label: match[1], to: match[2] }));
 const seenLabels = new Set();
 const seenPaths = new Set();
@@ -189,7 +199,7 @@ for (const item of navigationEntries) {
   if (seenPaths.has(item.to)) failures.push(`Duplicate sidebar destination: ${item.to}`);
   seenLabels.add(item.label);
   seenPaths.add(item.to);
-  if (!registeredRoutePaths.has(item.to))
+  if (!hasRegisteredRoute(item.to))
     failures.push(`Sidebar destination missing in generated router: ${item.label} (${item.to})`);
 }
 for (const [label, destination] of EXPECTED_TOP_LEVEL) {
@@ -201,8 +211,31 @@ if (navigationEntries.length !== EXPECTED_TOP_LEVEL.size)
     `Expected ${EXPECTED_TOP_LEVEL.size} unique top-level modules; found ${navigationEntries.length}`,
   );
 
-const nav = read("src/lib/nav.ts");
-const known = (nav.match(/\blabel:\s*"/g) ?? []).length;
+const expectedPrimaryOrder = [
+  "Home",
+  "Sales",
+  "Purchases",
+  "Banking",
+  "Accounting",
+  "Reporting",
+  "Contacts",
+  "Payroll",
+  "Expenses",
+  "Tax",
+];
+const primaryLabels = [...globalMenuSource.matchAll(/\blabel:\s*"([^"]+)"\s*,\s*icon:/g)].map(
+  (match) => match[1],
+);
+if (JSON.stringify(primaryLabels) !== JSON.stringify(expectedPrimaryOrder))
+  failures.push(`Primary module order mismatch: ${primaryLabels.join(", ")}`);
+for (const [, label, destination] of globalMenuSource.matchAll(
+  /\blabel:\s*"([^"]+)"\s*,\s*to:\s*"([^"]+)"/g,
+)) {
+  if (!hasRegisteredRoute(destination))
+    failures.push(`Global menu destination missing in generated router: ${label} (${destination})`);
+}
+
+const known = (navSource.match(/\blabel:\s*"/g) ?? []).length;
 if (known < 18)
   failures.push(`Navigation catalogue unexpectedly shrank: ${known} labelled entries`);
 

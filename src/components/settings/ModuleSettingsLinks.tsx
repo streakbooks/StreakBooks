@@ -13,19 +13,44 @@ import {
   settingsRouteForSection,
 } from "@/lib/settings/route-model";
 import { currentSettingsReturnTo, validateSettingsReturnTo } from "@/lib/settings/return-context";
+import { useCan } from "@/hooks/use-can";
+type SettingsLinkPassThrough = Pick<
+  React.AnchorHTMLAttributes<HTMLAnchorElement>,
+  | "id"
+  | "role"
+  | "tabIndex"
+  | "onClick"
+  | "onFocus"
+  | "onBlur"
+  | "onKeyDown"
+  | "onPointerDown"
+  | "onPointerMove"
+  | "onPointerLeave"
+  | "onMouseEnter"
+  | "onMouseLeave"
+  | "aria-current"
+  | "aria-disabled"
+> & {
+  "data-disabled"?: string;
+  "data-highlighted"?: string;
+};
+
+type SettingsDestinationLinkProps = SettingsLinkPassThrough & {
+  destination: SettingsDestination;
+  children: React.ReactNode;
+  className?: string;
+  ariaLabel?: string;
+  mode?: "panel" | "route";
+};
+
 export function SettingsDestinationLink({
   destination,
   children,
   className,
   ariaLabel,
   mode = "route",
-}: {
-  destination: SettingsDestination;
-  children: React.ReactNode;
-  className?: string;
-  ariaLabel?: string;
-  mode?: "panel" | "route";
-}) {
+  ...linkProps
+}: SettingsDestinationLinkProps) {
   const location = useRouterState({ select: (s) => s.location });
   const currentSearch = location.search as Record<string, unknown>;
   const returnTo =
@@ -54,8 +79,9 @@ export function SettingsDestinationLink({
               ? { section: destination.section }
               : destination.from
                 ? { from: destination.from }
-                : {}
+                : (destination.search ?? {})
       }
+      {...linkProps}
       className={className}
       aria-label={ariaLabel}
       activeOptions={{ exact: true }}
@@ -103,8 +129,10 @@ export function ModuleSettingsLinks({
 }
 export function WorkspaceSettingsShortcut({ pathname }: { pathname: string }) {
   const module = workspaceSettingsFor(pathname);
+  const { can, ready } = useCan();
   if (
     !module ||
+    (module.destination.permission && (!ready || !can(module.destination.permission))) ||
     module.pinned ||
     (module.rootHasSettingsLink && pathname.replace(/\/$/, "") === module.prefix) ||
     pathname.replace(/\/$/, "") === module.destination.to

@@ -36,6 +36,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { CompanySwitcher } from "@/components/layout/CompanySwitcher";
 import { TransactionWorkspaceNavigation } from "@/components/layout/TransactionWorkspaceNavigation";
+import { useTransactionViewport } from "@/components/layout/use-transaction-viewport";
 import { CalculatorPopover } from "@/components/layout/CalculatorPopover";
 import { GlobalSearch } from "@/components/layout/GlobalSearch";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
@@ -462,6 +463,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
       ),
   });
   const transactionMode = workspaceMode === "transaction";
+  useTransactionViewport(pathname, transactionMode);
   const settingsPanel = useRouterState({
     select: (s) =>
       parseSettingsPanel((s.location.search as Record<string, unknown>)["settingsPanel"]),

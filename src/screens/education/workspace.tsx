@@ -989,9 +989,7 @@ function SelectField({
           label: optionLabel,
         }))}
         placeholder={
-          options.length
-            ? `Choose ${label.toLowerCase()}`
-            : `No ${label.toLowerCase()} available`
+          options.length ? `Choose ${label.toLowerCase()}` : `No ${label.toLowerCase()} available`
         }
         disabled={!options.length}
       />

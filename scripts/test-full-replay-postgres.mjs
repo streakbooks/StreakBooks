@@ -287,7 +287,9 @@ try {
     permissions: count(educationPermissionsQuery),
   };
   if (replayState.tables !== 8 || replayState.functions !== 10 || replayState.permissions !== 24) {
-    throw new Error("Education rollback/replay did not restore expected state: " + JSON.stringify(replayState));
+    throw new Error(
+      "Education rollback/replay did not restore expected state: " + JSON.stringify(replayState),
+    );
   }
   const securityState = {
     rowLevelSecuredTables: count(
@@ -311,12 +313,14 @@ try {
     securityState.anonymousWorkspaceExecute !== "0" ||
     securityState.authenticatedWorkspaceExecute !== "1"
   ) {
-    throw new Error(
-      "Education grants or RLS checks failed: " + JSON.stringify(securityState),
-    );
+    throw new Error("Education grants or RLS checks failed: " + JSON.stringify(securityState));
   }
-  console.log("education migration rollback/replay: 8 tables, 10 functions, 24 permissions restored");
-  console.log("education security: all 8 tables use RLS; anonymous access denied; authenticated RPC allowed");
+  console.log(
+    "education migration rollback/replay: 8 tables, 10 functions, 24 permissions restored",
+  );
+  console.log(
+    "education security: all 8 tables use RLS; anonymous access denied; authenticated RPC allowed",
+  );
 } catch (error) {
   failed = true;
   console.error(error?.message || error);

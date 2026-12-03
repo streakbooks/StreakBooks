@@ -1,3 +1,6 @@
+-- The membership status hook is trigger-only and must not be callable as an API RPC.
+REVOKE ALL ON FUNCTION public.messaging_on_company_member_status() FROM PUBLIC, anon, authenticated;
+
 -- Read portal record-discussion messages only for the authenticated portal membership
 -- that is an active participant in the record-linked customer/vendor conversation.
 

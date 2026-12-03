@@ -22,6 +22,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Route as BatchRoute } from "@/routes/_authenticated/purchases/payments.batch";
 import { PortalInvoiceDetail } from "@/components/portals/customer-pages";
 import { BillWorkspaceLayout } from "@/components/purchases/BillWorkspaceLayout";
+import { TransactionWorkspaceNavigation } from "@/components/layout/TransactionWorkspaceNavigation";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -30,6 +31,7 @@ import {
   createRouter,
   Outlet,
   RouterProvider,
+  useRouterState,
 } from "@tanstack/react-router";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/common/states";
 import { ModuleSubnav } from "@/components/common/ModuleSubnav";
@@ -71,6 +73,7 @@ import {
 } from "@/components/ui/table";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import { resolveWorkspaceMode, workspaceSidebarVisibilityClass } from "@/lib/workspace-mode";
 import "../../src/styles.css";
 // Only browser-local interactions; no database connection or financial mutation.
 new Function(THEME_INIT_SCRIPT)();
@@ -211,15 +214,34 @@ export function Fixture() {
 }
 function BillFixture() {
   const [tab, setTab] = useState("summary");
+  const location = useRouterState({
+    select: (state) => ({ pathname: state.location.pathname, search: state.location.search }),
+  });
+  const mode = resolveWorkspaceMode(
+    location.pathname,
+    new URLSearchParams(location.search as Record<string, string>).toString(),
+  );
   return (
-    <div>
-      <header
-        data-testid="transaction-shell-navigation"
-        className="sticky top-0 z-30 flex h-16 items-center border-b bg-card px-4"
+    <div data-workspace-mode={mode}>
+      <aside
+        aria-label="Workspace sidebar"
+        className={`${workspaceSidebarVisibilityClass(mode)} border-r p-4`}
       >
-        Transaction navigation
-      </header>
-      <main className="p-4">
+        Workspace navigation
+      </aside>
+      <div>
+        {mode === "transaction" ? (
+          <header
+            data-testid="transaction-shell-navigation"
+            className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-2 border-b bg-card px-4 sm:flex-nowrap"
+          >
+            <TransactionWorkspaceNavigation />
+            <span className="hidden md:inline">Organisation</span>
+            <span className="hidden lg:inline">Global search</span>
+            <span className="hidden lg:inline">Notifications</span>
+            <span className="hidden lg:inline">User controls</span>
+          </header>
+        ) : null}
         <BillWorkspaceLayout
           fullScreen
           companyId="fixture-company"
@@ -247,7 +269,7 @@ function BillFixture() {
         >
           <Input aria-label="Unsaved bill note" defaultValue="Keep this note" />
         </BillWorkspaceLayout>
-      </main>
+      </div>
     </div>
   );
 }
@@ -582,7 +604,11 @@ function LookupMigrationFixture() {
 }
 
 function Scenario() {
-  if (window.location.pathname.startsWith("/accounting")) return <Outlet />;
+  if (
+    window.location.pathname.startsWith("/accounting") ||
+    window.location.pathname === "/purchases/bills/new"
+  )
+    return <Outlet />;
   const params = new URLSearchParams(window.location.search);
   if (params.get("flow") === "lookup-migration") return <LookupMigrationFixture />;
   if (params.get("flow") === "captcha") return <CaptchaFixture />;
@@ -695,9 +721,15 @@ const journalDraftList = createRoute({
     );
   },
 });
+const billNew = createRoute({
+  getParentRoute: () => root,
+  path: "/purchases/bills/new",
+  component: BillFixture,
+});
 const router = createRouter({
   routeTree: root.addChildren([
     child,
+    billNew,
     app.addChildren([accounting, accountDetail, journalDraft, journalNew, journalDraftList]),
   ]),
 });

@@ -29,6 +29,35 @@ test("transaction routes switch to full-width navigation, open in new tabs, and 
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 });
 
+test("new bill resets horizontal workspace scroll so transaction navigation stays visible", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/purchases");
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+
+  await page.evaluate(() => {
+    const wideWorkspace = document.createElement("div");
+    wideWorkspace.setAttribute("aria-hidden", "true");
+    wideWorkspace.style.width = "2200px";
+    wideWorkspace.style.height = "1px";
+    document.body.append(wideWorkspace);
+    window.scrollTo({ left: 400, top: 0 });
+  });
+  await expect.poll(() => page.evaluate(() => window.scrollX)).toBeGreaterThan(0);
+
+  await page.getByRole("link", { name: "New bill" }).click();
+  await expect(page).toHaveURL(/\/purchases\/bills\/new$/);
+  await expect(page.locator('[data-workspace-mode="transaction"]')).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Transaction navigation" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New bill workspace" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollX)).toBe(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/purchases$/);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+});
+
 test("unsaved transaction edits block module navigation until the user chooses", async ({
   page,
 }) => {

@@ -20,6 +20,7 @@ import {
   markWorkspaceTransactionClean,
   useWorkspaceDirtyGuard,
 } from "../../src/components/workspace/use-workspace-dirty-guard";
+import { useTransactionViewport } from "../../src/components/layout/use-transaction-viewport";
 import { REPORTING_TABS, parseReportingCentreSearch } from "../../src/lib/reports/centre-search";
 import "../../src/styles.css";
 
@@ -49,6 +50,7 @@ export function RootLayout() {
     location.pathname,
     new URLSearchParams(location.search as Record<string, string>).toString(),
   );
+  useTransactionViewport(location.pathname, mode === "transaction");
   return (
     <div
       data-workspace-mode={mode}
@@ -184,6 +186,7 @@ const purchases = createRoute({
   component: () => (
     <section>
       <h1>Purchases workspace</h1>
+      <Link to="/purchases/bills/new">New bill</Link>
       <Link to="/purchases" search={{ tab: "drafts" }}>
         Draft bills
       </Link>
@@ -192,6 +195,11 @@ const purchases = createRoute({
   validateSearch: (raw: Record<string, unknown>) => ({
     tab: raw["tab"] === "drafts" ? "drafts" : undefined,
   }),
+});
+const billCreate = createRoute({
+  getParentRoute: () => root,
+  path: "/purchases/bills/new",
+  component: () => <EntryFixture title="New bill workspace" />,
 });
 const accountingTabs = ["coa", "journals", "periods", "fx"] as const;
 const accounting = createRoute({
@@ -311,11 +319,12 @@ const routeTree = root.addChildren([
   bankReconcile,
   contactImport,
   purchases,
+  billCreate,
   accounting,
   reports,
   files,
 ]);
-const router = createRouter({ routeTree });
+const router = createRouter({ routeTree, scrollRestoration: true });
 declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;

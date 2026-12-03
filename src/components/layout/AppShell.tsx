@@ -8,6 +8,7 @@ import {
   Suspense,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -71,6 +72,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
@@ -152,27 +156,185 @@ function GroupedTopNavigation() {
   const { can } = useCan();
   const primaryMenus = visiblePrimaryNavigation(can);
   const navRef = useRef<HTMLElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const moreMeasureRef = useRef<HTMLButtonElement>(null);
   const [visibleCount, setVisibleCount] = useState(0);
+  const [compactViewport, setCompactViewport] = useState(false);
+  const [expandedOverflowId, setExpandedOverflowId] = useState<string | null>(null);
   const [pinnedPaths, setPinnedPaths] = useState<string[]>([]);
   useEffect(() => setPinnedPaths(readWorkspacePaths(NAV_PINS_KEY, NAV_MAX_PINS)), []);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 799px)");
+    const sync = () => setCompactViewport(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const togglePinnedPath = (path: string) => {
-    setPinnedPaths((previous) => {
-      const updated = previous.includes(path)
-        ? previous.filter((item) => item !== path)
-        : [path, ...previous].slice(0, NAV_MAX_PINS);
-      try {
-        window.localStorage.setItem(NAV_PINS_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new Event("streakbooks-navigation-pins-change"));
-      } catch {
-        /* Browser storage may be unavailable. */
-      }
-      return updated;
-    });
+    const updated = pinnedPaths.includes(path)
+      ? pinnedPaths.filter((item) => item !== path)
+      : [path, ...pinnedPaths].slice(0, NAV_MAX_PINS);
+    setPinnedPaths(updated);
+    try {
+      window.localStorage.setItem(NAV_PINS_KEY, JSON.stringify(updated));
+      window.dispatchEvent(new Event("streakbooks-navigation-pins-change"));
+    } catch {
+      /* Browser storage may be unavailable. */
+    }
   };
   const isActive = (to: string) =>
     to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(to + "/");
+  const menuSignature = primaryMenus.map((item) => item.id).join("|");
+  const overflowEntries = (item: (typeof GLOBAL_NAV_MENUS)[number]) => {
+    const module = navItems.find((candidate) => candidate.to === item.entries[0]?.to);
+    const settings = workspaceSettingsFor(item.entries[0]?.to ?? "");
+    const canOpenSettings =
+      settings && (!settings.destination.permission || can(settings.destination.permission));
+
+    return (
+      <>
+        {item.entries.map((entry) => (
+          <DropdownMenuItem key={entry.to} asChild>
+            <Link
+              to={entry.to}
+              aria-current={isActive(entry.to) ? "page" : undefined}
+              className="gap-2"
+              onClick={() => setExpandedOverflowId(null)}
+            >
+              <item.icon className="size-4" aria-hidden />
+              <span>{entry.label}</span>
+            </Link>
+          </DropdownMenuItem>
+        ))}
+        {module ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault();
+                togglePinnedPath(module.to);
+              }}
+            >
+              <Star
+                className={cn(
+                  "size-4",
+                  pinnedPaths.includes(module.to) && "fill-current text-primary",
+                )}
+                aria-hidden
+              />
+              {pinnedPaths.includes(module.to) ? "Remove from favourites" : "Add to favourites"}
+            </DropdownMenuItem>
+          </>
+        ) : null}
+        {canOpenSettings ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <SettingsDestinationLink destination={settings.destination} className="gap-2">
+                <Settings className="size-4" aria-hidden />
+                <span>{settings.label}</span>
+              </SettingsDestinationLink>
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </>
+    );
+  };
+  const overflowMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={compactViewport ? "Open module navigation" : "More navigation menus"}
+          title={compactViewport ? "Open module navigation" : "More navigation menus"}
+          className="h-9 shrink-0 gap-1 px-2 text-[13px]"
+        >
+          {compactViewport ? (
+            <Menu className="size-4" aria-hidden />
+          ) : (
+            <Ellipsis className="size-4" aria-hidden />
+          )}
+          <span className="max-[799px]:hidden">More</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        side="bottom"
+        sideOffset={6}
+        collisionPadding={12}
+        className="max-h-[min(75vh,36rem)] w-64 overflow-y-auto"
+        onCloseAutoFocus={() => setExpandedOverflowId(null)}
+      >
+        <DropdownMenuLabel>{compactViewport ? "Navigation" : "More modules"}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {compactViewport ? (
+          expandedOverflowId ? (
+            <>
+              <DropdownMenuItem
+                onSelect={(event) => {
+                  event.preventDefault();
+                  setExpandedOverflowId(null);
+                }}
+              >
+                <ChevronRight className="size-4 rotate-180" aria-hidden />
+                Back to modules
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {(() => {
+                const item = primaryMenus.find((candidate) => candidate.id === expandedOverflowId);
+                return item ? (
+                  <>
+                    <DropdownMenuLabel className="flex items-center gap-2 text-xs text-muted-foreground">
+                      {item.label}
+                    </DropdownMenuLabel>
+                    {overflowEntries(item)}
+                  </>
+                ) : null;
+              })()}
+            </>
+          ) : (
+            primaryMenus.slice(visibleCount).map((item) => (
+              <DropdownMenuItem
+                key={item.id}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  setExpandedOverflowId(item.id);
+                }}
+                className="min-h-10"
+              >
+                {item.label}
+                <ChevronRight className="ml-auto size-4" aria-hidden />
+              </DropdownMenuItem>
+            ))
+          )
+        ) : (
+          primaryMenus.slice(visibleCount).map((item) => (
+            <DropdownMenuSub key={item.id}>
+              <DropdownMenuSubTrigger className="min-h-10 gap-2">
+                <item.icon className="size-4" aria-hidden />
+                <span>{item.label}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent
+                sideOffset={6}
+                align="start"
+                collisionPadding={12}
+                className="max-h-[min(75vh,36rem)] w-72 overflow-y-auto"
+              >
+                <DropdownMenuLabel className="flex items-center gap-2 text-xs text-muted-foreground">
+                  {item.label}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {overflowEntries(item)}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ))
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
   const menu = (item: (typeof GLOBAL_NAV_MENUS)[number]) => {
-    const { id, label, entries, icon: Icon } = item;
+    const { id, label, entries } = item;
     const active = entries.some((entry) => isActive(entry.to));
     const settings = workspaceSettingsFor(entries[0]?.to ?? "");
     return (
@@ -188,9 +350,7 @@ function GroupedTopNavigation() {
               active && "bg-accent/70 text-accent-foreground",
             )}
           >
-            <Icon className="size-3.5" aria-hidden />
             {label}
-            <ChevronDown className="size-3.5" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
@@ -204,7 +364,6 @@ function GroupedTopNavigation() {
             return (
               <DropdownMenuItem key={entry.to} asChild>
                 <Link to={entry.to} aria-current={selected ? "page" : undefined} className="gap-2">
-                  <Icon className="size-4" aria-hidden />
                   <span>{entry.label}</span>
                 </Link>
               </DropdownMenuItem>
@@ -247,113 +406,86 @@ function GroupedTopNavigation() {
 
   useEffect(() => {
     const nav = navRef.current;
-    if (!nav) return;
+    const measurements = measureRef.current;
+    const moreMeasurement = moreMeasureRef.current;
+    if (!nav || !measurements || !moreMeasurement) return;
+    let mounted = true;
     const updateVisibleMenus = () => {
-      const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d");
-      if (!context) return;
-      context.font = "500 13px Inter, sans-serif";
-      const gap = 4;
-      const overflowWidth = 68;
-      const widths = GLOBAL_NAV_MENUS.map((item) => context.measureText(item.label).width + 55);
-      setVisibleCount(visiblePrimaryMenuCount(widths, nav.clientWidth, overflowWidth, gap));
+      if (!mounted) return;
+      const widths = Array.from(
+        measurements.querySelectorAll<HTMLElement>("[data-nav-measure-item]"),
+        (item) => item.getBoundingClientRect().width,
+      );
+      const gap = Number.parseFloat(window.getComputedStyle(nav).columnGap) || 0;
+      const availableWidth = nav.getBoundingClientRect().width;
+      const overflowWidth = moreMeasurement.getBoundingClientRect().width;
+      setVisibleCount(visiblePrimaryMenuCount(widths, availableWidth, overflowWidth, gap));
     };
     const observer = new ResizeObserver(updateVisibleMenus);
     observer.observe(nav);
+    observer.observe(measurements);
+    observer.observe(moreMeasurement);
+    measurements
+      .querySelectorAll<HTMLElement>("[data-nav-measure-item]")
+      .forEach((item) => observer.observe(item));
+    const header = nav.closest("header");
+    header
+      ?.querySelectorAll<HTMLElement>(
+        "[data-header-company-switcher], [data-header-utility-toolbar]",
+      )
+      .forEach((item) => observer.observe(item));
     window.addEventListener("resize", updateVisibleMenus);
     updateVisibleMenus();
-    void document.fonts?.ready.then(updateVisibleMenus);
+    void document.fonts?.ready.then(() => {
+      if (mounted) updateVisibleMenus();
+    });
     return () => {
+      mounted = false;
       observer.disconnect();
       window.removeEventListener("resize", updateVisibleMenus);
     };
-  }, []);
+  }, [compactViewport, menuSignature]);
 
   return (
     <nav
       ref={navRef}
       aria-label="Main navigation"
-      className="relative hidden min-w-0 flex-1 items-center gap-0.5 overflow-visible min-[600px]:flex"
+      className="relative flex min-w-0 flex-1 items-center gap-0.5 overflow-visible"
     >
-      {primaryMenus.slice(0, visibleCount).map(menu)}
-      {visibleCount < primaryMenus.length ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="More navigation menus"
-              className="h-9 shrink-0 gap-1 px-2 text-[13px]"
-            >
-              <Ellipsis className="size-4" aria-hidden />
-              More
-              <ChevronDown className="size-3.5" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="max-h-[min(75vh,36rem)] w-64 overflow-y-auto"
+      <div
+        ref={measureRef}
+        aria-hidden="true"
+        className="pointer-events-none invisible absolute left-0 top-0 flex w-max items-center gap-0.5 whitespace-nowrap"
+      >
+        {primaryMenus.map((item) => (
+          <Button
+            key={item.id}
+            variant="ghost"
+            size="sm"
+            tabIndex={-1}
+            data-nav-measure-item
+            className="h-9 shrink-0 gap-1 px-2 text-[13px]"
           >
-            <DropdownMenuLabel>More modules</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {primaryMenus.slice(visibleCount).map((item) => (
-              <div key={item.id}>
-                <DropdownMenuLabel className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <item.icon className="size-3.5" aria-hidden />
-                  {item.label}
-                </DropdownMenuLabel>
-                {item.entries.map((entry) => (
-                  <DropdownMenuItem key={entry.to} asChild>
-                    <Link
-                      to={entry.to}
-                      aria-current={isActive(entry.to) ? "page" : undefined}
-                      className="gap-2"
-                    >
-                      <item.icon className="size-4" aria-hidden />
-                      {entry.label}
-                    </Link>
-                  </DropdownMenuItem>
-                ))}
-                {(() => {
-                  const module = navItems.find((candidate) => candidate.to === item.entries[0]?.to);
-                  return module ? (
-                    <DropdownMenuItem onSelect={() => togglePinnedPath(module.to)}>
-                      <Star
-                        className={cn(
-                          "size-4",
-                          pinnedPaths.includes(module.to) && "fill-current text-primary",
-                        )}
-                        aria-hidden
-                      />
-                      {pinnedPaths.includes(module.to)
-                        ? "Remove from favourites"
-                        : "Add to favourites"}
-                    </DropdownMenuItem>
-                  ) : null;
-                })()}
-                {(() => {
-                  const settings = workspaceSettingsFor(item.entries[0]?.to ?? "");
-                  return settings &&
-                    (!settings.destination.permission || can(settings.destination.permission)) ? (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem asChild>
-                        <SettingsDestinationLink
-                          destination={settings.destination}
-                          className="gap-2"
-                        >
-                          <Settings className="size-4" aria-hidden />
-                          <span>{settings.label}</span>
-                        </SettingsDestinationLink>
-                      </DropdownMenuItem>
-                    </>
-                  ) : null;
-                })()}
-              </div>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
+            {item.label}
+          </Button>
+        ))}
+        <Button
+          ref={moreMeasureRef}
+          variant="ghost"
+          size="sm"
+          tabIndex={-1}
+          className="h-9 shrink-0 gap-1 px-2 text-[13px]"
+        >
+          {compactViewport ? (
+            <Menu className="size-4" aria-hidden />
+          ) : (
+            <Ellipsis className="size-4" aria-hidden />
+          )}
+          <span className="max-[799px]:hidden">More</span>
+        </Button>
+      </div>
+      {primaryMenus.slice(0, visibleCount).map(menu)}
+      {visibleCount < primaryMenus.length ? overflowMenu : null}
     </nav>
   );
 }
@@ -411,23 +543,20 @@ function NavigationLayoutSwitcher({
 }
 
 function HeaderTools({
-  companyId,
   userId,
   transactionMode,
+  overflowItems,
   navigationLayout,
   onNavigationLayoutChange,
   navigationLayoutDisabled,
 }: {
-  companyId: string | null;
   userId: string;
   transactionMode: boolean;
+  overflowItems: ReactNode[];
   navigationLayout: NavigationLayout;
   onNavigationLayoutChange: (value: NavigationLayout) => void;
   navigationLayoutDisabled: boolean;
 }) {
-  const currentPath = useRouterState({ select: (state) => state.location.pathname });
-  const { can } = useCan();
-  const primaryMenus = visiblePrimaryNavigation(can);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -442,82 +571,29 @@ function HeaderTools({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56 p-2">
-        <DropdownMenuLabel className="max-[1023px]:block min-[1024px]:hidden">
-          Workspace tools
-        </DropdownMenuLabel>
-        <div
-          role="group"
-          aria-label="Workspace tools"
-          className="flex flex-col items-stretch gap-1 max-[1023px]:flex min-[1024px]:hidden"
-        >
-          <DropdownMenuLabel className="max-[599px]:block min-[600px]:hidden">
-            Primary modules
-          </DropdownMenuLabel>
-          <div className="max-[599px]:block min-[600px]:hidden">
-            {primaryMenus.map((item) => (
-              <div key={item.id}>
-                <DropdownMenuLabel className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <item.icon className="size-3.5" aria-hidden />
-                  {item.label}
-                </DropdownMenuLabel>
-                {item.entries.map((entry) => (
-                  <DropdownMenuItem key={entry.to} asChild>
-                    <Link
-                      to={entry.to}
-                      aria-current={currentPath === entry.to ? "page" : undefined}
-                      className="gap-2"
-                    >
-                      <item.icon className="size-4" aria-hidden />
-                      {entry.label}
-                    </Link>
-                  </DropdownMenuItem>
-                ))}
-                {(() => {
-                  const settings = workspaceSettingsFor(item.entries[0]?.to ?? "");
-                  return settings &&
-                    (!settings.destination.permission || can(settings.destination.permission)) ? (
-                    <DropdownMenuItem asChild>
-                      <SettingsDestinationLink destination={settings.destination} className="gap-2">
-                        <Settings className="size-4" aria-hidden />
-                        {settings.label}
-                      </SettingsDestinationLink>
-                    </DropdownMenuItem>
-                  ) : null;
-                })()}
-              </div>
-            ))}
+        {overflowItems.length > 0 ? (
+          <>
+            <DropdownMenuLabel>Workspace tools</DropdownMenuLabel>
+            <div
+              role="group"
+              aria-label="Workspace tools"
+              className="flex flex-col items-stretch gap-1"
+            >
+              {overflowItems}
+            </div>
             <DropdownMenuSeparator />
-          </div>
-          <CalculatorPopover showLabel />
-          <AppLauncher showLabel />
-          <MessagesBell companyId={companyId} showLabel />
-          <FavouritesTopMenu showLabel />
-          <RecentTopMenu currentPath={currentPath} showLabel />
-          <NotificationBell companyId={companyId} userId={userId} />
-          {can("company.settings.edit") ? (
-            <Button asChild variant="ghost" size="sm" className="w-full justify-start gap-2 px-2">
-              <Link to="/settings" search={{ section: "overview" }}>
-                <Settings className="size-4" aria-hidden />
-                Settings
-              </Link>
-            </Button>
-          ) : null}
-          <Button asChild variant="ghost" size="sm" className="w-full justify-start gap-2 px-2">
-            <Link to="/help" search={{ q: "" }}>
-              <LifeBuoy className="size-4" aria-hidden />
-              Help & support
-            </Link>
-          </Button>
-        </div>
-        <div className="hidden max-[480px]:block">
+          </>
+        ) : null}
+        <div className="hidden max-[640px]:block">
           <DropdownMenuSeparator />
           <div
             role="group"
             aria-label="Organisation and quick actions"
             className="flex flex-col items-stretch gap-1"
           >
-            <CompanySwitcher compact userId={userId} transactionMode={transactionMode} />
-            <CreateNewMenu userId={userId} />
+            <div className="hidden max-[480px]:block">
+              <CompanySwitcher compact userId={userId} transactionMode={transactionMode} />
+            </div>
           </div>
         </div>
         <DropdownMenuSeparator />
@@ -532,45 +608,187 @@ function HeaderTools({
   );
 }
 
-function DesktopWorkspaceTools({
+function PriorityUtilityActions({
   companyId,
-  userId,
+  user,
   currentPath,
+  transactionMode,
+  navigationLayout,
+  onNavigationLayoutChange,
+  navigationLayoutDisabled,
 }: {
   companyId: string | null;
-  userId: string;
+  user: User;
   currentPath: string;
+  transactionMode: boolean;
+  navigationLayout: NavigationLayout;
+  onNavigationLayoutChange: (value: NavigationLayout) => void;
+  navigationLayoutDisabled: boolean;
 }) {
   const { can } = useCan();
-  return (
-    <div
-      role="group"
-      aria-label="Workspace tools"
-      className="hidden shrink-0 items-center gap-0.5 min-[1024px]:flex"
-    >
-      <CalculatorPopover />
-      <AppLauncher />
-      <MessagesBell companyId={companyId} />
-      <FavouritesTopMenu />
-      <RecentTopMenu currentPath={currentPath} />
-      <NotificationBell companyId={companyId} userId={userId} />
-      {can("company.settings.edit") ? (
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const fixedRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [visibleCount, setVisibleCount] = useState(0);
+  const actions = [
+    {
+      id: "create",
+      inline: <CreateNewMenu userId={user.id} />,
+      menu: <CreateNewMenu userId={user.id} />,
+    },
+    { id: "voice", inline: <VoiceAssistant />, menu: <VoiceAssistant /> },
+    { id: "calculator", inline: <CalculatorPopover />, menu: <CalculatorPopover showLabel /> },
+    { id: "launcher", inline: <AppLauncher />, menu: <AppLauncher showLabel /> },
+    {
+      id: "messages",
+      inline: <MessagesBell companyId={companyId} />,
+      menu: <MessagesBell companyId={companyId} showLabel />,
+    },
+    { id: "favourites", inline: <FavouritesTopMenu />, menu: <FavouritesTopMenu showLabel /> },
+    {
+      id: "recent",
+      inline: <RecentTopMenu currentPath={currentPath} />,
+      menu: <RecentTopMenu currentPath={currentPath} showLabel />,
+    },
+    {
+      id: "notifications",
+      inline: <NotificationBell companyId={companyId} userId={user.id} />,
+      menu: <NotificationBell companyId={companyId} userId={user.id} showLabel />,
+    },
+    ...(can("company.settings.edit")
+      ? [
+          {
+            id: "settings",
+            inline: (
+              <Button asChild variant="ghost" size="icon" className="shrink-0">
+                <Link
+                  to="/settings"
+                  search={{ section: "overview" }}
+                  aria-label="Settings"
+                  title="Settings"
+                >
+                  <Settings className="size-4" aria-hidden />
+                </Link>
+              </Button>
+            ),
+            menu: (
+              <Button asChild variant="ghost" size="sm" className="w-full justify-start gap-2 px-2">
+                <Link to="/settings" search={{ section: "overview" }}>
+                  <Settings className="size-4" aria-hidden />
+                  Settings
+                </Link>
+              </Button>
+            ),
+          },
+        ]
+      : []),
+    {
+      id: "help",
+      inline: (
         <Button asChild variant="ghost" size="icon" className="shrink-0">
-          <Link
-            to="/settings"
-            search={{ section: "overview" }}
-            aria-label="Settings"
-            title="Settings"
-          >
-            <Settings className="size-4" aria-hidden />
+          <Link to="/help" search={{ q: "" }} aria-label="Help & support" title="Help & support">
+            <LifeBuoy className="size-4" aria-hidden />
           </Link>
         </Button>
-      ) : null}
-      <Button asChild variant="ghost" size="icon" className="shrink-0">
-        <Link to="/help" search={{ q: "" }} aria-label="Help & support" title="Help & support">
-          <LifeBuoy className="size-4" aria-hidden />
-        </Link>
-      </Button>
+      ),
+      menu: (
+        <Button asChild variant="ghost" size="sm" className="w-full justify-start gap-2 px-2">
+          <Link to="/help" search={{ q: "" }}>
+            <LifeBuoy className="size-4" aria-hidden />
+            Help &amp; support
+          </Link>
+        </Button>
+      ),
+    },
+  ];
+  const signature = actions.map((action) => action.id).join("|");
+
+  useLayoutEffect(() => {
+    const toolbar = toolbarRef.current;
+    const fixed = fixedRef.current;
+    const measure = measureRef.current;
+    if (!toolbar || !fixed || !measure) return;
+    const recalculate = () => {
+      const available = toolbar.getBoundingClientRect().width - fixed.getBoundingClientRect().width;
+      const gap = Number.parseFloat(getComputedStyle(toolbar).columnGap) || 0;
+      const widths = Array.from(measure.children).map((item) => item.getBoundingClientRect().width);
+      let used = gap;
+      let count = 0;
+      for (const width of widths) {
+        const next = used + width + (count > 0 ? gap : 0);
+        if (next > available + 0.5) break;
+        used = next;
+        count += 1;
+      }
+      setVisibleCount((current) => (current === count ? current : count));
+    };
+    recalculate();
+    const observer = new ResizeObserver(recalculate);
+    observer.observe(toolbar);
+    observer.observe(fixed);
+    Array.from(measure.children).forEach((item) => observer.observe(item));
+    const company = document.querySelector<HTMLElement>("[data-header-company-switcher]");
+    if (company) observer.observe(company);
+    window.addEventListener("resize", recalculate);
+    void document.fonts?.ready.then(recalculate);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", recalculate);
+    };
+  }, [signature]);
+
+  const overflowItems = actions
+    .slice(visibleCount)
+    .map((action) => <div key={action.id}>{action.menu}</div>);
+  return (
+    <div
+      ref={toolbarRef}
+      data-header-utility-toolbar
+      className="relative flex flex-1 flex-nowrap items-center gap-1"
+    >
+      <div
+        role="group"
+        aria-label="Workspace tools"
+        className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden"
+      >
+        {actions.slice(0, visibleCount).map((action) => (
+          <div key={action.id} className="shrink-0">
+            {action.inline}
+          </div>
+        ))}
+      </div>
+      <div ref={fixedRef} className="flex shrink-0 flex-nowrap items-center gap-1">
+        <GlobalSearch />
+        <ThemeToggle />
+        <HeaderTools
+          userId={user.id}
+          transactionMode={transactionMode}
+          overflowItems={overflowItems}
+          navigationLayout={navigationLayout}
+          onNavigationLayoutChange={onNavigationLayoutChange}
+          navigationLayoutDisabled={navigationLayoutDisabled}
+        />
+        <UserMenu user={user} />
+      </div>
+      <div
+        ref={measureRef}
+        aria-hidden="true"
+        className="pointer-events-none invisible absolute -z-10 flex flex-nowrap gap-1"
+      >
+        {actions.map((action) => (
+          <Button
+            key={action.id}
+            variant="ghost"
+            size="icon"
+            className="size-9 shrink-0 pointer-coarse:size-11"
+          >
+            <span className="size-4" />
+          </Button>
+        ))}
+      </div>
+      <span className="sr-only">
+        {overflowItems.length} additional workspace tools in More tools
+      </span>
     </div>
   );
 }
@@ -593,24 +811,15 @@ function HeaderUtilityToolbar({
   navigationLayoutDisabled: boolean;
 }) {
   return (
-    <div className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-0.5 sm:gap-1">
-      <div className="max-[480px]:hidden">
-        <CreateNewMenu userId={user.id} />
-      </div>
-      <GlobalSearch />
-      <VoiceAssistant />
-      <DesktopWorkspaceTools companyId={companyId} userId={user.id} currentPath={currentPath} />
-      <ThemeToggle />
-      <HeaderTools
-        companyId={companyId}
-        userId={user.id}
-        transactionMode={transactionMode}
-        navigationLayout={navigationLayout}
-        onNavigationLayoutChange={onNavigationLayoutChange}
-        navigationLayoutDisabled={navigationLayoutDisabled}
-      />
-      <UserMenu user={user} />
-    </div>
+    <PriorityUtilityActions
+      companyId={companyId}
+      user={user}
+      currentPath={currentPath}
+      transactionMode={transactionMode}
+      navigationLayout={navigationLayout}
+      onNavigationLayoutChange={onNavigationLayoutChange}
+      navigationLayoutDisabled={navigationLayoutDisabled}
+    />
   );
 }
 
@@ -1297,7 +1506,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
           "--lb-sidebar-current-width": collapsed
             ? "var(--lb-sidebar-width-collapsed)"
             : "var(--lb-sidebar-width)",
-          ...(configurableTopLayout ? { "--lb-header-height": "5.5rem" } : {}),
+          ...(configurableTopLayout ? { "--lb-header-height": "3.5rem" } : {}),
         } as CSSProperties
       }
     >
@@ -1351,8 +1560,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
           data-workspace-mode={workspaceMode}
           className={cn(
             "lb-workspace-topbar sticky top-0 z-30 flex h-[var(--lb-header-height)] min-h-[var(--lb-header-height)] flex-nowrap items-center gap-1 overflow-visible border-b border-border/80 bg-card/95 px-2 py-0 print:hidden sm:gap-1.5 sm:px-3 lg:px-5",
-            configurableTopLayout &&
-              "h-auto min-h-0 flex-col items-stretch gap-0 px-2 py-1 sm:px-3 lg:px-5",
+            configurableTopLayout && "gap-1 px-2 sm:gap-1.5 sm:px-3 lg:px-5",
             transactionMode && "gap-1 px-2 sm:px-3 lg:px-5",
           )}
         >
@@ -1361,8 +1569,14 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
               <div className="flex min-h-10 w-full min-w-0 flex-nowrap items-center gap-1 sm:gap-2">
                 <StreakBooksBrand toHome className="max-[480px]:hidden max-[640px]:max-w-[112px]" />
                 <StreakBooksBrand toHome collapsed className="hidden max-[480px]:inline-flex" />
-                <div className="min-w-0 max-w-[min(14rem,20vw)] shrink max-[480px]:hidden">
+                <div
+                  data-header-company-switcher
+                  className="min-w-0 max-w-[min(24rem,30vw)] shrink max-[480px]:hidden"
+                >
                   <CompanySwitcher compact userId={user.id} transactionMode={transactionMode} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <GroupedTopNavigation />
                 </div>
                 <HeaderUtilityToolbar
                   companyId={company?.id ?? null}
@@ -1376,16 +1590,13 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
                   }
                 />
               </div>
-              <div className="mt-1 hidden w-full min-w-0 items-center justify-center border-t border-border/70 pt-1 min-[600px]:flex">
-                <GroupedTopNavigation />
-              </div>
             </>
           ) : (
             <>
               {transactionMode ? (
                 <>
                   <TransactionWorkspaceNavigation />
-                  <div className="min-w-0 max-w-[min(14rem,20vw)] shrink max-[480px]:hidden">
+                  <div className="min-w-0 max-w-[min(24rem,30vw)] shrink max-[480px]:hidden">
                     <CompanySwitcher compact userId={user.id} transactionMode={transactionMode} />
                   </div>
                 </>
@@ -1497,3 +1708,4 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
     </div>
   );
 }
+

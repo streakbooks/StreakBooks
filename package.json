@@ -31,7 +31,7 @@
     "check:lookups": "node scripts/check-lookup-architecture.mjs",
     "check:navigation": "node scripts/check-native-navigation.mjs",
     "check:visual-coverage": "node scripts/check-premium-visual-coverage.mjs",
-    "check:browsing-coverage": "node scripts/check-browsing-coverage.mjs",
+    "check:browsing-coverage": "node --test scripts/lib/top-level-sidebar-entries.test.mjs && node scripts/check-browsing-coverage.mjs",
     "sync:browsing-manifest": "node scripts/sync-browsing-manifest.mjs",
     "test:workflows:postgres": "node scripts/test-workflows-postgres.mjs",
     "test:tax:master:postgres": "node scripts/test-tax-master-history-postgres.mjs",
@@ -168,3 +168,4 @@
     "vitest": "5.0.5"
   }
 }
+

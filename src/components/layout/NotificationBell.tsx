@@ -15,9 +15,11 @@ type Filter = "active" | "unread" | "archived";
 export function NotificationBell({
   companyId,
   userId,
+  showLabel = false,
 }: {
   companyId: string | null;
   userId: string;
+  showLabel?: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>("active");
   const [open, setOpen] = useState(false);
@@ -40,12 +42,13 @@ export function NotificationBell({
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          size="icon"
-          className="relative shrink-0"
+          size={showLabel ? "sm" : "icon"}
+          className={showLabel ? "relative w-full justify-start gap-2 px-2" : "relative shrink-0"}
           aria-label={`Notifications, ${unread} unread`}
           disabled={!companyId}
         >
           <Bell className="size-4" aria-hidden />
+          {showLabel ? <span>Notifications</span> : null}
           {unread > 0 && (
             <span className="absolute -right-1 -top-1 rounded-full bg-destructive px-1 text-[10px] text-destructive-foreground">
               {unread > 99 ? "99+" : unread}
@@ -160,3 +163,4 @@ export function NotificationBell({
     </DropdownMenu>
   );
 }
+

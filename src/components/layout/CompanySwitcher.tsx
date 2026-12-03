@@ -305,14 +305,14 @@ export function CompanySwitcher({
           className={cn(
             "mx-3 mb-3 flex min-h-11 items-center gap-2.5 rounded-md border border-sidebar-border bg-sidebar-accent/40 p-1.5 text-left text-sidebar-accent-foreground outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring",
             compact &&
-              "mx-0 mb-0 h-10 w-max max-w-[min(24rem,calc(100vw-15rem))] gap-2 border-border bg-background px-3 text-foreground hover:bg-accent focus-visible:ring-ring pointer-coarse:h-11 pointer-coarse:min-h-11 max-[640px]:max-w-[min(11rem,30vw)]",
+              "mx-0 mb-0 h-10 w-max min-w-0 max-w-[min(24rem,40vw)] gap-1.5 border-border bg-background px-2.5 text-foreground hover:bg-accent focus-visible:ring-ring pointer-coarse:h-11 pointer-coarse:min-h-11 max-[640px]:max-w-[min(11rem,45vw)]",
             collapsed && "mx-auto w-11 justify-center",
           )}
         >
           {!compact ? <CompanyAvatar name={label} /> : null}
           {collapsed ? null : (
             <>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 overflow-hidden">
                 <span className="block truncate whitespace-nowrap text-sm font-medium leading-tight">
                   {label}
                 </span>

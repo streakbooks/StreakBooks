@@ -28,8 +28,8 @@ Keep `allow_customer` / `allow_vendor` off until portal isolation passes.
 
 1. Enable messaging for a test org; confirm `/messages` loads.  
 2. Two browsers: DM send appears for peer within 30s (`STREAKBOOKS_E2E_MESSAGING=1`).  
-3. Portal customer: Message Business on invoice; another customer cannot open it.  
-4. Firm user: accountant chat under client A is absent under client B.  
+3. Portal isolation: enable the server kill-switch only in isolated staging, seed distinct customer record discussions plus an internal-note marker, then set two authenticated customer storage states, conversation UUIDs, and message markers. Confirm each customer sees their own discussion only, cross-customer IDs return no messages, and internal notes never appear. Repeat for supplier PO discussions before enabling vendor messaging.  
+4. Firm isolation: seed two unique conversation markers under separate client contexts; set `STREAKBOOKS_E2E_MESSAGING_FIRM=1`, `MESSAGING_FIRM_STATE`, `MESSAGING_FIRM_CLIENT_A_PATH`, `MESSAGING_FIRM_CLIENT_B_PATH`, `MESSAGING_FIRM_CLIENT_A_CONVERSATION_MARKER`, and `MESSAGING_FIRM_CLIENT_B_CONVERSATION_MARKER`. The gated browser test asserts each client sees its own marker and the other client's marker is absent.  
 5. Mute 8h / archive / unarchive / rename group / remove member.  
 6. Retention preview dry-run; cron `/api/messaging/retention-cron` returns `mode: dry_run`.  
 7. Outbox cron `/api/messaging/outbox-cron` marks aged events processed.  

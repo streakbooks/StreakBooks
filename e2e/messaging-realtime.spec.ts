@@ -12,6 +12,25 @@ const stateB = process.env["MESSAGING_USER_B_STATE"];
 const baseURL = process.env["PLAYWRIGHT_BASE_URL"] ?? "http://localhost:8080";
 const portalEnabled = process.env["STREAKBOOKS_E2E_MESSAGING_PORTAL"] === "1";
 const portalState = process.env["MESSAGING_PORTAL_STATE"];
+const portalUserAState = process.env["MESSAGING_PORTAL_USER_A_STATE"];
+const portalUserBState = process.env["MESSAGING_PORTAL_USER_B_STATE"];
+const portalConversationA = process.env["MESSAGING_PORTAL_USER_A_CONVERSATION_ID"];
+const portalConversationB = process.env["MESSAGING_PORTAL_USER_B_CONVERSATION_ID"];
+const portalMarkerA = process.env["MESSAGING_PORTAL_USER_A_MESSAGE_MARKER"];
+const portalMarkerB = process.env["MESSAGING_PORTAL_USER_B_MESSAGE_MARKER"];
+const portalInternalMarker = process.env["MESSAGING_PORTAL_INTERNAL_NOTE_MARKER"];
+const portalIsolationReady = Boolean(
+  portalEnabled &&
+  portalUserAState &&
+  portalUserBState &&
+  portalConversationA &&
+  portalConversationB &&
+  portalConversationA !== portalConversationB &&
+  portalMarkerA &&
+  portalMarkerB &&
+  portalMarkerA !== portalMarkerB &&
+  portalInternalMarker,
+);
 
 test.describe("messaging realtime (two browsers)", () => {
   test.skip(!enabled || !stateA || !stateB, "Set STREAKBOOKS_E2E_MESSAGING=1 and dual auth states");
@@ -106,15 +125,27 @@ test.describe("messaging realtime (two browsers)", () => {
 test.describe("firm multi-client isolation (gated)", () => {
   const firmEnabled = process.env["STREAKBOOKS_E2E_MESSAGING_FIRM"] === "1";
   const firmState = process.env["MESSAGING_FIRM_STATE"];
-  const clientAPath = process.env["MESSAGING_FIRM_CLIENT_A_PATH"] ?? "/messages";
-  const clientBPath = process.env["MESSAGING_FIRM_CLIENT_B_PATH"] ?? "/messages";
-
-  test.skip(
-    !firmEnabled || !firmState,
-    "Set STREAKBOOKS_E2E_MESSAGING_FIRM=1 and MESSAGING_FIRM_STATE",
+  const clientAPath = process.env["MESSAGING_FIRM_CLIENT_A_PATH"];
+  const clientBPath = process.env["MESSAGING_FIRM_CLIENT_B_PATH"];
+  const clientAMarker = process.env["MESSAGING_FIRM_CLIENT_A_CONVERSATION_MARKER"];
+  const clientBMarker = process.env["MESSAGING_FIRM_CLIENT_B_CONVERSATION_MARKER"];
+  const firmIsolationReady = Boolean(
+    firmEnabled &&
+    firmState &&
+    clientAPath &&
+    clientBPath &&
+    clientAPath !== clientBPath &&
+    clientAMarker &&
+    clientBMarker &&
+    clientAMarker !== clientBMarker,
   );
 
-  test("accountant workspace does not leak client A thread into client B context", async ({
+  test.skip(
+    !firmIsolationReady,
+    "Set firm auth state, distinct client paths, and unique seeded conversation markers",
+  );
+
+  test("accountant workspace does not expose another client's conversation", async ({
     browser,
   }) => {
     const context = await browser.newContext({
@@ -122,37 +153,32 @@ test.describe("firm multi-client isolation (gated)", () => {
       baseURL,
     });
     const page = await context.newPage();
-    await page.goto(clientAPath);
+
+    await page.goto(clientAPath!);
     await expect(page.getByRole("heading", { name: "Messages" })).toBeVisible({
       timeout: 20_000,
     });
-    const clientATitles = await page
-      .locator('[aria-label="Conversation list"] button')
-      .allTextContents();
-    await page.goto(clientBPath);
+    await expect(page.locator("body")).toContainText(clientAMarker!);
+    await expect(page.locator("body")).not.toContainText(clientBMarker!);
+
+    await page.goto(clientBPath!);
     await expect(page.getByRole("heading", { name: "Messages" })).toBeVisible({
       timeout: 20_000,
     });
-    for (const title of clientATitles
-      .map((t) => t.trim())
-      .filter(Boolean)
-      .slice(0, 5)) {
-      // Titles may legitimately overlap; this asserts the firm fixture wires two contexts.
-      // Live isolation proof still requires seeded distinct conversation IDs in the harness.
-      expect(title.length).toBeGreaterThan(0);
-    }
+    await expect(page.locator("body")).toContainText(clientBMarker!);
+    await expect(page.locator("body")).not.toContainText(clientAMarker!);
     await expect(page.getByRole("button", { name: "Accountant chat" })).toBeVisible();
+
     await context.close();
   });
 });
 
 test.describe("portal messaging bridge", () => {
-  test.skip(
-    !portalEnabled || !portalState,
-    "Set STREAKBOOKS_E2E_MESSAGING_PORTAL=1 and MESSAGING_PORTAL_STATE",
-  );
-
   test("customer portal Message Business control is reachable", async ({ browser }) => {
+    test.skip(
+      !portalEnabled || !portalState,
+      "Set STREAKBOOKS_E2E_MESSAGING_PORTAL=1 and MESSAGING_PORTAL_STATE",
+    );
     const context = await browser.newContext({
       storageState: portalState,
       baseURL,
@@ -167,5 +193,39 @@ test.describe("portal messaging bridge", () => {
     await firstInvoice.click();
     await expect(page.getByRole("button", { name: /Message Business/i })).toBeVisible();
     await context.close();
+  });
+
+  test("portal record discussions are isolated by membership", async ({ browser }) => {
+    test.skip(
+      !portalIsolationReady,
+      "Set two portal auth states, distinct conversation IDs, unique message markers, and an internal-note marker",
+    );
+    const contextA = await browser.newContext({ storageState: portalUserAState, baseURL });
+    const contextB = await browser.newContext({ storageState: portalUserBState, baseURL });
+    const pageA = await contextA.newPage();
+    const pageB = await contextB.newPage();
+    const threadPath = (id: string) =>
+      `/portal/app/messages?conversation=${encodeURIComponent(id)}`;
+
+    await pageA.goto(threadPath(portalConversationA!));
+    await expect(pageA.locator("body")).toContainText(portalMarkerA!, { timeout: 20_000 });
+    await expect(pageA.locator("body")).not.toContainText(portalMarkerB!);
+    await expect(pageA.locator("body")).not.toContainText(portalInternalMarker!);
+
+    await pageB.goto(threadPath(portalConversationB!));
+    await expect(pageB.locator("body")).toContainText(portalMarkerB!, { timeout: 20_000 });
+    await expect(pageB.locator("body")).not.toContainText(portalMarkerA!);
+    await expect(pageB.locator("body")).not.toContainText(portalInternalMarker!);
+
+    const crossCustomerA = await contextA.newPage();
+    await crossCustomerA.goto(threadPath(portalConversationB!));
+    await expect(crossCustomerA.locator("body")).not.toContainText(portalMarkerB!);
+
+    const crossCustomerB = await contextB.newPage();
+    await crossCustomerB.goto(threadPath(portalConversationA!));
+    await expect(crossCustomerB.locator("body")).not.toContainText(portalMarkerA!);
+
+    await contextA.close();
+    await contextB.close();
   });
 });

@@ -1,7 +1,23 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { resolveWorkspaceMode, workspaceSidebarVisibilityClass } from "@/lib/workspace-mode";
 
+const registeredTransactionRoutes = [
+  ...readFileSync(new URL("../routeTree.gen.ts", import.meta.url), "utf8").matchAll(
+    /\bfullPath:\s*'([^']+)'/g,
+  ),
+]
+  .map((match) => match[1]!)
+  .filter((pathname) => /(?:^|\/)(?:new|edit|create)(?:\/|$)/i.test(pathname));
+
 describe("route-aware workspace mode", () => {
+  it.each(registeredTransactionRoutes)(
+    "classifies every registered entry route as a transaction workspace: %s",
+    (pathname) => {
+      expect(resolveWorkspaceMode(pathname)).toBe("transaction");
+    },
+  );
+
   it.each([
     "/sales/invoices/new",
     "/sales/invoices/inv-123/edit",
@@ -14,6 +30,9 @@ describe("route-aware workspace mode", () => {
     "/banking/receive-money",
     "/banking/transfers/new",
     "/purchases/payments/batch",
+    "/purchases/requisitions/new",
+    "/products-services/new",
+    "/expense-management/my-expenses/new",
     "/contacts/new",
   ])("uses transaction mode for entry route %s", (pathname) => {
     expect(resolveWorkspaceMode(pathname)).toBe("transaction");

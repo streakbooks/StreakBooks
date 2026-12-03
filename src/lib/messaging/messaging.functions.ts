@@ -1295,6 +1295,24 @@ export const portalSendMessagingMessage = createServerFn({ method: "POST" })
     return row as MessagingMessage;
   });
 
+export const listPortalMessagingDiscussion = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { membershipId: string; conversationId: string }) => ({
+    membershipId: assertMessagingUuid(input?.membershipId, "membershipId"),
+    conversationId: assertMessagingUuid(input?.conversationId, "conversationId"),
+  }))
+  .handler(async ({ data, context }): Promise<MessagingMessage[]> => {
+    const { data: rows, error } = await context.supabase.rpc(
+      "messaging_portal_list_thread" as never,
+      {
+        _membership_id: data.membershipId,
+        _conversation_id: data.conversationId,
+      } as never,
+    );
+    if (error) asError(error);
+    return (rows ?? []) as MessagingMessage[];
+  });
+
 export const openAdvisorEngagementConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { companyId: string; title: string; peerUserId: string }) => ({

@@ -1,6 +1,5 @@
 import { ChevronDown } from "lucide-react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { StreakBooksBrand } from "@/components/brand/StreakBooksBrand";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -29,7 +28,6 @@ export function TransactionWorkspaceNavigation() {
 
   return (
     <>
-      <StreakBooksBrand toHome className="mr-1" />
       <nav aria-label="Transaction modules" className="hidden min-w-0 items-center gap-1 xl:flex">
         {modules.map((item) => (
           <Link

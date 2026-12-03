@@ -1,13 +1,13 @@
 # Messaging production readiness
 
-**Status (updated 2026-12-03):** The record-discussion authorization migration has passed isolated PostgreSQL replay and direct-RPC authorization checks. The hosted Supabase migration ledger now records `20261202232252` as applied to `qugoaaizclvkzesptovm`. This confirms the ledger state only; a target-specific backup artifact was not available to inspect in this review. Production verification remains incomplete, and portal flags remain fail-closed.
+**Status (updated 2026-12-03):** The record-discussion authorization migration passed isolated PostgreSQL replay and direct-RPC authorization checks. The hosted Supabase ledger records `20261202232252` as applied to `qugoaaizclvkzesptovm`; the repository release log says this project is on the Free plan without automatic backups/PITR, and historical backup notes identify a different project. No matching pre-apply backup evidence is recorded, so the migration's backup precondition cannot be certified. Production verification remains incomplete, and portal flags remain fail-closed.
 
 ## Go-live gates
 
 | Gate | Status |
 | ---- | ------ |
 | Messaging foundation migrations (`20261117120000`–`20261117220000`) | Historical delivery evidence in PR #224; verify hosted migration ledger before release |
-| Record discussion permission/deep-link hardening (`20261202232252`) | Passed isolated full replay and direct-RPC SQL checks; hosted migration ledger records it as applied on 2026-12-03; backup evidence not independently verified in this review |
+| Record discussion permission/deep-link hardening (`20261202232252`) | Passed isolated full replay and direct-RPC SQL checks; hosted ledger records it as applied; matching pre-apply backup evidence is absent from the release record |
 | RLS enabled on core messaging tables | Structural SQL verifies |
 | Demo orgs messaging enabled; live orgs opt-in via settings | Yes |
 | Customer/vendor portal messaging | **Locked** until `MESSAGING_EXTERNAL_PORTALS_ENABLED=1` |
@@ -25,10 +25,11 @@
 
 ## Remaining production gates
 
-- Reconcile the release record with the target-specific backup evidence for `qugoaaizclvkzesptovm`; this review could confirm the hosted migration ledger entry but could not retrieve the backup artifact. Do not run additional hosted migrations until that evidence is located and attached to the release record.
+- Investigate and record the safety evidence for the already-applied migration. The repository records no automatic backups/PITR for `qugoaaizclvkzesptovm`, and its historical backup evidence is for another project. Do not claim the backup precondition was met or run additional hosted migrations until the release owner reconciles the gap and records a target-specific recovery plan.
 - Run authenticated internal two-browser realtime, portal isolation, and firm multi-client E2E with approved fixtures.
 - Verify actual email delivery and retry/diagnostic behavior with the configured provider.
 - The current Supabase health check reports `reporting-worker` at 5/5 recent requests returning 5xx. Existing reporting acceptance records the provider key and verified sender as unconfigured; configure them and verify the alert clears before calling business email delivery production-ready.
+- Production deployment is not verified. PR #159 Vercel contexts report that the private organization repository cannot deploy on the Hobby plan; the connected Vercel account also lacks access to the `streak-books` team scope.
 - Complete authenticated staging acceptance and production smoke tests after deployment. Do not treat local migration replay or fixture tests as hosted evidence.
 
 ## Operator unlock (external portals only)

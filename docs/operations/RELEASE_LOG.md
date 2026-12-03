@@ -1,6 +1,15 @@
 # StreakBooks — Release and evidence log
 
-Every merge to `main` deploys production (Vercel `streak-books` → `app.streakbooks.com`) and applies new migrations to `qugoaaizclvkzesptovm` (Supabase GitHub integration, verified 2026-11-30). Record each release here with its evidence. Newest first.
+As verified on 2026-11-30, merges to `main` triggered production deployment (Vercel `streak-books` → `app.streakbooks.com`) and applied new migrations to `qugoaaizclvkzesptovm` through the Supabase GitHub integration. The 2026-12-03 follow-up records deployment checks blocked by the Vercel Hobby/private-organization restriction; do not assume every later merge deployed. Record each release here with its evidence. Newest first.
+
+## 2026-12-03 — StreakConnect follow-up
+
+| PR | Merge commit | Change | CI / hosted migration | Production deployment |
+| --- | --- | --- | --- | --- |
+| [#159](https://github.com/streakbooks/StreakBooks/pull/159) | [`21b01c0`](https://github.com/streakbooks/StreakBooks/commit/21b01c0da8982e9b89d0d3211e8db74a96ad3a59) | Corrected StreakConnect readiness and release-risk status | [Actions run #47013854742](https://github.com/streakbooks/StreakBooks/actions/runs/47013854742) passed `validate`, all 18 PostgreSQL jobs and `browser-fixtures`; no migration added | **Not verified.** Vercel contexts failed because this private organization repository cannot deploy on the Hobby plan; connected team-scope access was unavailable during follow-up. |
+| [#157](https://github.com/streakbooks/StreakBooks/pull/157) | [`4d17ca0`](https://github.com/streakbooks/StreakBooks/commit/4d17ca07a1228552430be8b62e748ffcffcbf057) | Record-discussion authorization and canonical deep-link hardening | PR had no attached Actions run. Hosted ledger queried 2026-12-03 records `20261202232252_messaging_record_discussion_authorization` as applied. Matching target-specific pre-apply backup evidence is not recorded; the repo says the target has no automatic backups/PITR and historical evidence names another project. | **Not verified.** No current StreakBooks deployment was confirmed. |
+
+The release remains **not Production Verified**. The `reporting-worker` health check still reports 5/5 recent 503 responses; reporting acceptance records the provider key and verified sender as unconfigured. Do not treat ledger presence as proof that the required backup condition was met. Reconcile the already-applied migration's recovery evidence before further hosted database changes.
 
 ## 2026-11-30
 

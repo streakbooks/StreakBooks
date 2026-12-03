@@ -453,7 +453,7 @@ export function NewContact({
       title="New contact"
       description="Create a shared customer or supplier profile with accounting defaults."
       breadcrumbs={[{ label: "Contacts", to: "/contacts" }, { label: "New" }]}
-      className="fixed inset-0 z-40 min-h-screen overflow-y-auto bg-background p-4 sm:p-6 lg:p-8"
+      className="w-full min-w-0 bg-background p-4 sm:p-6 lg:p-8"
       actions={
         <Button variant="outline" asChild>
           <Link to="/contacts" search={{ view: undefined }}>

@@ -1,13 +1,46 @@
 #!/usr/bin/env node
 import { readUiSource } from "./lib/ui-route-source.mjs";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 /**
  * Source audit for the actual StreakBooks app, complementary to Chromium fixture
  * tests and authenticated Playwright journeys. False successes are not allowed.
  * Only treat an element as navigational when it leads to a distinct URL.
  */
 
-const read = (path) => readUiSource(path).source;
+const read = (filename) => readUiSource(filename).source;
 const failures = [];
+
+// Full-page entry screens live inside AppShell. A fixed z-40 screen wrapper
+// paints over the shared z-30 transaction navigation and recreates the bill bug.
+const screenFiles = [];
+const collectScreens = (directory) => {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const absolute = path.join(directory, entry.name);
+    if (entry.isDirectory()) collectScreens(absolute);
+    else if (/\.tsx?$/.test(entry.name)) screenFiles.push(absolute);
+  }
+};
+collectScreens(path.resolve("src/screens"));
+for (const file of screenFiles) {
+  const source = readFileSync(file, "utf8");
+  const classNames = [...source.matchAll(/\bclassName\s*=\s*(?:cn\()?["'`]([^"'`]+)["'`]/g)].map(
+    (match) => match[1] ?? "",
+  );
+  if (
+    classNames.some(
+      (value) =>
+        /\bfixed\b/.test(value) &&
+        /\binset-0\b/.test(value) &&
+        /\bz-40\b/.test(value) &&
+        /\bmin-h-screen\b/.test(value),
+    )
+  ) {
+    failures.push(
+      `${path.relative(process.cwd(), file)} uses a screen-level fixed overlay that can cover AppShell transaction navigation.`,
+    );
+  }
+}
 const required = [
   ["src/components/layout/AppShell.tsx", ["<Link", "<NavLink", 'aria-label="Main"']],
   [

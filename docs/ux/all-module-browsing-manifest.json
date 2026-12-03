@@ -12,9 +12,9 @@
   },
   "invariant": "Every top-level sidebar item and every authenticated route file must appear exactly once in this manifest. New ones require an explicit coverage entry. Inventory inclusion is not implementation verification.",
   "counts": {
-    "sidebarModules": 32,
-    "authenticatedRouteFiles": 173,
-    "supportingRouteFiles": 15,
+    "sidebarModules": 33,
+    "authenticatedRouteFiles": 195,
+    "supportingRouteFiles": 31,
     "publicRouteFiles": 1
   },
   "acceptanceCriteria": [
@@ -222,6 +222,7 @@
         "purchases/recurring.index.tsx",
         "purchases/recurring.new.tsx",
         "purchases/requisitions.tsx",
+        "purchases/requisitions.new.tsx",
         "purchases/route.tsx",
         "purchases/settings.tsx",
         "purchases/statements.tsx",
@@ -242,7 +243,8 @@
       "routeFiles": [
         "expense-management/$section.tsx",
         "expense-management/claims.$claimId.tsx",
-        "expense-management/index.tsx"
+        "expense-management/index.tsx",
+        "expense-management/my-expenses.new.tsx"
       ],
       "browsingImplementation": "merged_code_not_runtime_verified",
       "fullyVerified": false,
@@ -399,6 +401,8 @@
       "href": "/accounting",
       "routeFiles": [
         "accounting.tsx",
+        "accounting/accounts.$accountId.tsx",
+        "accounting/journals.drafts.$draftId.tsx",
         "accounting/journals.new.tsx"
       ],
       "browsingImplementation": "partial_code_not_runtime_verified",
@@ -1072,10 +1076,26 @@
     "imports.tsx",
     "invite.$token.tsx",
     "onboarding.tsx",
+    "platform.access.tsx",
+    "platform.addons.$addonCode.tsx",
+    "platform.addons.index.tsx",
     "platform.automation.tsx",
+    "platform.audit.tsx",
     "platform.billing.tsx",
+    "platform.customers.$companyId.tsx",
+    "platform.customers.index.tsx",
+    "platform.features.$featureKey.tsx",
+    "platform.features.index.tsx",
+    "platform.industries.$code.tsx",
+    "platform.industries.index.tsx",
     "platform.index.tsx",
     "platform.operations.tsx",
+    "platform.plans.$planCode.tsx",
+    "platform.plans.index.tsx",
+    "platform.promotions.$code.tsx",
+    "platform.promotions.index.tsx",
+    "platform.subscriptions.$companyId.tsx",
+    "platform.subscriptions.index.tsx",
     "platform.tsx",
     "profile.tsx",
     "projects.tsx",
@@ -1216,6 +1236,70 @@
         "Verify permissions, tenant isolation, accessibility, accounting effects where applicable and authenticated tests"
       ],
       "tests": "NOT RUN"
+    },
+    "platform.access.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.addons.$addonCode.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.addons.index.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.audit.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.customers.$companyId.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.customers.index.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.features.$featureKey.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.features.index.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.industries.$code.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.industries.index.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.plans.$planCode.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.plans.index.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.promotions.$code.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.promotions.index.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.subscriptions.$companyId.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
+    },
+    "platform.subscriptions.index.tsx": {
+      "status": "not_assessed_workflow_wide",
+      "fullyVerified": false
     },
     "platform.billing.tsx": {
       "status": "partial_error_recovery_not_runtime_verified",

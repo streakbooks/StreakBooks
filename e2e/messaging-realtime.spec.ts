@@ -174,12 +174,11 @@ test.describe("firm multi-client isolation (gated)", () => {
 });
 
 test.describe("portal messaging bridge", () => {
-  test.skip(
-    !portalEnabled || !portalState,
-    "Set STREAKBOOKS_E2E_MESSAGING_PORTAL=1 and MESSAGING_PORTAL_STATE",
-  );
-
   test("customer portal Message Business control is reachable", async ({ browser }) => {
+    test.skip(
+      !portalEnabled || !portalState,
+      "Set STREAKBOOKS_E2E_MESSAGING_PORTAL=1 and MESSAGING_PORTAL_STATE",
+    );
     const context = await browser.newContext({
       storageState: portalState,
       baseURL,
@@ -195,12 +194,11 @@ test.describe("portal messaging bridge", () => {
     await expect(page.getByRole("button", { name: /Message Business/i })).toBeVisible();
     await context.close();
 
-  test.skip(
-    !portalIsolationReady,
-    "Set two portal auth states, distinct conversation IDs, unique message markers, and an internal-note marker",
-  );
-
   test("portal record discussions are isolated by membership", async ({ browser }) => {
+    test.skip(
+      !portalIsolationReady,
+      "Set two portal auth states, distinct conversation IDs, unique message markers, and an internal-note marker",
+    );
     const contextA = await browser.newContext({ storageState: portalUserAState, baseURL });
     const contextB = await browser.newContext({ storageState: portalUserBState, baseURL });
     const pageA = await contextA.newPage();

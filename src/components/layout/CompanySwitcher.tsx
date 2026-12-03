@@ -159,7 +159,9 @@ export function CompanySwitcher({
           {collapsed ? null : (
             <>
               <span className="min-w-0 flex-1">
-                <span className="block truncate whitespace-nowrap text-sm font-medium leading-tight">{label}</span>
+                <span className="block truncate whitespace-nowrap text-sm font-medium leading-tight">
+                  {label}
+                </span>
                 {compact ? null : (
                   <span className="block text-[11px] leading-tight text-sidebar-foreground/70">
                     {activeIsDemo

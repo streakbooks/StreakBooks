@@ -379,6 +379,13 @@ function SidebarFooter({ isDemo, collapsed }: { isDemo: boolean; collapsed?: boo
 function Breadcrumbs() {
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const workspaceMode = useRouterState({
+    select: (s) =>
+      resolveWorkspaceMode(
+        s.location.pathname,
+        new URLSearchParams(s.location.search as Record<string, string>).toString(),
+      ),
+  });
   const brandingOrigin = useRouterState({
     select: (s) => (s.location.search as Record<string, unknown>)["from"],
   });
@@ -412,36 +419,44 @@ function Breadcrumbs() {
     Object.prototype.hasOwnProperty.call(router.routesByPath, path) ||
     Object.prototype.hasOwnProperty.call(router.routesByPath, `${path}/`);
   return (
-    <nav aria-label="Breadcrumb" className="hidden min-w-0 lg:block">
-      <ol className="flex items-center gap-1 text-sm text-muted-foreground">
-        {crumbs.map((c, i) => (
-          <li key={c.to} className="flex min-w-0 items-center gap-1">
-            {i > 0 ? <ChevronRight className="size-3.5 shrink-0" aria-hidden /> : null}
-            {!c.current && known(c.to) ? (
-              <Link
-                to={c.to}
-                search={(previous: Record<string, unknown>) => {
-                  const next = { ...previous };
-                  delete next["settingsPanel"];
-                  delete next["settingsTrail"];
-                  return next;
-                }}
-                className="truncate rounded-sm hover:text-foreground"
-              >
-                {c.label}
-              </Link>
-            ) : (
-              <span
-                className={cn("truncate", c.current && "font-medium text-foreground")}
-                {...(c.current ? { "aria-current": "page" as const } : {})}
-              >
-                {c.label}
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-    </nav>
+    <div
+      className={cn(
+        "flex min-h-9 min-w-0 items-center border-b border-border/50 px-4 py-1.5 md:px-7 xl:px-9",
+        workspaceMode !== "transaction" &&
+          "lg:-ml-[var(--lb-sidebar-current-width)] lg:pl-[calc(var(--lb-sidebar-current-width)+1.75rem)]",
+      )}
+    >
+      <nav aria-label="Breadcrumb" className="min-w-0">
+        <ol className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+          {crumbs.map((c, i) => (
+            <li key={c.to} className="flex min-w-0 items-center gap-1">
+              {i > 0 ? <ChevronRight className="size-3.5 shrink-0" aria-hidden /> : null}
+              {!c.current && known(c.to) ? (
+                <Link
+                  to={c.to}
+                  search={(previous: Record<string, unknown>) => {
+                    const next = { ...previous };
+                    delete next["settingsPanel"];
+                    delete next["settingsTrail"];
+                    return next;
+                  }}
+                  className="truncate rounded-sm hover:text-foreground"
+                >
+                  {c.label}
+                </Link>
+              ) : (
+                <span
+                  className={cn("truncate", c.current && "font-medium text-foreground")}
+                  {...(c.current ? { "aria-current": "page" as const } : {})}
+                >
+                  {c.label}
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </div>
   );
 }
 
@@ -534,50 +549,32 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
       <aside
         aria-label="Sidebar"
         className={cn(
-          "lb-premium-sidebar fixed inset-y-0 left-0 z-40 flex-col border-r border-sidebar-border/65 bg-sidebar transition-[width] duration-[var(--lb-duration-normal)] motion-reduce:transition-none print:hidden",
+          "lb-premium-sidebar fixed inset-y-0 left-0 top-[var(--lb-header-height)] z-40 flex-col border-r border-sidebar-border/65 bg-sidebar transition-[width] duration-[var(--lb-duration-normal)] motion-reduce:transition-none print:hidden",
           workspaceSidebarVisibilityClass(workspaceMode),
           collapsed ? "w-[var(--lb-sidebar-width-collapsed)]" : "w-[var(--lb-sidebar-width)]",
         )}
       >
         <div
           className={cn(
-            "flex shrink-0 items-center gap-1 px-3",
-            "h-[var(--lb-brand-bar-height)]",
-            collapsed ? "flex-col justify-center gap-0.5" : "justify-between",
+            "flex h-12 shrink-0 items-center px-2",
+            collapsed ? "justify-center" : "justify-end",
           )}
         >
-          <StreakBooksBrand
-            collapsed={collapsed}
-            toHome
-            {...(collapsed ? { className: "mx-auto" } : {})}
-          />
           <Button
             variant="ghost"
             size="icon"
             onClick={toggleCollapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
-            className={cn(
-              "size-8 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-              collapsed && "hidden",
-            )}
+            className="size-8 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           >
-            <PanelLeftClose className="size-4" />
+            {collapsed ? (
+              <PanelLeftOpen className="size-4" />
+            ) : (
+              <PanelLeftClose className="size-4" />
+            )}
           </Button>
         </div>
-        {collapsed ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={toggleCollapsed}
-            aria-label="Expand sidebar"
-            aria-expanded={false}
-            className="mx-auto mb-2 size-8 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          >
-            <PanelLeftOpen className="size-4" />
-          </Button>
-        ) : null}
-        <CompanySwitcher collapsed={collapsed} />
         <NavList collapsed={collapsed} />
         <SidebarFooter isDemo={isDemo} collapsed={collapsed} />
       </aside>
@@ -595,8 +592,9 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
         <header
           data-workspace-mode={workspaceMode}
           className={cn(
-            "lb-workspace-topbar sticky top-0 z-30 flex min-h-[var(--lb-header-height)] flex-wrap items-center gap-1 border-b border-border/80 bg-card/95 px-3 py-2 print:hidden sm:flex-nowrap sm:gap-2 md:px-6",
+            "lb-workspace-topbar sticky top-0 z-30 flex min-h-[var(--lb-header-height)] min-w-0 flex-wrap items-center gap-1 border-b border-border/80 bg-card/95 px-3 py-2 print:hidden sm:flex-nowrap sm:gap-2 md:px-6",
             transactionMode && "gap-2 px-3 sm:px-4 lg:px-6",
+            !transactionMode && "lg:-ml-[var(--lb-sidebar-current-width)]",
           )}
         >
           <Sheet open={open} onOpenChange={setOpen}>
@@ -613,27 +611,22 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
             <SheetContent side="left" className="lb-premium-sidebar w-72 border-0 bg-sidebar p-0">
               <SheetTitle className="sr-only">Navigation</SheetTitle>
               <div className="flex h-full flex-col">
-                <div className="flex h-[var(--lb-brand-bar-height)] shrink-0 items-center px-4">
-                  <StreakBooksBrand toHome />
-                </div>
-                <CompanySwitcher />
                 <NavList onNavigate={() => setOpen(false)} />
                 <SidebarFooter isDemo={isDemo} />
               </div>
             </SheetContent>
           </Sheet>
 
-          {transactionMode ? (
-            <>
-              <TransactionWorkspaceNavigation />
-              <CompanySwitcher compact />
-            </>
-          ) : null}
+          <div className="order-first flex shrink-0 items-center gap-2">
+            <StreakBooksBrand toHome />
+            <CompanySwitcher compact />
+          </div>
+
+          {transactionMode ? <TransactionWorkspaceNavigation /> : null}
 
           <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-0">
             <div className="truncate text-sm font-semibold md:hidden">{title}</div>
-            <div className="flex items-center gap-4">
-              <Breadcrumbs />
+            <div className="flex min-w-0 items-center gap-4">
               <GlobalSearch className="lg:ml-auto lg:max-w-sm" />
             </div>
           </div>
@@ -647,6 +640,8 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
           <ThemeToggle />
           <UserMenu user={user} />
         </header>
+
+        <Breadcrumbs />
 
         <PlatformAnnouncements companyId={company?.id ?? null} />
         {company?.id ? <BillingAccessBanner companyId={company.id} /> : null}

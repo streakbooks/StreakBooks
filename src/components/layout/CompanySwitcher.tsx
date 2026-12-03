@@ -35,8 +35,8 @@ export function CompanyAvatar({ name, className }: { name: string; className?: s
 }
 
 /**
- * Organisation switcher. Lives at the top of the sidebar (and mobile drawer): initials avatar,
- * organisation name, a "Demo" badge for the Demo Company, and the list of organisations.
+ * Organisation switcher shared by the global header and compact sidebar contexts.
+ * The company name is truncated in the header and remains available as a tooltip.
  * `collapsed` shows the avatar only.
  */
 export function CompanySwitcher({
@@ -89,7 +89,7 @@ export function CompanySwitcher({
       <div
         className={cn(
           "mx-3 mb-3 flex h-11 items-center gap-2 rounded-md bg-sidebar-accent/60 px-2",
-          compact && "mx-0 mb-0 border border-border/70 bg-background px-2",
+          compact && "mx-0 mb-0 h-10 border border-border/70 bg-background px-2",
         )}
         role="status"
       >
@@ -147,11 +147,11 @@ export function CompanySwitcher({
         <button
           type="button"
           aria-label={`Organisation: ${label}. Switch organisation`}
-          title={collapsed ? label : undefined}
+          title={label}
           className={cn(
             "mx-3 mb-3 flex min-h-11 items-center gap-2.5 rounded-md border border-sidebar-border bg-sidebar-accent/40 p-1.5 text-left text-sidebar-accent-foreground outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring",
             compact &&
-              "mx-0 mb-0 max-w-64 border-border bg-background text-foreground hover:bg-accent focus-visible:ring-ring",
+              "mx-0 mb-0 h-10 max-w-[min(14rem,calc(100vw-11rem))] border-border bg-background text-foreground hover:bg-accent focus-visible:ring-ring",
             collapsed && "mx-auto w-11 justify-center",
           )}
         >
@@ -160,11 +160,13 @@ export function CompanySwitcher({
             <>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium leading-tight">{label}</span>
-                <span className="block text-[11px] leading-tight text-sidebar-foreground/70">
-                  {activeIsDemo
-                    ? "Demo Company · sample data"
-                    : (company?.base_currency ?? "Organisation")}
-                </span>
+                {compact ? null : (
+                  <span className="block text-[11px] leading-tight text-sidebar-foreground/70">
+                    {activeIsDemo
+                      ? "Demo Company · sample data"
+                      : (company?.base_currency ?? "Organisation")}
+                  </span>
+                )}
               </span>
               {activeIsDemo ? (
                 <span className="rounded bg-warning px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning-foreground">

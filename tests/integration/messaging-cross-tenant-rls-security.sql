@@ -78,6 +78,11 @@ BEGIN
     RAISE EXCEPTION 'anonymous role can execute record discussion RPC';
   END IF;
 
+  IF has_function_privilege('anon', 'public.messaging_on_company_member_status()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.messaging_on_company_member_status()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'trigger-only messaging status hook is directly executable';
+  END IF;
+
   SELECT p.oid INTO _portal_thread_oid
   FROM pg_proc p
   JOIN pg_namespace n ON n.oid = p.pronamespace

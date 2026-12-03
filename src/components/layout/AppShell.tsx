@@ -190,7 +190,6 @@ function GroupedTopNavigation() {
           >
             <Icon className="size-3.5" aria-hidden />
             {label}
-            <ChevronDown className="size-3.5" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
@@ -253,9 +252,9 @@ function GroupedTopNavigation() {
       const context = canvas.getContext("2d");
       if (!context) return;
       context.font = "500 13px Inter, sans-serif";
-      const gap = 4;
+      const gap = 2;
       const overflowWidth = 68;
-      const widths = GLOBAL_NAV_MENUS.map((item) => context.measureText(item.label).width + 55);
+      const widths = GLOBAL_NAV_MENUS.map((item) => context.measureText(item.label).width + 39);
       setVisibleCount(visiblePrimaryMenuCount(widths, nav.clientWidth, overflowWidth, gap));
     };
     const observer = new ResizeObserver(updateVisibleMenus);
@@ -287,8 +286,7 @@ function GroupedTopNavigation() {
             >
               <Ellipsis className="size-4" aria-hidden />
               More
-              <ChevronDown className="size-3.5" aria-hidden />
-            </Button>
+              </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="start"

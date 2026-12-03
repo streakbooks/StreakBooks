@@ -780,8 +780,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
         aria-label="Sidebar"
         className={cn(
           "lb-premium-sidebar fixed inset-y-0 left-0 z-40 flex-col border-r border-sidebar-border/65 bg-sidebar transition-[width] duration-[var(--lb-duration-normal)] motion-reduce:transition-none print:hidden",
-          workspaceSidebarVisibilityClass(workspaceMode),
-          configurableTopLayout && "hidden",
+          workspaceSidebarVisibilityClass(workspaceMode, navigationLayout),
           collapsed ? "w-[var(--lb-sidebar-width-collapsed)]" : "w-[var(--lb-sidebar-width)]",
         )}
       >

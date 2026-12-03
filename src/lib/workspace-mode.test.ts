@@ -28,6 +28,11 @@ describe("route-aware workspace mode", () => {
     expect(workspaceSidebarVisibilityClass("workspace")).toBe("hidden lg:flex");
   });
 
+  it("keeps the sidebar hidden at desktop widths when top navigation is selected", () => {
+    expect(workspaceSidebarVisibilityClass("workspace", "top")).toBe("hidden");
+    expect(workspaceSidebarVisibilityClass("transaction", "top")).toBe("hidden");
+  });
+
   it.each([
     "/",
     "/sales/invoices",

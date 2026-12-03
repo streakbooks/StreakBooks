@@ -3,7 +3,7 @@ export function visiblePrimaryMenuCount(
   menuWidths: readonly number[],
   availableWidth: number,
   overflowWidth = 68,
-  gap = 4,
+  gap = 2,
 ): number {
   if (menuWidths.length === 0 || !Number.isFinite(availableWidth) || availableWidth <= 0) return 0;
   for (let count = menuWidths.length; count >= 0; count -= 1) {

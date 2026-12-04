@@ -1,7 +1,7 @@
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000001"}',false);
 DO $$
-DECLARE c uuid:='10000000-0000-4000-8000-000000000001'; o jsonb; payload jsonb; receipt jsonb; again jsonb; req uuid; rev uuid; line_id uuid; n integer;
+DECLARE c uuid:='10000000-0000-4000-8000-000000000001'; o jsonb; payload jsonb; receipt jsonb; again jsonb; ret jsonb; req uuid; rev uuid; return_req uuid; return_rev uuid; receipt_id uuid; line_id uuid; n integer;
 BEGIN
  payload:=jsonb_build_object('requestId',gen_random_uuid(),'contactId','30000000-0000-4000-8000-000000000001','orderDate','2026-11-18','currencyCode','GBP','lines',jsonb_build_array(jsonb_build_object('description','Approval item','accountId','20000000-0000-4000-8000-000000000001','quantity',3,'unitPriceMinor',100,'discountMinor',1,'taxRateBps',2000)));
  o:=public.save_purchase_order_atomic(c,payload);
@@ -44,6 +44,21 @@ BEGIN
  receipt:=public.reverse_purchase_receipt(c,(o->>'id')::uuid,(receipt->>'receiptId')::uuid,rev,'Received damaged goods');
  again:=public.reverse_purchase_receipt(c,(o->>'id')::uuid,(receipt->>'receiptId')::uuid,rev,'Received damaged goods');
  PERFORM public.po_test_assert(receipt->>'receiptId'=again->>'receiptId' AND (SELECT quantity_received FROM public.purchase_order_lines WHERE id=line_id)=0,'receipt reversal and retry restore quantities once');
+ receipt:=public.receive_purchase_order(c,(o->>'id')::uuid,gen_random_uuid(),'2026-11-18','GR-return',jsonb_build_array(jsonb_build_object('lineId',line_id,'receiveQuantity',2)));
+ receipt_id:=(receipt->>'receiptId')::uuid;
+ return_req:=gen_random_uuid();
+ ret:=public.create_purchase_order_return(c,(o->>'id')::uuid,return_req,'2026-11-18','RTN-1','Damaged packaging',jsonb_build_array(jsonb_build_object('lineId',line_id,'receiptId',receipt_id,'quantity',1)));
+ again:=public.create_purchase_order_return(c,(o->>'id')::uuid,return_req,'2026-11-18','RTN-1','Damaged packaging',jsonb_build_array(jsonb_build_object('lineId',line_id,'receiptId',receipt_id,'quantity',1)));
+ PERFORM public.po_test_assert(ret->>'returnId'=again->>'returnId' AND (SELECT quantity_received FROM public.purchase_order_lines WHERE id=line_id)=1,'supplier return reduces billable quantity and retry is idempotent');
+ PERFORM public.po_test_error(format('SELECT public.create_purchase_order_return(%L,%L,%L,%L,%L,%L,%L)',c,o->>'id',return_req,'2026-11-18','RTN-1','Changed reason',jsonb_build_array(jsonb_build_object('lineId',line_id,'receiptId',receipt_id,'quantity',1))::text),'%different data%','return request cannot change payload');
+ PERFORM public.po_test_error(format('SELECT public.create_purchase_order_return(%L,%L,%L,%L,%L,%L,%L)',c,o->>'id',gen_random_uuid(),'2026-11-18','RTN-over','Exceeds remaining receipt',jsonb_build_array(jsonb_build_object('lineId',line_id,'receiptId',receipt_id,'quantity',2))::text),'%unreturned, unbilled%','supplier return cannot exceed source receipt or unbilled quantity');
+ return_rev:=gen_random_uuid();
+ ret:=public.reverse_purchase_order_return(c,(o->>'id')::uuid,(ret->>'returnId')::uuid,return_rev,'Replacement accepted');
+ again:=public.reverse_purchase_order_return(c,(o->>'id')::uuid,(ret->>'returnId')::uuid,return_rev,'Replacement accepted');
+ PERFORM public.po_test_assert(ret->>'returnId'=again->>'returnId' AND (SELECT quantity_received FROM public.purchase_order_lines WHERE id=line_id)=2,'supplier return reversal restores quantity once');
+ PERFORM public.po_test_assert(jsonb_array_length(public.get_purchase_order_activity(c,(o->>'id')::uuid)->'returns')=1,'PO activity includes return and reversal record');
+ PERFORM public.po_test_error(format('SELECT public.create_purchase_order_return(%L,%L,%L,%L,%L,%L,%L)',c,o->>'id',gen_random_uuid(),'2026-11-18','RTN-view','Return after billing',jsonb_build_array(jsonb_build_object('lineId',line_id,'receiptId',receipt_id,'quantity',3))::text),'%unreturned, unbilled%','supplier return rejects quantities beyond outstanding unbilled goods');
+ PERFORM public.reverse_purchase_receipt(c,(o->>'id')::uuid,receipt_id,gen_random_uuid(),'Test receipt cleanup');
  PERFORM public.po_test_assert(jsonb_array_length(public.get_purchase_order_activity(c,(o->>'id')::uuid)->'history')>=10,'PO history exposes real workflow events');
  SELECT count(*) INTO n FROM public.purchase_order_receipts;
  PERFORM set_config('test.fail_audit','on',true);
@@ -58,5 +73,6 @@ BEGIN
 END $$;
 RESET ROLE;
 SELECT public.po_test_assert(NOT has_table_privilege('authenticated','public.purchase_order_receipts','INSERT'),'direct receipt writes denied');
+SELECT public.po_test_assert(NOT has_table_privilege('authenticated','public.purchase_order_returns','INSERT'),'direct supplier return writes denied');
 SELECT public.po_test_assert(NOT has_function_privilege('anon','public.manage_purchase_order(uuid,uuid,bigint,text,jsonb)','EXECUTE'),'anonymous PO controls denied');
 SELECT public.po_test_assert((SELECT count(*) FROM public.journals)=0,'PO operational lifecycle does not post journals');

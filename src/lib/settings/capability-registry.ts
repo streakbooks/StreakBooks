@@ -1004,7 +1004,8 @@ export const MODULE_SETTINGS_COVERAGE: readonly ModuleSettingsCoverage[] = [
   {
     moduleId: "purchases",
     status: "partial",
-    expected: "Bills, suppliers, purchase orders and approvals",
+    expected:
+      "Bills, suppliers, purchase orders, blanket agreements, reusable templates and approvals; configured under Purchases settings",
   },
   {
     moduleId: "expense-management",

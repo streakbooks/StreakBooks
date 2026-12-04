@@ -35,6 +35,7 @@ import {
   type DocumentRecordHandle,
 } from "@/components/documents/DocumentRecordPanel";
 import { SmartDocumentCapture } from "@/components/documents/SmartDocumentCapture";
+import { mapExtractedPurchaseLines } from "@/lib/documents/idp/purchase-line-mapping";
 import { AccountLookup, ContactLookup, LookupSelect } from "@/components/lookup";
 import { AccountCreateForm, ContactCreateForm } from "@/components/lookup/create-forms";
 import { Button } from "@/components/ui/button";
@@ -326,6 +327,7 @@ function OrderForm({
     capture: import("@/lib/documents/idp/local-capture").LocalCaptureResult,
   ) => {
     const supplierName = capture.suggestions.supplierName;
+    let targetCurrency = currency;
     if (supplierName) {
       const normalise = (value: string) =>
         value
@@ -337,10 +339,41 @@ function OrderForm({
       );
       if (matches.length === 1) {
         setContactId(matches[0]!.id);
-        if (matches[0]!.default_currency) setCurrencyOverride(matches[0]!.default_currency);
+        if (matches[0]!.default_currency) {
+          targetCurrency = matches[0]!.default_currency;
+          setCurrencyOverride(targetCurrency);
+        }
       }
     }
     if (capture.suggestions.documentDate) setOrderDate(capture.suggestions.documentDate);
+    const extractedLines = mapExtractedPurchaseLines(capture.extraction.lineItems, targetCurrency);
+    if (extractedLines.length) {
+      setLines((current) => {
+        const entered = current.filter(
+          (line) =>
+            line.description.trim() ||
+            line.accountId ||
+            (line.quantity !== "1" && line.quantity.trim() !== "") ||
+            Number(line.unitPrice) !== 0 ||
+            Number(line.discount) !== 0 ||
+            Number(line.taxPercent) !== 0,
+        );
+        const additions = extractedLines.map((line) => ({
+          ...emptyOrderLine(),
+          key: nextKey.current++,
+          description: line.description,
+          quantity: line.quantity,
+          ...(line.unitPriceMinor === undefined
+            ? {}
+            : { unitPrice: fromMinorUnits(line.unitPriceMinor, targetCurrency) }),
+        }));
+        return [...entered, ...additions].slice(0, 200);
+      });
+      const needsReview = extractedLines.some((line) => line.needsReview);
+      toast.success(
+        `${extractedLines.length} line ${extractedLines.length === 1 ? "item" : "items"} added to the draft${needsReview ? "; review amounts and coding" : "; confirm coding"}.`,
+      );
+    }
     recordRef.current?.queue([file]);
   };
   const requiredQueries = [suppliersQ, accountsQ, orgQ];
@@ -363,7 +396,12 @@ function OrderForm({
         <div className="flex flex-wrap items-center gap-2">
           <SmartDocumentCapture
             disabled={Boolean(initial || savedId || mutation.isPending) || !can("purchases.draft")}
-            supplierNames={suppliers.map((supplier) => supplier.name)}
+            supplierProfiles={suppliers.map((supplier) => ({
+              supplierId: supplier.id,
+              displayName: supplier.name,
+              aliases: [],
+              ...(supplier.default_currency ? { currency: supplier.default_currency } : {}),
+            }))}
             label="Upload PO"
             onApply={applyDocumentCapture}
           />

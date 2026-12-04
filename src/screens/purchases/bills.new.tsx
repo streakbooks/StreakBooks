@@ -102,6 +102,7 @@ import {
   type DocumentRecordHandle,
 } from "@/components/documents/DocumentRecordPanel";
 import { SmartDocumentCapture } from "@/components/documents/SmartDocumentCapture";
+import { mapExtractedPurchaseLines } from "@/lib/documents/idp/purchase-line-mapping";
 import { PurchasesDocumentLines } from "@/components/purchases/PurchasesDocumentLines";
 import { emptyPurchaseLine, type PurchaseLineFormState } from "@/lib/purchases/line-form-state";
 import { createEmptyDocumentLines } from "@/lib/ui/document-line-defaults";
@@ -1382,6 +1383,7 @@ export function NewBill({
     capture: import("@/lib/documents/idp/local-capture").LocalCaptureResult,
   ) => {
     const suggestions = capture.suggestions;
+    let targetCurrency = currencyCode;
     if (suggestions.supplierName) {
       const normalise = (value: string) =>
         value
@@ -1391,7 +1393,10 @@ export function NewBill({
       const matches = suppliers.filter(
         (supplier) => normalise(supplier.name) === normalise(suggestions.supplierName!),
       );
-      if (matches.length === 1) onSupplierChange(matches[0]!.id);
+      if (matches.length === 1) {
+        onSupplierChange(matches[0]!.id);
+        targetCurrency = matches[0]!.default_currency || currencyCode;
+      }
     }
     if (suggestions.reference) setSupplierInvoiceNumber(suggestions.reference);
     if (suggestions.documentDate) {
@@ -1401,6 +1406,27 @@ export function NewBill({
     const transfer = new DataTransfer();
     transfer.items.add(file);
     await onFilesSelected(transfer.files);
+
+    const extractedLines = mapExtractedPurchaseLines(capture.extraction.lineItems, targetCurrency);
+    if (extractedLines.length) {
+      setLines((current) => {
+        const entered = current.filter((line) => !isCompletelyBlankPurchaseLine(line));
+        const additions = extractedLines.map((line) => ({
+          ...emptyPurchaseLine(),
+          description: line.description,
+          quantity: line.quantity,
+          ...(line.unitPriceMinor === undefined
+            ? {}
+            : { unitPrice: fromMinorUnits(line.unitPriceMinor, targetCurrency) }),
+          ...(line.taxRateBps === undefined ? {} : { taxRateBps: String(line.taxRateBps) }),
+        }));
+        return [...entered, ...additions].slice(0, 200);
+      });
+      const needsReview = extractedLines.some((line) => line.needsReview);
+      toast.success(
+        `${extractedLines.length} line ${extractedLines.length === 1 ? "item" : "items"} added to the draft${needsReview ? "; review amounts and coding" : "; confirm coding and tax"}.`,
+      );
+    }
   };
 
   const totalsPreview = (() => {
@@ -1524,6 +1550,19 @@ export function NewBill({
         }
       : null,
   );
+  const shouldFocusBillAttachments =
+    typeof window !== "undefined" && window.location.hash === "#bill-attachments";
+  useEffect(() => {
+    if (!shouldFocusBillAttachments || suppliersQ.isPending || accountsQ.isPending) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("bill-attachments")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [shouldFocusBillAttachments, suppliersQ.isPending, accountsQ.isPending]);
+
   if (!companyId) return <EmptyState title="No organisation" description="Select a company." />;
   if (suppliersQ.isPending || accountsQ.isPending) return <LoadingState />;
   const billOptionQueries = [suppliersQ, accountsQ, productsQ, taxCodesQ, termsQ, customersQ];
@@ -1616,7 +1655,12 @@ export function NewBill({
     <>
       <SmartDocumentCapture
         disabled={isTemplate || !can("purchases.draft") || mutation.isPending}
-        supplierNames={suppliers.map((supplier) => supplier.name)}
+        supplierProfiles={suppliers.map((supplier) => ({
+          supplierId: supplier.id,
+          displayName: supplier.name,
+          aliases: [],
+          ...(supplier.default_currency ? { currency: supplier.default_currency } : {}),
+        }))}
         onApply={applyDocumentCapture}
       />
       <Button
@@ -2300,7 +2344,10 @@ export function NewBill({
           />
 
           {/* Attachments */}
-          <div className="space-y-2 rounded-md border border-border p-4">
+          <div
+            id="bill-attachments"
+            className="scroll-mt-24 space-y-2 rounded-md border border-border p-4"
+          >
             <div className="flex items-center gap-2">
               <Paperclip className="size-4" />
               <Label>Attachments</Label>

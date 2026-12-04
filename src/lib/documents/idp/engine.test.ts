@@ -208,6 +208,78 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     expect(prediction[0]?.reasons.length).toBeGreaterThan(0);
   });
 
+  it("abstains from supplier-specific defaults when tenant suppliers are equally plausible", () => {
+    const secondSupplier: SupplierProfile = {
+      supplierId: "supplier-2",
+      displayName: "Harbor Supply Trading",
+      aliases: ["Harbor Supply"],
+      currency: "EUR",
+    };
+    const noCurrencyEvidence: OcrResult = {
+      ...fixture,
+      pages: fixture.pages.map((page) => ({
+        ...page,
+        lines: page.lines.filter((line) => !line.text.includes("Currency:")),
+      })),
+    };
+
+    const result = extractAccountingDocument([noCurrencyEvidence], [profile, secondSupplier]);
+
+    expect(result.supplier?.value).toBe("Harbor Supply");
+    expect(result.supplier?.method).toBe("supplier-label");
+    expect(result.currency).toBeUndefined();
+    expect(result.exceptions.map((exception) => exception.code)).toContain(
+      "supplier_match_ambiguous",
+    );
+  });
+
+  it("does not infer a supplier from a name that only appears in document body text", () => {
+    const bodyOnlyMention: OcrResult = {
+      ...fixture,
+      pages: fixture.pages.map((page) => ({
+        ...page,
+        lines: (() => {
+          const lines = page.lines.filter(
+            (line) => !line.text.startsWith("Supplier:") && !line.text.startsWith("Currency:"),
+          );
+          return [
+            ...lines.slice(0, 8),
+            { text: "Please remit payment to Harbor Supply" },
+            ...lines.slice(8),
+          ];
+        })(),
+      })),
+    };
+
+    const result = extractAccountingDocument([bodyOnlyMention], [profile]);
+
+    expect(result.supplier).toBeUndefined();
+    expect(result.currency).toBeUndefined();
+  });
+
+  it("recognizes an unlabelled supplier name in the document header", () => {
+    const headerName: OcrResult = {
+      ...fixture,
+      pages: fixture.pages.map((page) => ({
+        ...page,
+        lines: (() => {
+          const lines = page.lines.filter(
+            (line) => !line.text.startsWith("Supplier:") && !line.text.startsWith("Currency:"),
+          );
+          return [...lines.slice(0, 1), { text: "Harbor Supply Ltd" }, ...lines.slice(1)];
+        })(),
+      })),
+    };
+
+    const result = extractAccountingDocument([headerName], [profile]);
+
+    expect(result.supplier?.value).toBe("Harbor Supply Ltd");
+    expect(result.supplier?.method).toBe("tenant-supplier-alias");
+    expect(result.supplier?.evidence[0]?.text).toBe("Harbor Supply Ltd");
+    expect(result.currency?.value).toBe("USD");
+    expect(result.currency?.method).toBe("supplier-history");
+  });
+
   it("learns corrected values only inside the company and detects cross-module duplicates", () => {
     const state = applyCorrection<{
       companyId: string;

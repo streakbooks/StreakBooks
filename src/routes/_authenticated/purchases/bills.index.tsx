@@ -13,6 +13,7 @@ import {
   Plus,
   Search,
   Settings2,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useActiveCompany } from "@/hooks/use-active-company";
@@ -612,7 +613,10 @@ function BillsWorkspace() {
               </Link>
             </Button>
             <Button size="sm" variant="outline" asChild>
-              <Link to="/purchases/bills/new">Upload Bill</Link>
+              <Link to="/purchases/bills/new" hash="bill-attachments">
+                <Upload className="mr-1 size-4" />
+                Upload Bill
+              </Link>
             </Button>
           </div>
         }

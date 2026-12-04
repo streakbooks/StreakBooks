@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { FileScan, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { fromMinorUnits } from "@/lib/accounting/money";
 import {
   Dialog,
   DialogContent,
@@ -11,18 +12,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { LocalCaptureResult } from "@/lib/documents/idp/local-capture";
+import type { SupplierProfile } from "@/lib/documents/idp/types";
 
 const MAX_CAPTURE_BYTES = 8 * 1024 * 1024;
 const ACCEPTED_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"]);
 
 export function SmartDocumentCapture({
   onApply,
-  supplierNames = [],
+  supplierProfiles = [],
   disabled = false,
   label = "Upload document",
 }: {
   onApply: (file: File, result: LocalCaptureResult) => void | Promise<void>;
-  supplierNames?: string[];
+  supplierProfiles?: SupplierProfile[];
   disabled?: boolean;
   label?: string;
 }) {
@@ -49,7 +51,7 @@ export function SmartDocumentCapture({
         bytes: new Uint8Array(await next.arrayBuffer()),
         fileName: next.name,
         contentType: type,
-        acceptedSupplierNames: supplierNames,
+        supplierProfiles,
       });
       setResult(captured);
     } catch (error) {
@@ -173,6 +175,54 @@ export function SmartDocumentCapture({
                   {result.pageSizes.length} page{result.pageSizes.length === 1 ? "" : "s"}
                 </span>
               </div>
+              {result.extraction.lineItems.length ? (
+                <div className="max-h-64 overflow-auto rounded-lg border">
+                  <table className="w-full text-left text-sm">
+                    <caption className="sr-only">Extracted document line items for review</caption>
+                    <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
+                      <tr>
+                        <th scope="col" className="px-3 py-2 font-medium">
+                          Description
+                        </th>
+                        <th scope="col" className="px-3 py-2 text-right font-medium">
+                          Qty
+                        </th>
+                        <th scope="col" className="px-3 py-2 text-right font-medium">
+                          Unit price
+                        </th>
+                        <th scope="col" className="px-3 py-2 text-right font-medium">
+                          Confidence
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {result.extraction.lineItems.slice(0, 25).map((item, index) => (
+                        <tr key={`${index}-${item.description.value}`}>
+                          <th scope="row" className="max-w-56 px-3 py-2 font-normal">
+                            <span className="block truncate">{item.description.value}</span>
+                          </th>
+                          <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                            {item.quantity?.value ?? "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                            {item.unitPrice
+                              ? `${item.unitPrice.value.currency} ${fromMinorUnits(item.unitPrice.value.minor, item.unitPrice.value.currency)}`
+                              : "Review"}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right text-xs text-muted-foreground tabular-nums">
+                            {Math.round(item.description.confidence * 100)}%
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {result.extraction.lineItems.length > 25 ? (
+                    <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+                      Showing the first 25 of {result.extraction.lineItems.length} detected rows.
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               {result.warnings.length ? (
                 <div
                   role="status"

@@ -18,6 +18,7 @@ import { listDocumentIdpSupplierMemory } from "@/lib/documents/review.functions"
 import { getDocumentIdpPurchaseOrderMatches } from "@/lib/documents/idp/match.functions";
 import { getDocumentIdpAccountSuggestions } from "@/lib/documents/idp/coding.functions";
 import { getDocumentIdpTaxSuggestions } from "@/lib/documents/idp/tax-suggestions.functions";
+import { getDocumentIdpDuplicateSuggestions } from "@/lib/documents/idp/duplicate-suggestions.functions";
 import {
   readPrivateDocumentForLocalCapture,
   runLocalDocumentCapture,
@@ -44,6 +45,10 @@ type Result =
       accountSuggestionWarning?: string;
       taxSuggestions?: TaxSuggestions;
       taxSuggestionWarning?: string;
+      duplicateMatches?: DuplicateMatches;
+      duplicateSupplierMatched?: boolean;
+      duplicateScanTruncated?: boolean;
+      duplicateSuggestionWarning?: string;
     };
 
 type PurchaseOrderMatch = {
@@ -97,6 +102,18 @@ type TaxSuggestions = Array<{
   }>;
 }>;
 
+type DuplicateMatches = Array<{
+  documentId: string;
+  entityType: "purchase_bill" | "purchase_expense";
+  supplierName: string;
+  reference: string | null;
+  totalMinor: number;
+  currency: string;
+  date: string;
+  confidence: number;
+  reasons: Array<"supplier_reference" | "supplier_amount_date">;
+}>;
+
 function formatMinorCurrency(minor: number, currency: string): string {
   const formatter = new Intl.NumberFormat(undefined, { style: "currency", currency });
   const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
@@ -130,6 +147,7 @@ export function DocumentOcrPanel({
   const purchaseOrderMatchesFn = useServerFn(getDocumentIdpPurchaseOrderMatches);
   const accountSuggestionsFn = useServerFn(getDocumentIdpAccountSuggestions);
   const taxSuggestionsFn = useServerFn(getDocumentIdpTaxSuggestions);
+  const duplicateSuggestionsFn = useServerFn(getDocumentIdpDuplicateSuggestions);
   const { can } = useCan();
   const [confirmed, setConfirmed] = useState(false);
   const [jobToken, setJobToken] = useState<string | null>(null);
@@ -196,6 +214,10 @@ export function DocumentOcrPanel({
       let accountSuggestionWarning: string | undefined;
       let taxSuggestions: TaxSuggestions | undefined;
       let taxSuggestionWarning: string | undefined;
+      let duplicateMatches: DuplicateMatches | undefined;
+      let duplicateSupplierMatched: boolean | undefined;
+      let duplicateScanTruncated: boolean | undefined;
+      let duplicateSuggestionWarning: string | undefined;
       const supplierName = capture.extraction.supplier?.value;
       const currency = capture.extraction.currency?.value;
       if (can("purchases.view") && supplierName && currency) {
@@ -270,6 +292,26 @@ export function DocumentOcrPanel({
             "Tax code suggestions could not be verified. Confirm the tax code and treatment manually.";
         }
       }
+      if (can("purchases.view") && supplierName && capture.extraction.kind.value === "bill") {
+        try {
+          const duplicateResult = await duplicateSuggestionsFn({
+            data: {
+              companyId: input.companyId,
+              supplierName,
+              reference: capture.extraction.reference?.value ?? null,
+              date: capture.extraction.issueDate?.value ?? null,
+              totalMinor: capture.extraction.total?.value.minor ?? null,
+              currency: capture.extraction.total?.value.currency ?? currency ?? null,
+            },
+          });
+          duplicateMatches = duplicateResult.matches;
+          duplicateSupplierMatched = duplicateResult.supplierMatched;
+          duplicateScanTruncated = duplicateResult.scanTruncated;
+        } catch {
+          duplicateSuggestionWarning =
+            "Cross-workflow duplicate suggestions could not be verified. Check the supplier bill and expense lists manually.";
+        }
+      }
       const extension = downloaded.fileName.toLowerCase().split(".").pop();
       const previewContentType =
         extension === "pdf"
@@ -289,6 +331,10 @@ export function DocumentOcrPanel({
         accountSuggestionWarning,
         taxSuggestions,
         taxSuggestionWarning,
+        duplicateMatches,
+        duplicateSupplierMatched,
+        duplicateScanTruncated,
+        duplicateSuggestionWarning,
         previewUrl: URL.createObjectURL(new Blob([arrayBuffer], { type: previewContentType })),
         previewContentType,
       };
@@ -320,6 +366,16 @@ export function DocumentOcrPanel({
           : {}),
         ...(value.taxSuggestions ? { taxSuggestions: value.taxSuggestions } : {}),
         ...(value.taxSuggestionWarning ? { taxSuggestionWarning: value.taxSuggestionWarning } : {}),
+        ...(value.duplicateMatches ? { duplicateMatches: value.duplicateMatches } : {}),
+        ...(value.duplicateSupplierMatched !== undefined
+          ? { duplicateSupplierMatched: value.duplicateSupplierMatched }
+          : {}),
+        ...(value.duplicateScanTruncated !== undefined
+          ? { duplicateScanTruncated: value.duplicateScanTruncated }
+          : {}),
+        ...(value.duplicateSuggestionWarning
+          ? { duplicateSuggestionWarning: value.duplicateSuggestionWarning }
+          : {}),
       });
       toast.success("Local extraction finished. Verify the suggestions before saving.");
     },
@@ -649,6 +705,81 @@ export function DocumentOcrPanel({
               ) : (
                 <p className="text-xs text-muted-foreground">
                   Extracted line items are needed before comparing purchase tax codes.
+                </p>
+              )}
+            </section>
+          ) : null}
+          {result.source === "local" && can("purchases.view") ? (
+            <section
+              aria-label="Cross-workflow duplicate suggestions"
+              className="space-y-2 rounded-md border bg-background p-3"
+            >
+              <h5 className="text-sm font-semibold">Possible existing accounting records</h5>
+              <p className="text-xs text-muted-foreground">
+                Checks this supplier’s active bills and purchase expenses by invoice reference or
+                exact currency, amount and date. Treat matches as review signals, not proof.
+              </p>
+              {result.duplicateScanTruncated ? (
+                <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+                  The scan reached its record limit; review the full bill and expense lists before
+                  proceeding.
+                </p>
+              ) : null}
+              {result.duplicateSuggestionWarning ? (
+                <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+                  {result.duplicateSuggestionWarning}
+                </p>
+              ) : result.duplicateMatches?.length ? (
+                <ul className="space-y-2">
+                  {result.duplicateMatches.map((match) => (
+                    <li
+                      key={`${match.entityType}-${match.documentId}`}
+                      className="rounded border p-2 text-xs"
+                    >
+                      <a
+                        className="font-medium underline underline-offset-2"
+                        href={
+                          match.entityType === "purchase_bill"
+                            ? `/purchases/bills/${match.documentId}`
+                            : `/purchases/expenses/${match.documentId}`
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {match.entityType === "purchase_bill"
+                          ? "Supplier bill"
+                          : "Purchase expense"}
+                      </a>
+                      <span>
+                        {match.reference ? ` · ${match.reference}` : ""} · {match.date} ·{" "}
+                        {match.currency} {formatMinorCurrency(match.totalMinor, match.currency)}
+                      </span>
+                      <p className="mt-1 text-muted-foreground">
+                        Signal:{" "}
+                        {match.reasons.includes("supplier_reference")
+                          ? "same supplier invoice reference"
+                          : "same supplier, currency, amount and date"}
+                        .
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : result.duplicateSupplierMatched === false ? (
+                <p className="text-xs text-muted-foreground">
+                  Supplier recognition was not unique, so no other records were inspected.
+                </p>
+              ) : result.duplicateScanTruncated ? (
+                <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+                  No likely match appeared in the bounded scan, and older records may be outside the
+                  checked range.
+                </p>
+              ) : result.duplicateMatches ? (
+                <p className="text-xs text-muted-foreground">
+                  No matching active bills or purchase expenses were found.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Supplier identity and a bill classification are needed to check for matches.
                 </p>
               )}
             </section>

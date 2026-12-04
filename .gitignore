@@ -5,6 +5,7 @@
 
 # Installed dependencies and generated output
 node_modules/
+/public/idp-runtime/
 .output/
 .vercel/
 .wrangler/

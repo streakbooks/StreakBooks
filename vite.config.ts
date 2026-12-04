@@ -5,7 +5,6 @@
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
-import { nitro } from "nitro/vite";
 import type { Plugin } from "vite";
 
 function releaseRevision(): Plugin {
@@ -27,13 +26,14 @@ function releaseRevision(): Plugin {
 }
 
 export default defineConfig({
+  // Configure the wrapper's Nitro plugin directly to avoid registering a second Nitro build.
+  nitro: { preset: "vercel" },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
   },
-  // Vercel deploy: Nitro preset overrides the default Cloudflare target.
   vite: {
-    plugins: [releaseRevision(), nitro({ preset: "vercel" })],
+    plugins: [releaseRevision()],
   },
 });

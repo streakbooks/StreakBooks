@@ -1708,4 +1708,3 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
     </div>
   );
 }
-

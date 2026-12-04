@@ -27,4 +27,3 @@ test("fails clearly when the top-level navigation declaration is missing or inco
     /end of the top-level navItems/,
   );
 });
-

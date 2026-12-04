@@ -356,4 +356,3 @@ console.log(
     ".",
 );
 console.log("Inventory coverage verified; runtime functionality NOT established by this check.");
-

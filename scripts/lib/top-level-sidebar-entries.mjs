@@ -19,4 +19,3 @@ export function parseTopLevelSidebarEntries(source) {
     href: match[2],
   }));
 }
-

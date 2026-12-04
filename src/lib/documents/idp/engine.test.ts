@@ -68,6 +68,39 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     expect(result.exceptions.map((x) => x.code)).not.toContain("totals_do_not_balance");
   });
 
+  it("extracts the billed customer separately for sales-invoice duplicate matching", () => {
+    const result = extractAccountingDocument([
+      {
+        engine: "sales-fixture",
+        pages: [
+          {
+            page: 1,
+            lines: [
+              { text: "SALES INVOICE" },
+              { text: "Bill To: Northstar Studio Ltd" },
+              { text: "Invoice No: SI-42" },
+              { text: "Invoice Date: 2026-04-12" },
+              { text: "Total due: USD 26.40" },
+            ],
+          },
+        ],
+      },
+    ]);
+    expect(result.kind.value).toBe("sales_invoice");
+    expect(result.customer?.value).toBe("Northstar Studio Ltd");
+    expect(result.customer?.evidence[0]?.text).toContain("Bill To");
+
+    const missingCustomer = extractAccountingDocument([
+      {
+        engine: "sales-fixture",
+        pages: [{ page: 1, lines: [{ text: "SALES INVOICE" }, { text: "Invoice No: SI-43" }] }],
+      },
+    ]);
+    expect(missingCustomer.exceptions).toContainEqual(
+      expect.objectContaining({ code: "sales_invoice_customer_missing", severity: "review" }),
+    );
+  });
+
   it("runs engines concurrently, isolates a failed engine, and rejects empty/all-failed configurations", async () => {
     const good: OcrEngine = { id: "local-tesseract", version: "1", recognize: async () => fixture };
     const bad: OcrEngine = {

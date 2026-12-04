@@ -47,7 +47,7 @@ type Result =
       taxSuggestions?: TaxSuggestions;
       taxSuggestionWarning?: string;
       duplicateMatches?: DuplicateMatches;
-      duplicateSupplierMatched?: boolean;
+      duplicateCounterpartyMatched?: boolean;
       duplicateExpenseClaimsChecked?: boolean;
       duplicateScanTruncated?: boolean;
       duplicateSuggestionWarning?: string;
@@ -109,14 +109,14 @@ type TaxSuggestions = Array<{
 type DuplicateMatches = Array<{
   documentId: string;
   matchKey: string;
-  entityType: "purchase_bill" | "purchase_expense" | "expense_claim_line";
-  supplierName: string;
+  entityType: "purchase_bill" | "purchase_expense" | "expense_claim_line" | "sales_invoice";
+  counterpartyName: string;
   reference: string | null;
   totalMinor: number;
   currency: string;
   date: string;
   confidence: number;
-  reasons: Array<"supplier_reference" | "supplier_amount_date">;
+  reasons: Array<"counterparty_reference" | "counterparty_amount_date">;
 }>;
 
 type StatementReconciliation = {
@@ -253,7 +253,7 @@ export function DocumentOcrPanel({
       let taxSuggestions: TaxSuggestions | undefined;
       let taxSuggestionWarning: string | undefined;
       let duplicateMatches: DuplicateMatches | undefined;
-      let duplicateSupplierMatched: boolean | undefined;
+      let duplicateCounterpartyMatched: boolean | undefined;
       let duplicateExpenseClaimsChecked: boolean | undefined;
       let duplicateScanTruncated: boolean | undefined;
       let duplicateSuggestionWarning: string | undefined;
@@ -366,12 +366,20 @@ export function DocumentOcrPanel({
             "Tax code suggestions could not be verified. Confirm the tax code and treatment manually.";
         }
       }
-      if (can("purchases.view") && supplierName && capture.extraction.kind.value === "bill") {
+      const isSalesInvoice = capture.extraction.kind.value === "sales_invoice";
+      const counterpartyName = isSalesInvoice
+        ? capture.extraction.customer?.value
+        : capture.extraction.supplier?.value;
+      const canCheckDuplicates =
+        (capture.extraction.kind.value === "bill" && can("purchases.view")) ||
+        (isSalesInvoice && can("sales.view"));
+      if (canCheckDuplicates && counterpartyName) {
         try {
           const duplicateResult = await duplicateSuggestionsFn({
             data: {
               companyId: input.companyId,
-              supplierName,
+              counterpartyName,
+              counterpartyType: isSalesInvoice ? "customer" : "supplier",
               reference: capture.extraction.reference?.value ?? null,
               date: capture.extraction.issueDate?.value ?? null,
               totalMinor: capture.extraction.total?.value.minor ?? null,
@@ -379,12 +387,12 @@ export function DocumentOcrPanel({
             },
           });
           duplicateMatches = duplicateResult.matches;
-          duplicateSupplierMatched = duplicateResult.supplierMatched;
+          duplicateCounterpartyMatched = duplicateResult.counterpartyMatched;
           duplicateExpenseClaimsChecked = duplicateResult.expenseClaimsChecked;
           duplicateScanTruncated = duplicateResult.scanTruncated;
         } catch {
           duplicateSuggestionWarning =
-            "Cross-workflow duplicate suggestions could not be verified. Check the supplier bill and expense lists manually.";
+            "Cross-workflow duplicate suggestions could not be verified. Check the related accounting records manually.";
         }
       }
       const extension = downloaded.fileName.toLowerCase().split(".").pop();
@@ -407,7 +415,7 @@ export function DocumentOcrPanel({
         taxSuggestions,
         taxSuggestionWarning,
         duplicateMatches,
-        duplicateSupplierMatched,
+        duplicateCounterpartyMatched,
         duplicateExpenseClaimsChecked,
         duplicateScanTruncated,
         duplicateSuggestionWarning,
@@ -445,8 +453,8 @@ export function DocumentOcrPanel({
         ...(value.taxSuggestions ? { taxSuggestions: value.taxSuggestions } : {}),
         ...(value.taxSuggestionWarning ? { taxSuggestionWarning: value.taxSuggestionWarning } : {}),
         ...(value.duplicateMatches ? { duplicateMatches: value.duplicateMatches } : {}),
-        ...(value.duplicateSupplierMatched !== undefined
-          ? { duplicateSupplierMatched: value.duplicateSupplierMatched }
+        ...(value.duplicateCounterpartyMatched !== undefined
+          ? { duplicateCounterpartyMatched: value.duplicateCounterpartyMatched }
           : {}),
         ...(value.duplicateExpenseClaimsChecked !== undefined
           ? { duplicateExpenseClaimsChecked: value.duplicateExpenseClaimsChecked }
@@ -908,21 +916,30 @@ export function DocumentOcrPanel({
               )}
             </section>
           ) : null}
-          {result.source === "local" && can("purchases.view") ? (
+          {result.source === "local" &&
+          ((result.accountingExtraction.kind.value === "bill" && can("purchases.view")) ||
+            (result.accountingExtraction.kind.value === "sales_invoice" && can("sales.view"))) ? (
             <section
               aria-label="Cross-workflow duplicate suggestions"
               className="space-y-2 rounded-md border bg-background p-3"
             >
               <h5 className="text-sm font-semibold">Possible existing accounting records</h5>
               <p className="text-xs text-muted-foreground">
-                Checks this supplier’s active bills, purchase expenses and expense claims visible to
-                you by invoice/receipt reference or exact currency, amount and date. Treat matches
-                as review signals, not proof.
+                Checks this{" "}
+                {result.accountingExtraction.kind.value === "sales_invoice"
+                  ? "customer’s active sales invoices"
+                  : "supplier’s active bills and purchase expenses"}
+                {result.accountingExtraction.kind.value === "bill" &&
+                result.duplicateExpenseClaimsChecked
+                  ? " plus expense claims visible to you"
+                  : ""}{" "}
+                by document reference or exact currency, amount and date. Treat matches as review
+                signals, not proof.
               </p>
               {result.duplicateScanTruncated ? (
                 <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
-                  The scan reached its record limit; review the full bill, expense and visible claim
-                  lists before proceeding.
+                  The scan reached its record limit; review the full related accounting lists before
+                  proceeding.
                 </p>
               ) : null}
               {result.duplicateSuggestionWarning ? (
@@ -943,7 +960,9 @@ export function DocumentOcrPanel({
                             ? `/purchases/bills/${match.documentId}`
                             : match.entityType === "purchase_expense"
                               ? `/purchases/expenses/${match.documentId}`
-                              : `/expense-management/claims/${match.documentId}`
+                              : match.entityType === "expense_claim_line"
+                                ? `/expense-management/claims/${match.documentId}`
+                                : `/sales/invoices/${match.documentId}`
                         }
                         target="_blank"
                         rel="noreferrer"
@@ -952,7 +971,9 @@ export function DocumentOcrPanel({
                           ? "Supplier bill"
                           : match.entityType === "purchase_expense"
                             ? "Purchase expense"
-                            : "Expense claim"}
+                            : match.entityType === "expense_claim_line"
+                              ? "Expense claim"
+                              : "Sales invoice"}
                       </a>
                       <span>
                         {match.reference ? ` · ${match.reference}` : ""} · {match.date} ·{" "}
@@ -960,20 +981,18 @@ export function DocumentOcrPanel({
                       </span>
                       <p className="mt-1 text-muted-foreground">
                         Signal:{" "}
-                        {match.reasons.includes("supplier_reference")
-                          ? "same supplier invoice reference"
-                          : "same supplier, currency, amount and date"}
+                        {match.reasons.includes("counterparty_reference")
+                          ? "same customer or supplier document reference"
+                          : "same counterparty, currency, amount and date"}
                         .
                       </p>
                     </li>
                   ))}
                 </ul>
-              ) : result.duplicateSupplierMatched === false ? (
+              ) : result.duplicateCounterpartyMatched === false ? (
                 <p className="text-xs text-muted-foreground">
-                  Supplier recognition was not unique, so bills and purchase expenses were skipped.
-                  {result.duplicateExpenseClaimsChecked
-                    ? " Expense claims visible to your role were checked."
-                    : " No expense claims were checked because they are not visible to your role."}
+                  Customer or supplier recognition was not unique, so accounting record matching was
+                  skipped.
                 </p>
               ) : result.duplicateScanTruncated ? (
                 <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
@@ -982,11 +1001,12 @@ export function DocumentOcrPanel({
                 </p>
               ) : result.duplicateMatches ? (
                 <p className="text-xs text-muted-foreground">
-                  No matching active bills, purchase expenses or visible expense claims were found.
+                  No matching active invoices or related accounting records were found.
                 </p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Supplier identity and a bill classification are needed to check for matches.
+                  A recognised customer or supplier and a supported document classification are
+                  needed to check for matches.
                 </p>
               )}
             </section>
@@ -1005,6 +1025,7 @@ export function DocumentOcrPanel({
                 [
                   ["Document type", result.accountingExtraction.kind],
                   ["Supplier", result.accountingExtraction.supplier],
+                  ["Customer", result.accountingExtraction.customer],
                   ["Reference", result.accountingExtraction.reference],
                   ["Issue date", result.accountingExtraction.issueDate],
                   ["Due date", result.accountingExtraction.dueDate],

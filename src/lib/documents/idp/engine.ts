@@ -288,6 +288,32 @@ export function extractAccountingDocument(
       );
     }
   }
+  const customerHit =
+    kind.value === "sales_invoice"
+      ? candidateAfterLabel(
+          all.map((x) => x.line),
+          /\b(?:bill\s+to|sold\s+to|invoice\s+to|customer(?:\s+name)?)\s*[:#-]?/i,
+        )
+      : null;
+  const customer = customerHit
+    ? (() => {
+        const x = all.find((value) => value.line === customerHit.line)!;
+        return extracted(
+          customerHit.value,
+          scoreEvidence(customerHit.line) * 0.78,
+          [lineEvidence(customerHit.line, x.page, x.engines)],
+          "customer-label",
+        );
+      })()
+    : undefined;
+  if (kind.value === "sales_invoice" && !customer)
+    exceptions.push({
+      code: "sales_invoice_customer_missing",
+      severity: "review",
+      message:
+        "A billed customer could not be identified. Review the customer before matching this invoice.",
+      fields: ["customer"],
+    });
   const refHit = candidateAfterLabel(
     all.map((x) => x.line),
     /\b(?:invoice|tax invoice|bill|credit note|reference)\s*(?:number|no\.?|#|ref\.?|id)\s*[:#-]?/i,
@@ -535,6 +561,7 @@ export function extractAccountingDocument(
   const fields: InvoiceExtraction["fields"] = {};
   for (const [key, value] of Object.entries({
     supplier,
+    customer,
     reference,
     issueDate,
     dueDate,
@@ -547,6 +574,7 @@ export function extractAccountingDocument(
   return {
     kind,
     ...(supplier ? { supplier } : {}),
+    ...(customer ? { customer } : {}),
     ...(reference ? { reference } : {}),
     ...(issueDate ? { issueDate } : {}),
     ...(dueDate ? { dueDate } : {}),

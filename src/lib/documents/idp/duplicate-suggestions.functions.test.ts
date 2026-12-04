@@ -53,13 +53,19 @@ function makeQuery(table: string) {
     filters.set(table, existing);
     return query;
   });
+  query.neq.mockImplementation((column: string, value: unknown) => {
+    const existing = filters.get(table) ?? [];
+    existing.push([`neq:${column}`, value]);
+    filters.set(table, existing);
+    return query;
+  });
   queriedTables.push(table);
   return query;
 }
 
 const input = {
   companyId,
-  supplierName: "Harbor Supply Ltd.",
+  counterpartyName: "Harbor Supply Ltd.",
   reference: "HS-2026/91",
   date: "2026-04-12",
   totalMinor: 2640,
@@ -114,7 +120,7 @@ beforeEach(() => {
 describe("tenant-scoped IDP duplicate suggestions", () => {
   it("checks visible supplier bills and purchase expenses with same-company filters", async () => {
     const result = (await run(input)) as {
-      supplierMatched: boolean;
+      counterpartyMatched: boolean;
       matches: Array<{ documentId: string; entityType: string; reasons: string[] }>;
     };
     expect(assertEntityAccess).toHaveBeenCalledWith(
@@ -128,7 +134,7 @@ describe("tenant-scoped IDP duplicate suggestions", () => {
       companyId,
       "purchases.view",
     );
-    expect(result.supplierMatched).toBe(true);
+    expect(result.counterpartyMatched).toBe(true);
     expect(
       result.matches.map(({ documentId, entityType }) => ({ documentId, entityType })),
     ).toEqual([
@@ -148,9 +154,9 @@ describe("tenant-scoped IDP duplicate suggestions", () => {
       { id: "supplier-1", name: "Harbor Supply Ltd." },
       { id: "supplier-2", name: "Harbor Supply Limited" },
     ]);
-    const result = (await run(input)) as { supplierMatched: boolean; matches: unknown[] };
+    const result = (await run(input)) as { counterpartyMatched: boolean; matches: unknown[] };
     expect(result).toEqual({
-      supplierMatched: false,
+      counterpartyMatched: false,
       expenseClaimsChecked: false,
       scanTruncated: false,
       matches: [],
@@ -192,11 +198,11 @@ describe("tenant-scoped IDP duplicate suggestions", () => {
       },
     ]);
     const result = (await run(input)) as {
-      supplierMatched: boolean;
+      counterpartyMatched: boolean;
       expenseClaimsChecked: boolean;
       matches: Array<{ documentId: string; entityType: string }>;
     };
-    expect(result.supplierMatched).toBe(false);
+    expect(result.counterpartyMatched).toBe(false);
     expect(result.expenseClaimsChecked).toBe(true);
     expect(result.matches).toEqual([
       expect.objectContaining({ documentId: "claim-1", entityType: "expense_claim_line" }),
@@ -212,6 +218,56 @@ describe("tenant-scoped IDP duplicate suggestions", () => {
       companyId,
       "expenses.view",
     );
+  });
+
+  it("checks customer invoices only with sales permission and company/contact filters", async () => {
+    queryData.set("contacts", [{ id: "customer-1", name: "Northstar Studio Ltd" }]);
+    queryData.set("sales_invoices", [
+      {
+        id: "sales-invoice-1",
+        invoice_number: "SI 42",
+        invoice_date: "2026-04-12",
+        total_minor: 2640,
+        currency_code: "USD",
+        status: "authorised",
+      },
+    ]);
+    const result = (await run({
+      ...input,
+      counterpartyName: "Northstar Studio",
+      counterpartyType: "customer",
+      reference: "SI-42",
+    })) as {
+      counterpartyMatched: boolean;
+      expenseClaimsChecked: boolean;
+      matches: Array<{ documentId: string; entityType: string; reasons: string[] }>;
+    };
+    expect(assertCompanyPermission).toHaveBeenCalledWith(
+      expect.anything(),
+      companyId,
+      "sales.view",
+    );
+    expect(result).toMatchObject({
+      counterpartyMatched: true,
+      expenseClaimsChecked: false,
+      matches: [
+        {
+          documentId: "sales-invoice-1",
+          entityType: "sales_invoice",
+          reasons: ["counterparty_reference", "counterparty_amount_date"],
+        },
+      ],
+    });
+    expect(queriedTables).toEqual(["contacts", "sales_invoices"]);
+    expect(filters.get("sales_invoices")).toContainEqual(["company_id", companyId]);
+    expect(filters.get("sales_invoices")).toContainEqual(["contact_id", "customer-1"]);
+    expect(filters.get("sales_invoices")).toContainEqual(["neq:status", "void"]);
+  });
+
+  it("does not query sales records when sales permission is denied", async () => {
+    vi.mocked(assertCompanyPermission).mockRejectedValueOnce(new Error("Forbidden"));
+    await expect(run({ ...input, counterpartyType: "customer" })).rejects.toThrow("Forbidden");
+    expect(queriedTables).toEqual([]);
   });
 
   it("checks submitter-visible claims without granting broader expense visibility", async () => {

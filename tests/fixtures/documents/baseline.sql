@@ -2,6 +2,7 @@
 CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE anon NOLOGIN;
 CREATE SCHEMA auth;
+CREATE SCHEMA private;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
 AS $$ SELECT (nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'sub')::uuid $$;
 CREATE TABLE auth.users(id uuid PRIMARY KEY);
@@ -34,7 +35,8 @@ CREATE TABLE public.document_attachments(
  entity_type text NOT NULL,
  file_name text NOT NULL,
  uploaded_by uuid REFERENCES auth.users(id),
- created_at timestamptz NOT NULL DEFAULT now()
+ created_at timestamptz NOT NULL DEFAULT now(),
+ deleted_at timestamptz
 );
 ALTER TABLE public.document_attachments ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attachments_read ON public.document_attachments FOR SELECT TO authenticated

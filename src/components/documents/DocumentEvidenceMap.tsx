@@ -8,7 +8,7 @@ import type { InvoiceExtraction, Region } from "@/lib/documents/idp/types";
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 type Evidence = { page: number; text: string; region?: Region };
-type EvidenceField = { value: unknown; confidence: number; evidence: Evidence[] };
+type EvidenceField = { value: unknown; confidence: number; method: string; evidence: Evidence[] };
 type MapItem = {
   id: string;
   label: string;
@@ -266,6 +266,7 @@ export function DocumentEvidenceMap({
                 <span className="text-muted-foreground">{Math.round(item.confidence * 100)}%</span>
               </div>
               <p className="mt-1 break-words">{item.value}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Method: {item.method}</p>
               <div className="mt-2 flex flex-wrap gap-1">
                 {item.evidence.map((evidence, index) => (
                   <Button

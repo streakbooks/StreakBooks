@@ -636,6 +636,72 @@ export function predictAccounts(
     .sort((a, b) => b.confidence - a.confidence || a.label.localeCompare(b.label));
 }
 
+/** Use supplier names saved in this company only after repeated acceptance and a clear OCR match. */
+export function applyLearnedSupplierMemory(
+  extraction: InvoiceExtraction,
+  acceptedNames: string[],
+): InvoiceExtraction {
+  const current = extraction.supplier;
+  if (!current) return extraction;
+  const normalize = (value: string) => norm(value).replace(/\s+/g, " ");
+  const groups = new Map<string, { value: string; count: number }>();
+  for (const value of acceptedNames) {
+    const key = normalize(value);
+    if (!key || value.length > 160) continue;
+    const group = groups.get(key);
+    if (group) group.count += 1;
+    else groups.set(key, { value, count: 1 });
+  }
+  const source = normalize(current.value);
+  if (!source) return extraction;
+  const similarity = (left: string, right: string) => {
+    const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+    for (let row = 1; row <= left.length; row++) {
+      const currentRow = [row];
+      for (let column = 1; column <= right.length; column++) {
+        currentRow[column] = Math.min(
+          currentRow[column - 1]! + 1,
+          previous[column]! + 1,
+          previous[column - 1]! + (left[row - 1] === right[column - 1] ? 0 : 1),
+        );
+      }
+      for (let column = 0; column <= right.length; column++) previous[column] = currentRow[column]!;
+    }
+    return 1 - previous[right.length]! / Math.max(left.length, right.length, 1);
+  };
+  const ranked = [...groups.entries()]
+    .filter(([key, group]) => group.count >= 2 && key !== source)
+    .map(([key, group]) => ({ ...group, similarity: similarity(source, key) }))
+    .sort(
+      (left, right) => right.similarity - left.similarity || left.value.localeCompare(right.value),
+    );
+  const best = ranked[0];
+  const second = ranked[1];
+  if (!best || best.similarity < 0.92 || best.similarity - (second?.similarity ?? 0) < 0.08)
+    return extraction;
+  const supplier = {
+    ...current,
+    value: best.value,
+    confidence: Math.min(current.confidence, 0.82),
+    method: "tenant-reviewed-supplier-memory",
+  };
+  return {
+    ...extraction,
+    supplier,
+    fields: { ...extraction.fields, supplier },
+    exceptions: [
+      ...extraction.exceptions,
+      {
+        code: "supplier_memory_applied",
+        severity: "info",
+        message:
+          "Supplier text matched a repeatedly accepted supplier name in this organisation. Verify it against the highlighted source text.",
+        fields: ["supplier"],
+      },
+    ],
+  };
+}
+
 /** Privacy-first, tenant-scoped correction aggregation. Persist through the caller's RLS boundary. */
 export function applyCorrection<
   T extends {

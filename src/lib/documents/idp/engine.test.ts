@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyLearnedSupplierMemory,
   applyCorrection,
   consensusOcr,
   detectFraudSignals,
@@ -147,6 +148,35 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
         ],
       )[0]?.reasons,
     ).toContain("supplier_reference");
+  });
+
+  it("uses repeated tenant-reviewed supplier names only for a clear match", () => {
+    const base = extractAccountingDocument([fixture], [profile]);
+    const originalSupplier = base.supplier!;
+    const noisy = {
+      ...base,
+      supplier: { ...originalSupplier, value: "Harbor Supply Lttd" },
+      fields: {
+        ...base.fields,
+        supplier: { ...originalSupplier, value: "Harbor Supply Lttd" },
+      },
+    };
+    const learned = applyLearnedSupplierMemory(noisy, ["Harbor Supply Ltd", "Harbor Supply Ltd"]);
+    expect(learned.supplier?.value).toBe("Harbor Supply Ltd");
+    expect(learned.supplier?.method).toBe("tenant-reviewed-supplier-memory");
+    expect(learned.supplier?.evidence[0]?.text).toContain("Harbor Supply");
+    expect(learned.exceptions.some((item) => item.code === "supplier_memory_applied")).toBe(true);
+    expect(applyLearnedSupplierMemory(noisy, ["Harbor Supply Ltd"]).supplier?.value).toBe(
+      "Harbor Supply Lttd",
+    );
+    expect(
+      applyLearnedSupplierMemory(noisy, [
+        "Harbor Supply Ltd",
+        "Harbor Supply Ltd",
+        "Harbor Supply Ltx",
+        "Harbor Supply Ltx",
+      ]).supplier?.value,
+    ).toBe("Harbor Supply Lttd");
   });
 
   it("detects fraud signals, performs two and three-way matching, and reconciles statements", () => {

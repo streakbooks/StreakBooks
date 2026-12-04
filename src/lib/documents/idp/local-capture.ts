@@ -1,4 +1,4 @@
-import { extractAccountingDocument } from "./engine";
+import { applyLearnedSupplierMemory, extractAccountingDocument } from "./engine";
 import type { PrivateDocumentDownload } from "./local-download";
 import { recognizeDocumentLocally } from "./local-ocr";
 export { readPrivateDocumentForLocalCapture } from "./local-download";
@@ -34,9 +34,13 @@ export async function runLocalDocumentCapture(input: {
   bytes: Uint8Array;
   fileName: string;
   contentType: string | null;
+  acceptedSupplierNames?: string[];
 }): Promise<LocalCaptureResult> {
   const ocr = await recognizeDocumentLocally(input);
-  const extraction = extractAccountingDocument([ocr]);
+  const extraction = applyLearnedSupplierMemory(
+    extractAccountingDocument([ocr]),
+    input.acceptedSupplierNames ?? [],
+  );
   const suggestions: LocalCaptureResult["suggestions"] = {
     documentType: documentType(extraction.kind.value),
     ...(extraction.supplier ? { supplierName: extraction.supplier.value } : {}),

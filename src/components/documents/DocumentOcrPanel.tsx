@@ -13,6 +13,7 @@ import {
   startDocumentOcr,
 } from "@/lib/documents/ocr.functions";
 import { getAttachmentDownload } from "@/lib/documents/attachments.functions";
+import { listDocumentIdpSupplierMemory } from "@/lib/documents/review.functions";
 import {
   readPrivateDocumentForLocalCapture,
   runLocalDocumentCapture,
@@ -58,6 +59,7 @@ export function DocumentOcrPanel({
   const startFn = useServerFn(startDocumentOcr);
   const checkFn = useServerFn(checkDocumentOcr);
   const downloadFn = useServerFn(getAttachmentDownload);
+  const supplierMemoryFn = useServerFn(listDocumentIdpSupplierMemory);
   const [confirmed, setConfirmed] = useState(false);
   const [jobToken, setJobToken] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -108,10 +110,14 @@ export function DocumentOcrPanel({
     mutationFn: async (input: { companyId: string; attachmentId: string }) => {
       const downloaded = await downloadFn({ data: input });
       const bytes = await readPrivateDocumentForLocalCapture(downloaded);
+      const acceptedSupplierNames = await supplierMemoryFn({
+        data: { companyId: input.companyId, attachmentId: input.attachmentId },
+      });
       const capture = await runLocalDocumentCapture({
         bytes,
         fileName: downloaded.fileName,
         contentType: downloaded.kind === "inline" ? downloaded.contentType : null,
+        acceptedSupplierNames,
       });
       const extension = downloaded.fileName.toLowerCase().split(".").pop();
       const previewContentType =

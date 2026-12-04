@@ -10,6 +10,7 @@ export default tseslint.config(
     ignores: [
       "work/**",
       "dist",
+      "public/idp-runtime",
       ".output",
       ".vinxi",
       ".vercel",

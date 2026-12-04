@@ -1,8 +1,10 @@
 # StreakBooks IDP Engine — architecture and benchmark plan
 
-Status: provider-neutral accounting intelligence core integrated with the existing optional Azure
-invoice OCR result flow. Self-hosted OCR runtimes, persisted tenant learning, standalone capture
-workflows and benchmark superiority are not production verified.
+Status: provider-neutral accounting intelligence core is merged into `main` (PR #185). A follow-up
+branch adds bundled, browser-local English OCR and PDF parsing to the existing private document
+review flow. Unit, type, static checks, production build and synthetic Chromium OCR/PDF smoke tests
+pass. Real-world corpus accuracy, deployment, persisted tenant learning, standalone capture and
+competitive benchmark superiority remain unverified.
 
 ## Product boundary
 
@@ -22,8 +24,8 @@ events must be loaded and persisted within one company; never train across tenan
 
 | Capability                             | Local core                                                                                    | Production status / evidence                                                                       |
 | -------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Multi-engine OCR consensus             | Adapter contract, parallel isolation and consensus                                            | No bundled local OCR runtime; only the existing opt-in Azure provider is wired to live documents   |
-| PDF parsing and scanned pages          | Canonical per-page OCR output contract; Azure page lines/polygons are normalized on return    | No self-hosted PDF text or scanned-page runtime yet                                                |
+| Multi-engine OCR consensus             | Adapter contract, parallel isolation and consensus; local follow-up bundles one Tesseract engine | Consensus primitives are unit tested; live local runtime is English-only, not multi-engine         |
+| PDF parsing and scanned pages          | Local follow-up reads positioned PDF text, renders sparse/scanned pages, and OCRs PDF/JPEG/PNG | Synthetic browser smoke passes; code supports up to 8 MB and 10 PDF pages; corpus untested          |
 | Classification and invoice headers     | Deterministic text heuristics with page evidence displayed in the review panel                | Unit fixtures only; multilingual coverage incomplete                                               |
 | Line items and tax                     | Layout-preserving row heuristics, global currency exponents for a curated set, explicit rates | Unit fixtures only; complex tables, jurisdiction tax rules and invoice formats need corpus testing |
 | Supplier recognition and GL prediction | Tenant-provided aliases/history with reasoned scores                                          | Pure functions only; no RLS-backed persistence/UI                                                  |
@@ -34,6 +36,19 @@ events must be loaded and persisted within one company; never train across tenan
 | Rules and exceptions                   | Restricted declarative operators and three bounded actions                                    | Pure functions; no settings editor, permission or audit table                                      |
 | Field confidence and visual mapping    | Confidence, method, page text, engine IDs and optional polygons; page evidence shown in panel | Evidence list exists; PDF/image polygon overlay and page navigation remain pending                  |
 | Standalone API / SaaS / white label    | Adapter boundary can be packaged independently                                                | No API deployment, auth tenant model, SLA, licensing or packaging implemented                      |
+
+The optional local follow-up loads files through the existing authenticated attachment download,
+then bounds the response to 8 MB, disables ambient credentials and remote redirects, and processes
+bytes in the browser. It bundles PDF.js, the Tesseract.js worker/WASM core and English `best_int`
+trained data on the application origin. It does not upload bytes to OCR services. See
+[`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md). This adds one local engine; multi-engine
+consensus remains an adapter/core capability and is not enabled in the live capture flow.
+
+`npm run test:idp:browser` exercises an embedded English invoice image, a digital-text PDF and a
+scanned-image PDF in headless Chromium using the bundled worker/model. On this Windows workstation
+the observed times were 744 ms, 986 ms and 872 ms respectively. These are synthetic smoke timings,
+not throughput benchmarks; they omit attachment storage/network latency and do not predict real
+document accuracy or production concurrency.
 
 ## Competitor benchmark (capabilities, not an accuracy contest)
 
@@ -82,12 +97,12 @@ correct predictions.
 
 ## Open-source and commercial release gates
 
-No new runtime library was added by this core. Before choosing PDF/OCR/model dependencies, review
-the exact package and model-weight licence, redistribution terms, notices, model acceptable-use
-terms, transitive licence closure, security advisories, privacy and artifact provenance. Keep an
-SBOM and notices per release. Apache/MIT package licensing alone does not establish the model
-weights are commercially distributable. Core business logic and code remain original StreakBooks
-work, subject to the repository's contributor and employment IP chain-of-title.
+The local follow-up pins PDF.js, Tesseract.js and the English trained-data package, and provides
+redistribution notices. The trained-data npm metadata and upstream repository report different
+licences; validate the exact redistributed weight's licence and provenance with release counsel,
+retain an SBOM, and review all advisories before external distribution. Package manifests alone do
+not establish model-weight redistribution rights. Original StreakBooks business logic remains
+subject to the repository's contributor and employment IP chain-of-title.
 
 Required next slices: self-hosted PDF/OCR worker adapters; tenant-isolated result/evidence/correction
 schema with RLS and append-only audit; private visual polygon overlay; queue retries/idempotency and

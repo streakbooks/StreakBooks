@@ -58,3 +58,14 @@ Vendor references refreshed:
 Remaining gaps include transaction grids, context-sensitive form actions, all
 submodule routes beyond the canonical navigation menus, live RBAC testing, RLS
 least privilege review, cross-device concurrency, browser/accessibility and release.
+
+## Fifth slice
+Fixed Shift+Enter at the last row to move backward instead of adding a line.
+Purchase order and supplier credit-note keyboard focus is scoped to the current
+grid rather than the entire document. Ignore composing/modifier events; prevent
+repeated Enter from adding rows. Numeric spreadsheet paste now preserves comma
+amount separators, uses TSV/newline cells, and rejects oversized or out-of-range
+pastes instead of silently spilling amounts into other columns. Single-line
+comma-separated CSV is intentionally treated as a scalar; explicit CSV import
+belongs to import workflows. Strict compile and 9 isolated assertions passed
+on the new numeric clipboard parser. Full form/browser tests remain pending.

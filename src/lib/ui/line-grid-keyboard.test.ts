@@ -18,6 +18,7 @@ describe("line-grid-keyboard", () => {
 
   it("adds a row on Enter from the last row when enabled", () => {
     expect(interpretLineGridKey("Enter", { atLastRow: true })).toEqual({ type: "add-row" });
+    expect(interpretLineGridKey("Enter", { atLastRow: true, shiftKey: true })).toEqual({ type: "move", rowDelta: -1, colDelta: 0 });
     expect(interpretLineGridKey("Enter", { atLastRow: false })).toEqual({
       type: "move",
       rowDelta: 1,

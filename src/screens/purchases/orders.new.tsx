@@ -47,7 +47,7 @@ import { Label } from "@/components/ui/label";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { createEmptyDocumentLines } from "@/lib/ui/document-line-defaults";
 import { interpretLineGridKey } from "@/lib/ui/line-grid-keyboard";
-import { parseLineGridClipboard } from "@/lib/ui/line-grid-paste";
+import { parseNumericGridClipboard } from "@/lib/ui/numeric-grid-clipboard";
 
 export function NewOrder({ initialEditId }: { initialEditId?: string | undefined } = {}) {
   const { company } = useActiveCompany();
@@ -251,6 +251,13 @@ function OrderForm({
     colKey: (typeof ORDER_NUMERIC_COLS)[number],
   ) => {
     if (locked) return;
+    if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+    if (event.repeat && event.key === "Enter") {
+      event.preventDefault();
+      return;
+    }
+    const gridElement = event.currentTarget.closest('[data-slot="editable-line-item-grid"]');
+    if (!gridElement) return;
     const colIndex = ORDER_NUMERIC_COLS.indexOf(colKey);
     if (colIndex < 0) return;
     const action = interpretLineGridKey(event.key, {
@@ -263,8 +270,8 @@ function OrderForm({
       event.preventDefault();
       if (lines.length >= 200) return;
       setLines((current) => [...current, { ...emptyOrderLine(), key: nextKey.current++ }]);
-      queueMicrotask(() => {
-        document
+      requestAnimationFrame(() => {
+        gridElement
           .querySelector<HTMLElement>(`[data-order-cell="${rowIndex + 1}-${colKey}"]`)
           ?.focus();
       });
@@ -276,7 +283,7 @@ function OrderForm({
     ) {
       event.preventDefault();
       const nextRow = Math.max(0, Math.min(lines.length - 1, rowIndex + action.rowDelta));
-      document.querySelector<HTMLElement>(`[data-order-cell="${nextRow}-${colKey}"]`)?.focus();
+      gridElement.querySelector<HTMLElement>(`[data-order-cell="${nextRow}-${colKey}"]`)?.focus();
     }
   };
 
@@ -286,20 +293,32 @@ function OrderForm({
     colKey: (typeof ORDER_NUMERIC_COLS)[number],
   ) => {
     if (locked) return;
-    const grid = parseLineGridClipboard(event.clipboardData.getData("text"));
-    if (grid.length <= 1 && (grid[0]?.length ?? 0) <= 1) return;
+    let grid: string[][] | null;
+    try {
+      grid = parseNumericGridClipboard(event.clipboardData.getData("text"));
+    } catch (error) {
+      event.preventDefault();
+      toast.error(friendlyAuthError(error));
+      return;
+    }
+    if (!grid) return;
     event.preventDefault();
     const startCol = ORDER_NUMERIC_COLS.indexOf(colKey);
     if (startCol < 0) return;
+    if (rowIndex + grid.length > Math.max(lines.length, 200) || grid.some((row) => row.length > ORDER_NUMERIC_COLS.length - startCol)) {
+      toast.error("Pasted data exceeds the available order rows or numeric columns.");
+      return;
+    }
+    const pastedRows = grid;
     setLines((current) => {
       const next = current.map((line) => ({ ...line }));
-      for (let r = 0; r < grid.length; r++) {
+      for (let r = 0; r < pastedRows.length; r++) {
         const targetRow = rowIndex + r;
         while (next.length <= targetRow && next.length < 200) {
           next.push({ ...emptyOrderLine(), key: nextKey.current++ });
         }
         if (targetRow >= next.length) break;
-        const cells = grid[r] ?? [];
+        const cells = pastedRows[r] ?? [];
         for (let c = 0; c < cells.length; c++) {
           const key = ORDER_NUMERIC_COLS[startCol + c];
           if (!key) break;

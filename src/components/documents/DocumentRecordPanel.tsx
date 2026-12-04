@@ -49,6 +49,8 @@ import { Textarea } from "@/components/ui/textarea";
 export type DocumentRecordHandle = {
   /** Store queued files and the note draft against a record that now has an id. */
   flush: (entityId: string) => Promise<void>;
+  /** Queue validated files for the next save when the record does not have an id yet. */
+  queue: (files: File[]) => void;
 };
 
 type PendingFile = { key: string; file: File };
@@ -145,6 +147,7 @@ export const DocumentRecordPanel = forwardRef<
   }
 
   useImperativeHandle(ref, () => ({
+    queue: (files) => queueFiles(files),
     flush: async (id: string) => {
       await storeFiles(id, [...pendingRef.current]);
       await storeDraft(id);

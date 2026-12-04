@@ -611,6 +611,9 @@ function BillsWorkspace() {
                 New Bill
               </Link>
             </Button>
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/purchases/bills/new">Upload Bill</Link>
+            </Button>
           </div>
         }
         insights={

@@ -34,6 +34,23 @@ journals or mutate accounting records. Consumers must retain tenant scoping and 
 permission, review, authorisation, posting and RLS boundaries. Supplier history and correction
 events must be loaded and persisted within one company; never train across tenants by default.
 
+## Draft capture entry points
+
+`SmartDocumentCapture` is a reusable, browser-local PDF/JPEG/PNG capture and review dialog exposed
+from the Bills and Purchase Orders draft workflows. It runs the local OCR/PDF pipeline in the
+browser, shows field confidence and extraction warnings, and adds the original file to the normal
+draft attachment queue only after the user chooses **Add to draft**. An exact, normalised supplier
+name may select one unambiguous supplier; document date and invoice reference may prefill the bill,
+and date/supplier suggestions may prefill a purchase order. No extracted amount, tax or line coding
+is applied automatically. Those values remain visible in the review dialog and the user confirms
+coding, tax, lines and totals through the existing accounting form. Saved drafts still use the
+existing attachment endpoints, permissions and storage policies.
+
+This is an initial shared component integration, not yet a global capture inbox: upload actions on
+the Bills and Purchase Orders lists open their draft workflows; other modules, purchase-order-linked
+bill creation, bulk capture/splitting, visual evidence mapping in this dialog, and context-aware
+two-/three-way matching at capture time remain follow-up work.
+
 ## Capability status
 
 | Capability                             | Local core                                                                                                                                                                | Production status / evidence                                                                                                                                                                                                                                                                                                                                            |
@@ -127,7 +144,7 @@ subject to the repository's contributor and employment IP chain-of-title.
 
 Required next slices: extend reviewed correction memory to approved supplier IDs and verified tax treatment feedback;
 self-hosted PDF/OCR worker adapters; queue retries/idempotency and malware/quota/retention controls;
-mapping to draft bills/expenses through existing APIs; allocation-aware statement and bank statement
+line-item aware mapping to draft bills/expenses through existing APIs; allocation-aware statement and bank statement
 matching; sales/banking
 duplicate coverage; stronger fuzzy line matching and receipt/order-line identity; review and permission-aware workflows;
 property-based and integration tests on real fixtures; packaging/API; SBOM and licence review;

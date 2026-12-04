@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyLearnedSupplierMemory,
   applyCorrection,
+  advisePurchaseOrderMatches,
   consensusOcr,
   detectFraudSignals,
   extractAccountingDocument,
@@ -216,6 +217,85 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     });
     expect(reconciliation.lines[0]?.status).toBe("matched");
     expect(reconciliation.notOnStatement).toHaveLength(1);
+  });
+
+  it("supports advisory PO matching and fails closed on missing receipt evidence", () => {
+    const invoice = [{ key: "Office paper", quantity: 2, unitPriceMinor: 1200, currency: "USD" }];
+    const orders = [
+      {
+        id: "po-1",
+        orderNumber: "PO-1",
+        supplierName: "Harbor Supply Ltd",
+        currency: "USD",
+        totalMinor: 2400,
+        orderDate: "2026-11-20",
+        status: "sent",
+        supplierConfidence: 1,
+        lines: [
+          {
+            description: "Office paper",
+            quantity: 3,
+            quantityReceived: 3,
+            quantityBilled: 1,
+            unitPriceMinor: 1200,
+          },
+        ],
+      },
+    ];
+    const twoWay = advisePurchaseOrderMatches({
+      supplierName: "Harbor Supply Ltd",
+      currency: "USD",
+      invoice,
+      threeWayRequired: false,
+      receiptQuantitiesAvailable: true,
+      orders,
+    });
+    expect(twoWay[0]).toMatchObject({ mode: "two_way", status: "pass", matchedLines: 1 });
+
+    const partialInvoice = [{ ...invoice[0]!, quantity: 1 }];
+    expect(
+      advisePurchaseOrderMatches({
+        supplierName: "Harbor Supply Ltd",
+        currency: "USD",
+        invoice: partialInvoice,
+        threeWayRequired: false,
+        receiptQuantitiesAvailable: true,
+        orders,
+      })[0],
+    ).toMatchObject({ status: "pass", matchedLines: 1 });
+
+    const missingReceipts = advisePurchaseOrderMatches({
+      supplierName: "Harbor Supply Ltd",
+      currency: "USD",
+      invoice,
+      threeWayRequired: true,
+      receiptQuantitiesAvailable: false,
+      orders,
+    });
+    expect(missingReceipts[0]).toMatchObject({ mode: "three_way", status: "incomplete" });
+
+    expect(
+      advisePurchaseOrderMatches({
+        supplierName: "Harbor Supply Ltd",
+        currency: "EUR",
+        invoice,
+        threeWayRequired: false,
+        receiptQuantitiesAvailable: true,
+        orders,
+      }),
+    ).toEqual([]);
+  });
+
+  it("does not reuse one purchase-order line for duplicate invoice descriptions", () => {
+    const result = matchPurchaseOrder({
+      invoice: [
+        { key: "Office paper", quantity: 1, unitPriceMinor: 1200, currency: "USD" },
+        { key: "Office paper", quantity: 1, unitPriceMinor: 1200, currency: "USD" },
+      ],
+      order: [{ key: "Office paper", quantity: 1, unitPriceMinor: 1200, currency: "USD" }],
+    });
+    expect(result.lines.map((line) => line.orderFound)).toEqual([true, false]);
+    expect(result.matched).toBe(false);
   });
 
   it("applies bounded custom rules without executing caller-supplied code", () => {

@@ -909,21 +909,28 @@ export function matchPurchaseOrder(input: {
 }) {
   const qTolerance = input.quantityTolerance ?? 0,
     aTolerance = input.amountToleranceMinor ?? 0;
+  const usedOrder = new Set<number>();
   const lines = input.invoice.map((invoice) => {
-    const order = input.order.find((x) => norm(x.key) === norm(invoice.key));
-    const received = input.receipts?.find((x) => norm(x.key) === norm(invoice.key));
+    const orderIndex = input.order.findIndex(
+      (x, index) => !usedOrder.has(index) && norm(x.key) === norm(invoice.key),
+    );
+    const order = orderIndex >= 0 ? input.order[orderIndex] : undefined;
+    const receipt = orderIndex >= 0 ? input.receipts?.[orderIndex] : undefined;
+    if (orderIndex >= 0) usedOrder.add(orderIndex);
+    // Compare unit price, not extended totals: an invoice can legitimately bill
+    // only part of the remaining PO quantity while retaining the contracted rate.
     const amountDiff =
       order && order.currency === invoice.currency
-        ? invoice.quantity * invoice.unitPriceMinor - order.quantity * order.unitPriceMinor
+        ? invoice.unitPriceMinor - order.unitPriceMinor
         : Number.MAX_SAFE_INTEGER;
     const quantityOk = Boolean(order && invoice.quantity <= order.quantity + qTolerance);
     const amountOk = Boolean(order && Math.abs(amountDiff) <= aTolerance);
     const receiptOk =
-      !input.receipts || Boolean(received && invoice.quantity <= received.quantity + qTolerance);
+      !input.receipts || Boolean(receipt && invoice.quantity <= receipt.quantity + qTolerance);
     return {
       key: invoice.key,
       orderFound: Boolean(order),
-      receiptFound: input.receipts ? Boolean(received) : undefined,
+      receiptFound: input.receipts ? Boolean(receipt) : undefined,
       quantityOk,
       amountOk,
       receiptOk,
@@ -948,6 +955,115 @@ export function matchPurchaseOrder(input: {
         key: x.key,
       })),
   };
+}
+
+export type PurchaseOrderMatchEvidence = {
+  id: string;
+  orderNumber: string | null;
+  supplierName: string;
+  currency: string;
+  totalMinor: number;
+  orderDate: string;
+  status: string;
+  supplierConfidence: number;
+  lines: Array<{
+    description: string;
+    quantity: number;
+    quantityReceived?: number;
+    quantityBilled?: number;
+    unitPriceMinor: number;
+  }>;
+};
+
+export type PurchaseOrderMatchAdvice = {
+  order: Omit<PurchaseOrderMatchEvidence, "supplierConfidence">;
+  mode: "two_way" | "three_way";
+  status: "pass" | "fail" | "incomplete";
+  supplierConfidence: number;
+  matchedLines: number;
+  invoiceLines: number;
+  exceptions: string[];
+};
+
+/** Compare extracted bill lines to approved/sent order evidence without linking or posting records. */
+export function advisePurchaseOrderMatches(input: {
+  supplierName: string;
+  currency: string;
+  invoice: MatchLine[];
+  threeWayRequired: boolean;
+  receiptQuantitiesAvailable: boolean;
+  orders: PurchaseOrderMatchEvidence[];
+}): PurchaseOrderMatchAdvice[] {
+  if (!input.supplierName || !input.currency || input.invoice.length === 0) return [];
+  return input.orders
+    .filter(
+      (order) =>
+        order.currency === input.currency &&
+        order.supplierConfidence >= 0.55 &&
+        order.lines.length > 0,
+    )
+    .map((order) => {
+      const orderLines = order.lines.flatMap((line) => {
+        const quantity = Math.max(0, line.quantity - (line.quantityBilled ?? 0));
+        if (quantity <= 0) return [];
+        return [
+          {
+            key: line.description,
+            quantity,
+            unitPriceMinor: line.unitPriceMinor,
+            currency: order.currency,
+          },
+        ];
+      });
+      const receipts = input.threeWayRequired
+        ? order.lines.flatMap((line) => {
+            const quantity = input.receiptQuantitiesAvailable
+              ? Math.max(0, (line.quantityReceived ?? 0) - (line.quantityBilled ?? 0))
+              : 0;
+            const remainingOrderQuantity = Math.max(0, line.quantity - (line.quantityBilled ?? 0));
+            if (remainingOrderQuantity <= 0) return [];
+            return [
+              {
+                key: line.description,
+                quantity,
+                unitPriceMinor: line.unitPriceMinor,
+                currency: order.currency,
+              },
+            ];
+          })
+        : undefined;
+      const comparison = matchPurchaseOrder({
+        invoice: input.invoice,
+        order: orderLines,
+        ...(receipts ? { receipts } : {}),
+      });
+      const { supplierConfidence, ...evidence } = order;
+      const incomplete = input.threeWayRequired && !input.receiptQuantitiesAvailable;
+      return {
+        order: evidence,
+        mode: input.threeWayRequired ? ("three_way" as const) : ("two_way" as const),
+        status: incomplete
+          ? ("incomplete" as const)
+          : comparison.matched
+            ? ("pass" as const)
+            : ("fail" as const),
+        supplierConfidence,
+        matchedLines: comparison.lines.filter((line) => line.matched).length,
+        invoiceLines: input.invoice.length,
+        exceptions: incomplete
+          ? ["Goods receipt quantities are unavailable; three-way match cannot be verified."]
+          : comparison.exceptions.map(
+              (exception) => `${exception.code.replaceAll("_", " ")}: ${exception.key}`,
+            ),
+      };
+    })
+    .sort(
+      (left, right) =>
+        right.supplierConfidence - left.supplierConfidence ||
+        right.matchedLines - left.matchedLines ||
+        right.order.orderDate.localeCompare(left.order.orderDate),
+    )
+    .slice(0, 5);
 }
 
 export function reconcileSupplierStatement<

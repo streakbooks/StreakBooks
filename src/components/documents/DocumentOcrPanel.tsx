@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { FileScan, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { DocumentEvidenceMap } from "@/components/documents/DocumentEvidenceMap";
@@ -14,6 +15,7 @@ import {
 } from "@/lib/documents/ocr.functions";
 import { getAttachmentDownload } from "@/lib/documents/attachments.functions";
 import { listDocumentIdpSupplierMemory } from "@/lib/documents/review.functions";
+import { getDocumentIdpPurchaseOrderMatches } from "@/lib/documents/idp/match.functions";
 import {
   readPrivateDocumentForLocalCapture,
   runLocalDocumentCapture,
@@ -34,7 +36,31 @@ type Result =
       previewUrl?: string;
       previewContentType?: string;
       pageSizes?: Array<{ width: number; height: number }>;
+      purchaseOrderMatches?: PurchaseOrderMatch[];
+      purchaseOrderMatchWarning?: string;
     };
+
+type PurchaseOrderMatch = {
+  orderId: string;
+  orderNumber: string | null;
+  supplierName: string;
+  currency: string;
+  totalMinor: number;
+  orderDate: string;
+  status: string;
+  supplierConfidence: number;
+  mode: "two_way" | "three_way";
+  matchStatus: "pass" | "fail" | "incomplete";
+  matchedLines: number;
+  invoiceLines: number;
+  exceptions: string[];
+};
+
+function formatMinorCurrency(minor: number, currency: string): string {
+  const formatter = new Intl.NumberFormat(undefined, { style: "currency", currency });
+  const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
+  return formatter.format(minor / 10 ** fractionDigits);
+}
 
 const TITLES: Array<[keyof OcrSuggestions, string]> = [
   ["documentType", "Type"],
@@ -60,6 +86,8 @@ export function DocumentOcrPanel({
   const checkFn = useServerFn(checkDocumentOcr);
   const downloadFn = useServerFn(getAttachmentDownload);
   const supplierMemoryFn = useServerFn(listDocumentIdpSupplierMemory);
+  const purchaseOrderMatchesFn = useServerFn(getDocumentIdpPurchaseOrderMatches);
+  const { can } = useCan();
   const [confirmed, setConfirmed] = useState(false);
   const [jobToken, setJobToken] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -119,6 +147,42 @@ export function DocumentOcrPanel({
         contentType: downloaded.kind === "inline" ? downloaded.contentType : null,
         acceptedSupplierNames,
       });
+      let purchaseOrderMatches: PurchaseOrderMatch[] | undefined;
+      let purchaseOrderMatchWarning: string | undefined;
+      const supplierName = capture.extraction.supplier?.value;
+      const currency = capture.extraction.currency?.value;
+      if (can("purchases.view") && supplierName && currency) {
+        const lines = capture.extraction.lineItems.flatMap((line) => {
+          const quantity = line.quantity?.value;
+          const price = line.unitPrice?.value;
+          if (!quantity || !price || price.currency !== currency) return [];
+          return [
+            {
+              description: line.description.value,
+              quantity,
+              unitPriceMinor: price.minor,
+              currency: price.currency,
+            },
+          ];
+        });
+        if (lines.length) {
+          try {
+            purchaseOrderMatches = await purchaseOrderMatchesFn({
+              data: {
+                companyId: input.companyId,
+                supplierName,
+                currency,
+                lines,
+              },
+            });
+          } catch {
+            // Matching is an advisory convenience. OCR and review remain usable if
+            // the user lacks access to an eligible PO or the PO service is unavailable.
+            purchaseOrderMatchWarning =
+              "Purchase-order suggestions could not be verified. Check Purchases manually.";
+          }
+        }
+      }
       const extension = downloaded.fileName.toLowerCase().split(".").pop();
       const previewContentType =
         extension === "pdf"
@@ -132,6 +196,8 @@ export function DocumentOcrPanel({
       ) as ArrayBuffer;
       return {
         ...capture,
+        purchaseOrderMatches,
+        purchaseOrderMatchWarning,
         previewUrl: URL.createObjectURL(new Blob([arrayBuffer], { type: previewContentType })),
         previewContentType,
       };
@@ -153,6 +219,10 @@ export function DocumentOcrPanel({
         previewUrl: value.previewUrl,
         previewContentType: value.previewContentType,
         pageSizes: value.pageSizes,
+        ...(value.purchaseOrderMatches ? { purchaseOrderMatches: value.purchaseOrderMatches } : {}),
+        ...(value.purchaseOrderMatchWarning
+          ? { purchaseOrderMatchWarning: value.purchaseOrderMatchWarning }
+          : {}),
       });
       toast.success("Local extraction finished. Verify the suggestions before saving.");
     },
@@ -314,6 +384,59 @@ export function DocumentOcrPanel({
               {warning}
             </p>
           ))}
+          {result.source === "local" && can("purchases.view") ? (
+            <section
+              aria-label="Purchase order match suggestions"
+              className="space-y-2 rounded-md border bg-background p-3"
+            >
+              <h5 className="text-sm font-semibold">Purchase order suggestions</h5>
+              <p className="text-xs text-muted-foreground">
+                Read-only comparison with approved, active supplier orders in this company.
+                Suggestions do not change an order, bill, approval, or accounting entry.
+              </p>
+              {result.purchaseOrderMatchWarning ? (
+                <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+                  {result.purchaseOrderMatchWarning}
+                </p>
+              ) : result.purchaseOrderMatches?.length ? (
+                <ul className="space-y-2">
+                  {result.purchaseOrderMatches.map((match) => (
+                    <li key={match.orderId} className="rounded border p-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong>
+                          {match.orderNumber || "Purchase order"} · {match.supplierName}
+                        </strong>
+                        <span className="capitalize">{match.matchStatus.replace("_", " ")}</span>
+                      </div>
+                      <p className="text-muted-foreground">
+                        {match.mode === "three_way" ? "Three-way" : "Two-way"} match ·{" "}
+                        {match.matchedLines}/{match.invoiceLines} lines · supplier confidence{" "}
+                        {Math.round(match.supplierConfidence * 100)}% ·{" "}
+                        {formatMinorCurrency(match.totalMinor, match.currency)}
+                      </p>
+                      {match.exceptions.length ? (
+                        <ul className="mt-1 list-inside list-disc text-amber-700 dark:text-amber-400">
+                          {match.exceptions.map((exception) => (
+                            <li key={exception}>{exception}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : result.purchaseOrderMatches ? (
+                <p className="text-xs text-muted-foreground">
+                  No eligible approved order matched the extracted supplier, currency, and line
+                  details.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Supplier, currency, quantity, and unit price must be extracted to compare approved
+                  orders.
+                </p>
+              )}
+            </section>
+          ) : null}
           <div
             className="space-y-2 rounded-md bg-muted/40 p-3"
             aria-label="StreakBooks extraction evidence"

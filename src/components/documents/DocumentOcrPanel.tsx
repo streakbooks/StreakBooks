@@ -47,6 +47,7 @@ type Result =
       taxSuggestionWarning?: string;
       duplicateMatches?: DuplicateMatches;
       duplicateSupplierMatched?: boolean;
+      duplicateExpenseClaimsChecked?: boolean;
       duplicateScanTruncated?: boolean;
       duplicateSuggestionWarning?: string;
     };
@@ -104,7 +105,8 @@ type TaxSuggestions = Array<{
 
 type DuplicateMatches = Array<{
   documentId: string;
-  entityType: "purchase_bill" | "purchase_expense";
+  matchKey: string;
+  entityType: "purchase_bill" | "purchase_expense" | "expense_claim_line";
   supplierName: string;
   reference: string | null;
   totalMinor: number;
@@ -216,6 +218,7 @@ export function DocumentOcrPanel({
       let taxSuggestionWarning: string | undefined;
       let duplicateMatches: DuplicateMatches | undefined;
       let duplicateSupplierMatched: boolean | undefined;
+      let duplicateExpenseClaimsChecked: boolean | undefined;
       let duplicateScanTruncated: boolean | undefined;
       let duplicateSuggestionWarning: string | undefined;
       const supplierName = capture.extraction.supplier?.value;
@@ -306,6 +309,7 @@ export function DocumentOcrPanel({
           });
           duplicateMatches = duplicateResult.matches;
           duplicateSupplierMatched = duplicateResult.supplierMatched;
+          duplicateExpenseClaimsChecked = duplicateResult.expenseClaimsChecked;
           duplicateScanTruncated = duplicateResult.scanTruncated;
         } catch {
           duplicateSuggestionWarning =
@@ -333,6 +337,7 @@ export function DocumentOcrPanel({
         taxSuggestionWarning,
         duplicateMatches,
         duplicateSupplierMatched,
+        duplicateExpenseClaimsChecked,
         duplicateScanTruncated,
         duplicateSuggestionWarning,
         previewUrl: URL.createObjectURL(new Blob([arrayBuffer], { type: previewContentType })),
@@ -369,6 +374,9 @@ export function DocumentOcrPanel({
         ...(value.duplicateMatches ? { duplicateMatches: value.duplicateMatches } : {}),
         ...(value.duplicateSupplierMatched !== undefined
           ? { duplicateSupplierMatched: value.duplicateSupplierMatched }
+          : {}),
+        ...(value.duplicateExpenseClaimsChecked !== undefined
+          ? { duplicateExpenseClaimsChecked: value.duplicateExpenseClaimsChecked }
           : {}),
         ...(value.duplicateScanTruncated !== undefined
           ? { duplicateScanTruncated: value.duplicateScanTruncated }
@@ -716,13 +724,14 @@ export function DocumentOcrPanel({
             >
               <h5 className="text-sm font-semibold">Possible existing accounting records</h5>
               <p className="text-xs text-muted-foreground">
-                Checks this supplier’s active bills and purchase expenses by invoice reference or
-                exact currency, amount and date. Treat matches as review signals, not proof.
+                Checks this supplier’s active bills, purchase expenses and expense claims visible to
+                you by invoice/receipt reference or exact currency, amount and date. Treat matches
+                as review signals, not proof.
               </p>
               {result.duplicateScanTruncated ? (
                 <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
-                  The scan reached its record limit; review the full bill and expense lists before
-                  proceeding.
+                  The scan reached its record limit; review the full bill, expense and visible claim
+                  lists before proceeding.
                 </p>
               ) : null}
               {result.duplicateSuggestionWarning ? (
@@ -733,7 +742,7 @@ export function DocumentOcrPanel({
                 <ul className="space-y-2">
                   {result.duplicateMatches.map((match) => (
                     <li
-                      key={`${match.entityType}-${match.documentId}`}
+                      key={`${match.entityType}-${match.matchKey}`}
                       className="rounded border p-2 text-xs"
                     >
                       <a
@@ -741,14 +750,18 @@ export function DocumentOcrPanel({
                         href={
                           match.entityType === "purchase_bill"
                             ? `/purchases/bills/${match.documentId}`
-                            : `/purchases/expenses/${match.documentId}`
+                            : match.entityType === "purchase_expense"
+                              ? `/purchases/expenses/${match.documentId}`
+                              : `/expense-management/claims/${match.documentId}`
                         }
                         target="_blank"
                         rel="noreferrer"
                       >
                         {match.entityType === "purchase_bill"
                           ? "Supplier bill"
-                          : "Purchase expense"}
+                          : match.entityType === "purchase_expense"
+                            ? "Purchase expense"
+                            : "Expense claim"}
                       </a>
                       <span>
                         {match.reference ? ` · ${match.reference}` : ""} · {match.date} ·{" "}
@@ -766,7 +779,10 @@ export function DocumentOcrPanel({
                 </ul>
               ) : result.duplicateSupplierMatched === false ? (
                 <p className="text-xs text-muted-foreground">
-                  Supplier recognition was not unique, so no other records were inspected.
+                  Supplier recognition was not unique, so bills and purchase expenses were skipped.
+                  {result.duplicateExpenseClaimsChecked
+                    ? " Expense claims visible to your role were checked."
+                    : " No expense claims were checked because they are not visible to your role."}
                 </p>
               ) : result.duplicateScanTruncated ? (
                 <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
@@ -775,7 +791,7 @@ export function DocumentOcrPanel({
                 </p>
               ) : result.duplicateMatches ? (
                 <p className="text-xs text-muted-foreground">
-                  No matching active bills or purchase expenses were found.
+                  No matching active bills, purchase expenses or visible expense claims were found.
                 </p>
               ) : (
                 <p className="text-xs text-muted-foreground">

@@ -1,6 +1,7 @@
 export type DuplicateCandidate = {
   documentId: string;
-  entityType: "purchase_bill" | "purchase_expense";
+  matchKey?: string;
+  entityType: "purchase_bill" | "purchase_expense" | "expense_claim_line";
   supplierId: string | null;
   supplierName: string;
   reference: string | null;
@@ -11,6 +12,7 @@ export type DuplicateCandidate = {
 
 export type DuplicateSignal = {
   documentId: string;
+  matchKey: string;
   entityType: DuplicateCandidate["entityType"];
   supplierName: string;
   reference: string | null;
@@ -71,6 +73,7 @@ export function findAccountingDuplicateSignals(
     return [
       {
         documentId: record.documentId,
+        matchKey: record.matchKey ?? record.documentId,
         entityType: record.entityType,
         supplierName: record.supplierName,
         reference: record.reference,

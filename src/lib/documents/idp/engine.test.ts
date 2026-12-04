@@ -3,6 +3,7 @@ import {
   applyLearnedSupplierMemory,
   applyCorrection,
   advisePurchaseOrderMatches,
+  suggestSupplierAccounts,
   consensusOcr,
   detectFraudSignals,
   extractAccountingDocument,
@@ -296,6 +297,57 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     });
     expect(result.lines.map((line) => line.orderFound)).toEqual([true, false]);
     expect(result.matched).toBe(false);
+  });
+
+  it("ranks GL accounts from one unambiguous supplier and only that supplier's history", () => {
+    const suppliers = [
+      { supplierId: "supplier-1", displayName: "Harbor Supply Ltd" },
+      { supplierId: "supplier-2", displayName: "Other Supplier Ltd" },
+    ];
+    const accounts = [
+      { id: "expense-1", label: "6100 · Office expenses" },
+      { id: "expense-2", label: "6200 · Travel" },
+    ];
+    const result = suggestSupplierAccounts({
+      supplierName: "Harbor Supply Ltd",
+      suppliers,
+      descriptions: ["Monthly office paper"],
+      glHistory: [
+        {
+          supplierId: "supplier-1",
+          accountId: "expense-1",
+          description: "Monthly office paper",
+        },
+        {
+          supplierId: "supplier-2",
+          accountId: "expense-2",
+          description: "Monthly office paper",
+        },
+      ],
+      accounts,
+    });
+    expect(result.supplier?.supplierId).toBe("supplier-1");
+    expect(result.lines[0]?.candidates[0]?.accountId).toBe("expense-1");
+    expect(result.lines[0]?.candidates.map((candidate) => candidate.accountId)).not.toContain(
+      "expense-2",
+    );
+  });
+
+  it("abstains from supplier coding when supplier identity is ambiguous", () => {
+    const result = suggestSupplierAccounts({
+      supplierName: "Acme Supplier",
+      suppliers: [
+        { supplierId: "supplier-1", displayName: "Acme Supplier Ltd" },
+        { supplierId: "supplier-2", displayName: "Acme Supplier Group" },
+      ],
+      descriptions: ["Monthly services"],
+      glHistory: [
+        { supplierId: "supplier-1", accountId: "expense-1", description: "Monthly services" },
+      ],
+      accounts: [{ id: "expense-1", label: "6100 · Office expenses" }],
+    });
+    expect(result.supplier).toBeNull();
+    expect(result.lines[0]?.candidates).toEqual([]);
   });
 
   it("applies bounded custom rules without executing caller-supplied code", () => {

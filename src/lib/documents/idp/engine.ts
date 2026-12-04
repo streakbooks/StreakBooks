@@ -636,6 +636,72 @@ export function predictAccounts(
     .sort((a, b) => b.confidence - a.confidence || a.label.localeCompare(b.label));
 }
 
+export function suggestSupplierAccounts(input: {
+  supplierName: string;
+  suppliers: Array<{ supplierId: string; displayName: string; aliases?: string[] }>;
+  glHistory: Array<{ supplierId: string; accountId: string; description: string }>;
+  descriptions: string[];
+  accounts: Array<{ id: string; label: string }>;
+}) {
+  const ranked = matchSupplier(
+    input.supplierName,
+    input.suppliers.map((supplier) => ({
+      supplierId: supplier.supplierId,
+      displayName: supplier.displayName,
+      aliases: supplier.aliases ?? [],
+      glHistory: [],
+    })),
+  );
+  const bySupplier = new Map<
+    string,
+    { supplier: (typeof input.suppliers)[number]; confidence: number }
+  >();
+  for (const match of ranked) {
+    const previous = bySupplier.get(match.profile.supplierId);
+    if (!previous || match.confidence > previous.confidence)
+      bySupplier.set(match.profile.supplierId, {
+        supplier: input.suppliers.find((item) => item.supplierId === match.profile.supplierId)!,
+        confidence: match.confidence,
+      });
+  }
+  const candidates = [...bySupplier.values()].sort((a, b) => b.confidence - a.confidence);
+  const best = candidates[0];
+  const second = candidates[1];
+  const ambiguous = Boolean(
+    second && second.confidence >= 0.72 && best && best.confidence - second.confidence < 0.12,
+  );
+  if (!best || best.confidence < 0.84 || ambiguous)
+    return {
+      supplier: null,
+      lines: input.descriptions.map((description) => ({ description, candidates: [] })),
+    };
+
+  const glHistory = input.glHistory
+    .filter((item) => item.supplierId === best.supplier.supplierId)
+    .map((item) => ({
+      accountId: item.accountId,
+      description: item.description,
+      acceptedCount: 1,
+    }));
+  const profile: SupplierProfile = {
+    supplierId: best.supplier.supplierId,
+    displayName: best.supplier.displayName,
+    aliases: best.supplier.aliases ?? [],
+    glHistory,
+  };
+  return {
+    supplier: {
+      supplierId: best.supplier.supplierId,
+      displayName: best.supplier.displayName,
+      confidence: best.confidence,
+    },
+    lines: input.descriptions.map((description) => ({
+      description,
+      candidates: predictAccounts(profile, description, input.accounts).slice(0, 3),
+    })),
+  };
+}
+
 /** Use supplier names saved in this company only after repeated acceptance and a clear OCR match. */
 export function applyLearnedSupplierMemory(
   extraction: InvoiceExtraction,

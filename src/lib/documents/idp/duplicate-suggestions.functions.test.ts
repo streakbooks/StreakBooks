@@ -31,6 +31,7 @@ const companyId = "11111111-1111-4111-8111-111111111111";
 const queryData = new Map<string, unknown>();
 const queriedTables: string[] = [];
 const filters = new Map<string, Array<[string, unknown]>>();
+const grantedPermissions = new Set<string>();
 
 function makeQuery(table: string) {
   const result = { data: queryData.get(table) ?? [], error: null };
@@ -68,7 +69,15 @@ const input = {
 const run = (data: unknown) =>
   (getDocumentIdpDuplicateSuggestions as unknown as (args: unknown) => Promise<unknown>)({
     data,
-    context: { supabase: { from: vi.fn((table: string) => makeQuery(table)) } },
+    context: {
+      supabase: {
+        from: vi.fn((table: string) => makeQuery(table)),
+        rpc: vi.fn(async (_name: string, args: { _permission: string }) => ({
+          data: grantedPermissions.has(args._permission),
+          error: null,
+        })),
+      },
+    },
   });
 
 beforeEach(() => {
@@ -76,6 +85,7 @@ beforeEach(() => {
   queryData.clear();
   queriedTables.length = 0;
   filters.clear();
+  grantedPermissions.clear();
   vi.mocked(assertCompanyPermission).mockResolvedValue(undefined);
   vi.mocked(assertEntityAccess).mockResolvedValue(undefined);
   queryData.set("contacts", [{ id: "supplier-1", name: "Harbor Supply Limited" }]);
@@ -139,7 +149,12 @@ describe("tenant-scoped IDP duplicate suggestions", () => {
       { id: "supplier-2", name: "Harbor Supply Limited" },
     ]);
     const result = (await run(input)) as { supplierMatched: boolean; matches: unknown[] };
-    expect(result).toEqual({ supplierMatched: false, scanTruncated: false, matches: [] });
+    expect(result).toEqual({
+      supplierMatched: false,
+      expenseClaimsChecked: false,
+      scanTruncated: false,
+      matches: [],
+    });
     expect(queriedTables).toEqual(["contacts"]);
   });
 
@@ -159,6 +174,74 @@ describe("tenant-scoped IDP duplicate suggestions", () => {
     const result = (await run(input)) as { scanTruncated: boolean; matches: unknown[] };
     expect(result.scanTruncated).toBe(true);
     expect(result.matches).toEqual([]);
+  });
+
+  it("searches visible expense claims with company filters when that module grants access", async () => {
+    queryData.set("contacts", []);
+    grantedPermissions.add("expenses.view");
+    queryData.set("expense_claim_lines", [
+      {
+        id: "claim-line-1",
+        claim_id: "claim-1",
+        expense_date: "2026-04-12",
+        merchant_name: "Harbor Supply",
+        receipt_number: "HS 2026 91",
+        gross_minor: 2640,
+        currency_code: "USD",
+        expense_claims: { id: "claim-1", approval_status: "approved" },
+      },
+    ]);
+    const result = (await run(input)) as {
+      supplierMatched: boolean;
+      expenseClaimsChecked: boolean;
+      matches: Array<{ documentId: string; entityType: string }>;
+    };
+    expect(result.supplierMatched).toBe(false);
+    expect(result.expenseClaimsChecked).toBe(true);
+    expect(result.matches).toEqual([
+      expect.objectContaining({ documentId: "claim-1", entityType: "expense_claim_line" }),
+    ]);
+    expect(queriedTables).toEqual(["contacts", "expense_claim_lines"]);
+    expect(filters.get("expense_claim_lines")).toContainEqual(["company_id", companyId]);
+    expect(filters.get("expense_claim_lines")).toContainEqual([
+      "expense_claims.company_id",
+      companyId,
+    ]);
+    expect(assertCompanyPermission).toHaveBeenCalledWith(
+      expect.anything(),
+      companyId,
+      "expenses.view",
+    );
+  });
+
+  it("checks submitter-visible claims without granting broader expense visibility", async () => {
+    queryData.set("contacts", []);
+    grantedPermissions.add("expenses.submit");
+    queryData.set("expense_claim_lines", [
+      {
+        id: "claim-line-own",
+        claim_id: "claim-own",
+        expense_date: "2026-04-12",
+        merchant_name: "Harbor Supply",
+        receipt_number: "HS 2026 91",
+        gross_minor: 2640,
+        currency_code: "USD",
+        expense_claims: { id: "claim-own", approval_status: "submitted" },
+      },
+    ]);
+    const result = (await run(input)) as { expenseClaimsChecked: boolean };
+    expect(result.expenseClaimsChecked).toBe(true);
+    expect(assertCompanyPermission).toHaveBeenCalledWith(
+      expect.anything(),
+      companyId,
+      "expenses.submit",
+    );
+    expect(assertCompanyPermission).not.toHaveBeenCalledWith(
+      expect.anything(),
+      companyId,
+      "expenses.view",
+    );
+    expect(queriedTables).toEqual(["contacts", "expense_claim_lines"]);
   });
 
   it("rejects invalid dates and does not query company data after permission denial", async () => {

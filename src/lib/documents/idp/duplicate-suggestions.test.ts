@@ -28,6 +28,24 @@ describe("findAccountingDuplicateSignals", () => {
     expect(signals[0]).toMatchObject({ confidence: 0.86, reasons: ["supplier_amount_date"] });
   });
 
+  it("matches receipt claim lines across the expense-management boundary", () => {
+    const signals = findAccountingDuplicateSignals(base, [
+      {
+        ...base,
+        documentId: "claim-1",
+        entityType: "expense_claim_line",
+        supplierId: null,
+        supplierName: "Harbor Supply",
+        reference: "HS 2026 91",
+      },
+    ]);
+    expect(signals[0]).toMatchObject({
+      documentId: "claim-1",
+      entityType: "expense_claim_line",
+      reasons: ["supplier_reference", "supplier_amount_date"],
+    });
+  });
+
   it("abstains on conflicting suppliers, amount, currency or date", () => {
     const noReference = { ...base, reference: null };
     const signals = findAccountingDuplicateSignals(noReference, [

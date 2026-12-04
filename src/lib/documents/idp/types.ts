@@ -66,7 +66,7 @@ export type InvoiceExtraction = {
   total?: Extracted<Money>;
   taxRates: Extracted<number>[];
   lineItems: ExtractedLineItem[];
-  fields: Record<string, Extracted<unknown>>;
+  fields: Record<string, Extracted<string | number | Money>>;
   exceptions: IdpException[];
   engines: Array<{ id: string; elapsedMs?: number }>;
 };

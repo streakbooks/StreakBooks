@@ -90,6 +90,31 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     expect(extractTotal("Currency: ABC\nTotal due: ABC 12.34").total).toBeUndefined();
   });
 
+  it("abstains on ambiguous numeric date order and accepts unambiguous DMY and MDY dates", () => {
+    const extractDate = (text: string) =>
+      extractAccountingDocument([
+        { engine: "date-fixture", pages: [{ page: 1, lines: [{ text }] }] },
+      ]);
+
+    const ambiguous = extractDate("Invoice Date: 04/05/2026");
+    expect(ambiguous.issueDate).toBeUndefined();
+    expect(ambiguous.exceptions.map((exception) => exception.code)).toContain(
+      "date_order_ambiguous",
+    );
+    expect(extractDate("Invoice Date: 13/04/2026").issueDate?.value).toBe("2026-04-13");
+    expect(extractDate("Invoice Date: 04/13/2026").issueDate?.value).toBe("2026-04-13");
+    expect(extractDate("Invoice Date: 03/03/2026").issueDate?.value).toBe("2026-03-03");
+    expect(extractDate("Invoice Date: 2026-13-04").issueDate).toBeUndefined();
+    const dueOnly = extractAccountingDocument([
+      {
+        engine: "date-fixture",
+        pages: [{ page: 1, lines: [{ text: "Due Date: 13/04/2026" }] }],
+      },
+    ]);
+    expect(dueOnly.issueDate).toBeUndefined();
+    expect(dueOnly.dueDate?.value).toBe("2026-04-13");
+  });
+
   it("extracts the billed customer separately for sales-invoice duplicate matching", () => {
     const result = extractAccountingDocument([
       {

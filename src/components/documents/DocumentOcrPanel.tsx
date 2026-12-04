@@ -16,6 +16,7 @@ import {
 import { getAttachmentDownload } from "@/lib/documents/attachments.functions";
 import { listDocumentIdpSupplierMemory } from "@/lib/documents/review.functions";
 import { getDocumentIdpPurchaseOrderMatches } from "@/lib/documents/idp/match.functions";
+import { getDocumentIdpAccountSuggestions } from "@/lib/documents/idp/coding.functions";
 import {
   readPrivateDocumentForLocalCapture,
   runLocalDocumentCapture,
@@ -38,6 +39,8 @@ type Result =
       pageSizes?: Array<{ width: number; height: number }>;
       purchaseOrderMatches?: PurchaseOrderMatch[];
       purchaseOrderMatchWarning?: string;
+      accountSuggestions?: AccountSuggestions;
+      accountSuggestionWarning?: string;
     };
 
 type PurchaseOrderMatch = {
@@ -54,6 +57,20 @@ type PurchaseOrderMatch = {
   matchedLines: number;
   invoiceLines: number;
   exceptions: string[];
+};
+
+type AccountSuggestions = {
+  supplier: { supplierId: string; displayName: string; confidence: number } | null;
+  lines: Array<{
+    description: string;
+    candidates: Array<{
+      accountId: string;
+      label: string;
+      acceptedCount: number;
+      reasons: string[];
+      confidence: number;
+    }>;
+  }>;
 };
 
 function formatMinorCurrency(minor: number, currency: string): string {
@@ -87,6 +104,7 @@ export function DocumentOcrPanel({
   const downloadFn = useServerFn(getAttachmentDownload);
   const supplierMemoryFn = useServerFn(listDocumentIdpSupplierMemory);
   const purchaseOrderMatchesFn = useServerFn(getDocumentIdpPurchaseOrderMatches);
+  const accountSuggestionsFn = useServerFn(getDocumentIdpAccountSuggestions);
   const { can } = useCan();
   const [confirmed, setConfirmed] = useState(false);
   const [jobToken, setJobToken] = useState<string | null>(null);
@@ -149,6 +167,8 @@ export function DocumentOcrPanel({
       });
       let purchaseOrderMatches: PurchaseOrderMatch[] | undefined;
       let purchaseOrderMatchWarning: string | undefined;
+      let accountSuggestions: AccountSuggestions | undefined;
+      let accountSuggestionWarning: string | undefined;
       const supplierName = capture.extraction.supplier?.value;
       const currency = capture.extraction.currency?.value;
       if (can("purchases.view") && supplierName && currency) {
@@ -183,6 +203,22 @@ export function DocumentOcrPanel({
           }
         }
       }
+      if (can("purchases.view") && can("accounting.view") && supplierName) {
+        try {
+          accountSuggestions = await accountSuggestionsFn({
+            data: {
+              companyId: input.companyId,
+              supplierName,
+              descriptions: capture.extraction.lineItems
+                .map((line) => line.description.value)
+                .slice(0, 50),
+            },
+          });
+        } catch {
+          accountSuggestionWarning =
+            "Ledger account suggestions could not be verified. Review the account manually.";
+        }
+      }
       const extension = downloaded.fileName.toLowerCase().split(".").pop();
       const previewContentType =
         extension === "pdf"
@@ -198,6 +234,8 @@ export function DocumentOcrPanel({
         ...capture,
         purchaseOrderMatches,
         purchaseOrderMatchWarning,
+        accountSuggestions,
+        accountSuggestionWarning,
         previewUrl: URL.createObjectURL(new Blob([arrayBuffer], { type: previewContentType })),
         previewContentType,
       };
@@ -222,6 +260,10 @@ export function DocumentOcrPanel({
         ...(value.purchaseOrderMatches ? { purchaseOrderMatches: value.purchaseOrderMatches } : {}),
         ...(value.purchaseOrderMatchWarning
           ? { purchaseOrderMatchWarning: value.purchaseOrderMatchWarning }
+          : {}),
+        ...(value.accountSuggestions ? { accountSuggestions: value.accountSuggestions } : {}),
+        ...(value.accountSuggestionWarning
+          ? { accountSuggestionWarning: value.accountSuggestionWarning }
           : {}),
       });
       toast.success("Local extraction finished. Verify the suggestions before saving.");
@@ -433,6 +475,67 @@ export function DocumentOcrPanel({
                 <p className="text-xs text-muted-foreground">
                   Supplier, currency, quantity, and unit price must be extracted to compare approved
                   orders.
+                </p>
+              )}
+            </section>
+          ) : null}
+          {result.source === "local" && can("purchases.view") && can("accounting.view") ? (
+            <section
+              aria-label="Ledger account suggestions"
+              className="space-y-2 rounded-md border bg-background p-3"
+            >
+              <h5 className="text-sm font-semibold">Supplier coding suggestions</h5>
+              <p className="text-xs text-muted-foreground">
+                Ranked from this company’s posted supplier bills. These are review suggestions, not
+                saved coding or calibrated model probabilities.
+              </p>
+              {result.accountSuggestionWarning ? (
+                <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+                  {result.accountSuggestionWarning}
+                </p>
+              ) : result.accountSuggestions?.supplier ? (
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground">
+                    Supplier match: {result.accountSuggestions.supplier.displayName} · name score{" "}
+                    {Math.round(result.accountSuggestions.supplier.confidence * 100)}%
+                  </p>
+                  <ul className="space-y-2">
+                    {result.accountSuggestions.lines.map((line, index) => (
+                      <li
+                        key={`${line.description}-${index}`}
+                        className="rounded border p-2 text-xs"
+                      >
+                        <strong>{line.description}</strong>
+                        {line.candidates.length ? (
+                          <ol className="mt-1 list-inside list-decimal space-y-1">
+                            {line.candidates.map((candidate) => (
+                              <li key={candidate.accountId}>
+                                {candidate.label} · {candidate.acceptedCount} posted line(s) ·
+                                history score {Math.round(candidate.confidence * 100)}%
+                                {candidate.reasons.length ? (
+                                  <span className="block pl-4 text-muted-foreground">
+                                    {candidate.reasons.join(" · ")}
+                                  </span>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ol>
+                        ) : (
+                          <p className="mt-1 text-muted-foreground">
+                            No usable posted coding history for this line.
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : result.accountSuggestions ? (
+                <p className="text-xs text-muted-foreground">
+                  Supplier identity is ambiguous or no active supplier matched closely enough.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  A supplier and invoice line description are needed to rank prior posted coding.
                 </p>
               )}
             </section>

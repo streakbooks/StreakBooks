@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { KeyboardShortcutProfiles } from "./KeyboardShortcutProfiles";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -78,6 +79,7 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
             } catch (err) { setError(friendlyAuthError(err)); }
           }} />
         </div>
+        <KeyboardShortcutProfiles userId={userId} bindings={prefs} disabled={disabled} onApply={update} />
         <div className="flex flex-wrap gap-2" aria-label="Shortcut categories">
           {["All", ...new Set(SHORTCUT_ACTIONS.map((action) => action.category))].map((item) => (
             <Button key={item} size="sm" variant={category === item ? "default" : "outline"} aria-pressed={category === item} onClick={() => { setCategory(item); setRecording(null); }}>{item}</Button>

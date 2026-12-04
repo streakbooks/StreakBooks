@@ -27,3 +27,14 @@ Remaining: full action inventory and integration, profiles, grid editing, permis
 browser conflict matrix, concurrency control, accessibility, hosted RLS and release gates.
 Prior CI run 47379610398 failed all 20 jobs; job log downloads returned BlobNotFound and
 no step records. Root cause not verified. Do not bypass checks.
+
+## Third slice
+Named account-wide profile snapshots now support create, apply, update and delete.
+Profile names and bindings are validated on the server. The existing preference table
+is reused, with a separate preference key for snapshots. Read-only hosted inspection
+confirmed the table has RLS enabled and an authenticated ALL policy with both USING
+and WITH CHECK restricting user_id to auth.uid(). This is metadata verification only,
+not authenticated end-to-end RLS testing. The second CI run 47381212272 also failed all
+20 jobs; validate logs returned BlobNotFound. A standalone TypeScript compile of the
+copied keybindings module and 20 isolated Node assertions passed; full repo checks
+remain unverified. No migration, merge or deployment.

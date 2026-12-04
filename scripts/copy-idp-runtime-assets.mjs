@@ -28,21 +28,26 @@ const paddleModels = [
   },
 ];
 
-async function ensurePinnedModel(model) {
-  const destination = resolve(paddle, model.file);
+const tesseractModel = {
+  file: "eng.traineddata.gz",
+  url: "https://raw.githubusercontent.com/naptha/tessdata/806cd9adc8c6e8abc11c782db1818c990576bebc/4.0.0_best_int/eng.traineddata.gz",
+  sha256: "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91",
+};
+
+async function ensurePinnedAsset(asset, directory, label) {
+  const destination = resolve(directory, asset.file);
   let bytes;
   try {
     bytes = await readFile(destination);
   } catch {
-    const response = await fetch(model.url, { signal: AbortSignal.timeout(120_000) });
-    if (!response.ok) throw new Error(`PaddleOCR model download failed (${response.status}).`);
+    const response = await fetch(asset.url, { signal: AbortSignal.timeout(120_000) });
+    if (!response.ok) throw new Error(`${label} download failed (${response.status}).`);
     bytes = Buffer.from(await response.arrayBuffer());
     await writeFile(`${destination}.partial`, bytes);
     await rename(`${destination}.partial`, destination);
   }
   const actual = createHash("sha256").update(bytes).digest("hex");
-  if (actual !== model.sha256)
-    throw new Error(`PaddleOCR model integrity check failed: ${model.file}`);
+  if (actual !== asset.sha256) throw new Error(`${label} integrity check failed: ${asset.file}`);
 }
 
 const assets = [
@@ -64,10 +69,6 @@ const assets = [
     resolve(core, "tesseract-core-lstm.wasm"),
   ],
   [
-    "node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
-    resolve(tessdata, "eng.traineddata.gz"),
-  ],
-  [
     resolve(onnxRuntimePackage, "dist/ort-wasm-simd-threaded.wasm"),
     resolve(onnxruntime, "ort-wasm-simd-threaded.wasm"),
   ],
@@ -76,7 +77,14 @@ const assets = [
     resolve(onnxruntime, "ort-wasm-simd-threaded.mjs"),
   ],
   ["node_modules/pdfjs-dist/LICENSE", resolve(licenses, "pdfjs-dist-LICENSE.txt")],
-  ["node_modules/pdfjs-dist/LICENSE", resolve(licenses, "paddleocr-LICENSE.txt")],
+  [
+    "docs/documents-idp/licenses/PADDLEOCR-APACHE-2.0.txt",
+    resolve(licenses, "paddleocr-LICENSE-APACHE-2.0.txt"),
+  ],
+  [
+    "docs/documents-idp/licenses/TESSDATA-APACHE-2.0.txt",
+    resolve(licenses, "tessdata-LICENSE-APACHE-2.0.txt"),
+  ],
   ["node_modules/tesseract.js/LICENSE.md", resolve(licenses, "tesseract.js-LICENSE.md")],
   ["node_modules/tesseract.js-core/LICENSE", resolve(licenses, "tesseract.js-core-LICENSE.txt")],
   ["node_modules/@techstark/opencv-js/LICENSE", resolve(licenses, "opencv-js-LICENSE.txt")],
@@ -94,7 +102,8 @@ await Promise.all([
   mkdir(paddle, { recursive: true }),
   mkdir(onnxruntime, { recursive: true }),
 ]);
-for (const model of paddleModels) await ensurePinnedModel(model);
+for (const model of paddleModels) await ensurePinnedAsset(model, paddle, "PaddleOCR model");
+await ensurePinnedAsset(tesseractModel, tessdata, "Tesseract model");
 for (const [source, destination] of assets) {
   await copyFile(resolve(root, source), destination);
 }

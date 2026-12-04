@@ -966,6 +966,38 @@ export function findDuplicates<
 }
 
 export type MatchLine = { key: string; quantity: number; unitPriceMinor: number; currency: string };
+
+const MAX_FUZZY_LINE_PAIRS = 100_000;
+type DescriptionFeatures = { normalized: string; tokens: Set<string>; grams: Set<string> };
+
+function descriptionFeatures(value: string): DescriptionFeatures {
+  const normalized = norm(value);
+  return {
+    normalized,
+    tokens: new Set(normalized.split(" ").filter(Boolean)),
+    grams: new Set(
+      Array.from({ length: Math.max(0, normalized.length - 2) }, (_, index) =>
+        normalized.slice(index, index + 3),
+      ),
+    ),
+  };
+}
+
+function descriptionSimilarity(left: DescriptionFeatures, right: DescriptionFeatures): number {
+  if (!left.normalized || !right.normalized) return 0;
+  if (left.normalized === right.normalized) return 1;
+  let sharedTokens = 0;
+  for (const token of left.tokens) if (right.tokens.has(token)) sharedTokens++;
+  const tokenDice = (2 * sharedTokens) / (left.tokens.size + right.tokens.size);
+  let sharedGrams = 0;
+  for (const gram of left.grams) if (right.grams.has(gram)) sharedGrams++;
+  const gramDice =
+    left.grams.size + right.grams.size
+      ? (2 * sharedGrams) / (left.grams.size + right.grams.size)
+      : 0;
+  return Math.max(tokenDice, gramDice * 0.9);
+}
+
 export function matchPurchaseOrder(input: {
   invoice: MatchLine[];
   order: MatchLine[];
@@ -975,14 +1007,61 @@ export function matchPurchaseOrder(input: {
 }) {
   const qTolerance = input.quantityTolerance ?? 0,
     aTolerance = input.amountToleranceMinor ?? 0;
-  const usedOrder = new Set<number>();
-  const lines = input.invoice.map((invoice) => {
-    const orderIndex = input.order.findIndex(
-      (x, index) => !usedOrder.has(index) && norm(x.key) === norm(invoice.key),
-    );
+  const fuzzyLimitReached = input.invoice.length * input.order.length > MAX_FUZZY_LINE_PAIRS;
+  const invoiceFeatures = fuzzyLimitReached
+    ? []
+    : input.invoice.map((line) => descriptionFeatures(line.key));
+  const orderFeatures = fuzzyLimitReached
+    ? []
+    : input.order.map((line) => descriptionFeatures(line.key));
+  const candidates = input.invoice.flatMap((invoice, invoiceIndex) =>
+    input.order.flatMap((order, orderIndex) => {
+      const sameDescription = norm(invoice.key) === norm(order.key);
+      const similarity = fuzzyLimitReached
+        ? sameDescription
+          ? 1
+          : 0
+        : descriptionSimilarity(invoiceFeatures[invoiceIndex]!, orderFeatures[orderIndex]!);
+      const sameCurrency = invoice.currency === order.currency;
+      const priceDiff = sameCurrency
+        ? Math.abs(invoice.unitPriceMinor - order.unitPriceMinor)
+        : Number.MAX_SAFE_INTEGER;
+      const priceAgrees = priceDiff <= aTolerance;
+      if (fuzzyLimitReached ? !sameDescription : similarity < 0.6) return [];
+      return [
+        {
+          invoiceIndex,
+          orderIndex,
+          similarity,
+          priceDiff,
+          score: similarity * 0.9 + (priceAgrees ? 0.1 : 0),
+        },
+      ];
+    }),
+  );
+  // Assign strongest pairs first so an ambiguous short description cannot take a
+  // purchase-order line that is a much better match for a more specific invoice line.
+  candidates.sort(
+    (left, right) =>
+      right.score - left.score ||
+      right.similarity - left.similarity ||
+      left.priceDiff - right.priceDiff ||
+      left.invoiceIndex - right.invoiceIndex ||
+      left.orderIndex - right.orderIndex,
+  );
+  const orderByInvoice = new Map<number, (typeof candidates)[number]>();
+  const usedOrders = new Set<number>();
+  for (const candidate of candidates) {
+    if (orderByInvoice.has(candidate.invoiceIndex) || usedOrders.has(candidate.orderIndex))
+      continue;
+    orderByInvoice.set(candidate.invoiceIndex, candidate);
+    usedOrders.add(candidate.orderIndex);
+  }
+  const lines = input.invoice.map((invoice, invoiceIndex) => {
+    const assignment = orderByInvoice.get(invoiceIndex);
+    const orderIndex = assignment?.orderIndex ?? -1;
     const order = orderIndex >= 0 ? input.order[orderIndex] : undefined;
     const receipt = orderIndex >= 0 ? input.receipts?.[orderIndex] : undefined;
-    if (orderIndex >= 0) usedOrder.add(orderIndex);
     // Compare unit price, not extended totals: an invoice can legitimately bill
     // only part of the remaining PO quantity while retaining the contracted rate.
     const amountDiff =
@@ -996,6 +1075,7 @@ export function matchPurchaseOrder(input: {
     return {
       key: invoice.key,
       orderFound: Boolean(order),
+      descriptionSimilarity: assignment?.similarity ?? 0,
       receiptFound: input.receipts ? Boolean(receipt) : undefined,
       quantityOk,
       amountOk,
@@ -1004,9 +1084,11 @@ export function matchPurchaseOrder(input: {
       amountDiffMinor: order ? amountDiff : undefined,
     };
   });
+  const incomplete = fuzzyLimitReached && lines.some((line) => !line.orderFound);
   return {
     mode: input.receipts ? ("three_way" as const) : ("two_way" as const),
-    matched: lines.every((x) => x.matched),
+    matched: lines.every((x) => x.matched) && !incomplete,
+    incomplete,
     lines,
     exceptions: lines
       .filter((x) => !x.matched)
@@ -1019,7 +1101,10 @@ export function matchPurchaseOrder(input: {
               ? "po_quantity_exceeded"
               : "po_price_mismatch",
         key: x.key,
-      })),
+      }))
+      .concat(
+        incomplete ? [{ code: "po_fuzzy_limit_reached", key: "Purchase-order line scan" }] : [],
+      ),
   };
 }
 
@@ -1104,7 +1189,8 @@ export function advisePurchaseOrderMatches(input: {
         ...(receipts ? { receipts } : {}),
       });
       const { supplierConfidence, ...evidence } = order;
-      const incomplete = input.threeWayRequired && !input.receiptQuantitiesAvailable;
+      const incomplete =
+        (input.threeWayRequired && !input.receiptQuantitiesAvailable) || comparison.incomplete;
       return {
         order: evidence,
         mode: input.threeWayRequired ? ("three_way" as const) : ("two_way" as const),
@@ -1116,11 +1202,18 @@ export function advisePurchaseOrderMatches(input: {
         supplierConfidence,
         matchedLines: comparison.lines.filter((line) => line.matched).length,
         invoiceLines: input.invoice.length,
-        exceptions: incomplete
-          ? ["Goods receipt quantities are unavailable; three-way match cannot be verified."]
-          : comparison.exceptions.map(
-              (exception) => `${exception.code.replaceAll("_", " ")}: ${exception.key}`,
-            ),
+        exceptions: [
+          ...(input.threeWayRequired && !input.receiptQuantitiesAvailable
+            ? ["Goods receipt quantities are unavailable; three-way match cannot be verified."]
+            : []),
+          ...(comparison.incomplete
+            ? [
+                "The purchase order exceeded the fuzzy matching work limit; exact-description matches were checked, but a manual line review is required.",
+              ]
+            : comparison.exceptions.map(
+                (exception) => `${exception.code.replaceAll("_", " ")}: ${exception.key}`,
+              )),
+        ],
       };
     })
     .sort(

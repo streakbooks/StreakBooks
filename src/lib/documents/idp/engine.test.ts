@@ -299,6 +299,74 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     expect(result.matched).toBe(false);
   });
 
+  it("matches reordered and lightly varied PO descriptions one-to-one", () => {
+    const result = matchPurchaseOrder({
+      invoice: [
+        { key: "Office paper A4 80 gsm", quantity: 2, unitPriceMinor: 1200, currency: "USD" },
+        { key: "Copy paper A4 white", quantity: 1, unitPriceMinor: 800, currency: "USD" },
+      ],
+      order: [
+        { key: "A4 80gsm office paper", quantity: 3, unitPriceMinor: 1200, currency: "USD" },
+        { key: "White copy paper A4", quantity: 2, unitPriceMinor: 800, currency: "USD" },
+      ],
+    });
+    expect(result.matched).toBe(true);
+    expect(result.lines[0]!.descriptionSimilarity).toBeGreaterThan(0.55);
+    expect(result.lines[1]!.descriptionSimilarity).toBe(1);
+    expect(new Set(result.lines.map((line) => line.orderFound)).size).toBe(1);
+  });
+
+  it("uses globally stronger line pairs and abstains on unrelated descriptions", () => {
+    const result = matchPurchaseOrder({
+      invoice: [
+        { key: "Office supplies", quantity: 1, unitPriceMinor: 500, currency: "USD" },
+        {
+          key: "Office supplies and printer paper",
+          quantity: 1,
+          unitPriceMinor: 1200,
+          currency: "USD",
+        },
+        { key: "Contract law consultation", quantity: 1, unitPriceMinor: 1200, currency: "USD" },
+      ],
+      order: [
+        {
+          key: "Printer paper office supplies",
+          quantity: 2,
+          unitPriceMinor: 1200,
+          currency: "USD",
+        },
+        { key: "Office supplies", quantity: 2, unitPriceMinor: 500, currency: "USD" },
+      ],
+    });
+    expect(result.lines[0]).toMatchObject({ orderFound: true, amountOk: true });
+    expect(result.lines[1]).toMatchObject({ orderFound: true, amountOk: true });
+    expect(result.lines[2]).toMatchObject({ orderFound: false, descriptionSimilarity: 0 });
+    expect(result.matched).toBe(false);
+  });
+
+  it("uses exact matches and reports incomplete when fuzzy work exceeds its bound", () => {
+    const invoice = Array.from({ length: 50 }, (_, index) => ({
+      key: index === 0 ? "Exact line" : `Invoice line ${index}`,
+      quantity: 1,
+      unitPriceMinor: 100,
+      currency: "USD",
+    }));
+    const order = Array.from({ length: 2_001 }, (_, index) => ({
+      key: index === 2_000 ? "Exact line" : `Unrelated order line ${index}`,
+      quantity: 1,
+      unitPriceMinor: 100,
+      currency: "USD",
+    }));
+    const result = matchPurchaseOrder({ invoice, order });
+    expect(result.incomplete).toBe(true);
+    expect(result.matched).toBe(false);
+    expect(result.lines[0]).toMatchObject({ orderFound: true, matched: true });
+    expect(result.exceptions).toContainEqual({
+      code: "po_fuzzy_limit_reached",
+      key: "Purchase-order line scan",
+    });
+  });
+
   it("ranks GL accounts from one unambiguous supplier and only that supplier's history", () => {
     const suppliers = [
       { supplierId: "supplier-1", displayName: "Harbor Supply Ltd" },

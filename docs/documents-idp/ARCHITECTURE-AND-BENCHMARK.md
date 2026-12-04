@@ -2,13 +2,14 @@
 
 Status: provider-neutral accounting intelligence core is merged into `main` (PR #185), browser-
 local English OCR/PDF capture in PR #186, source-page visual map in PR #187, tenant-scoped,
-append-only correction evidence plus conservative supplier memory in PR #188, and read-only PO
-suggestions in PR #189. The current local follow-up adds permission-checked GL account suggestions
-to document review, ranked only from same-company posted bills and active postable accounts. It
-abstains when supplier identity is weak or ambiguous. Both features are review-only; they do not
-create, approve, link or post accounting records. This is deterministic history ranking, not a
-trained model. Real-world corpus accuracy, hosted migration/deployment, standalone capture and
-competitive benchmark superiority remain unverified.
+append-only correction evidence plus conservative supplier memory in PR #188, read-only PO
+suggestions in PR #189, and supplier GL suggestions in PR #190. The current local follow-up adds
+permission-checked purchase tax-code suggestions to document review, using exact extracted rate,
+document date, company jurisdiction and effective active purchase codes. It abstains when date,
+rate, or tax treatment is insufficient (including ambiguous zero-rate categories). Suggestions are
+review-only; they do not create, approve, link or post accounting records. GL suggestions are
+deterministic history rankings, not a trained model. Real-world corpus accuracy, hosted
+migration/deployment, standalone capture and competitive benchmark superiority remain unverified.
 
 ## Product boundary
 
@@ -31,7 +32,7 @@ events must be loaded and persisted within one company; never train across tenan
 | Multi-engine OCR consensus             | Adapter contract, parallel isolation and consensus; local follow-up bundles one Tesseract engine                                                                          | Consensus primitives are unit tested; live local runtime is English-only, not multi-engine                                                                                                                                                                                        |
 | PDF parsing and scanned pages          | Local follow-up reads positioned PDF text, renders sparse/scanned pages, and OCRs PDF/JPEG/PNG                                                                            | Synthetic browser smoke passes; code supports up to 8 MB and 10 PDF pages; corpus untested                                                                                                                                                                                        |
 | Classification and invoice headers     | Deterministic text heuristics with page evidence displayed in the review panel                                                                                            | Unit fixtures only; multilingual coverage incomplete                                                                                                                                                                                                                              |
-| Line items and tax                     | Layout-preserving row heuristics, global currency exponents for a curated set, explicit rates                                                                             | Unit fixtures only; complex tables, jurisdiction tax rules and invoice formats need corpus testing                                                                                                                                                                                |
+| Line items and tax                     | Layout-preserving row heuristics, global currency exponents for a curated set, explicit rates; exact-rate suggestions from company purchase tax codes                     | Unit fixtures cover exact jurisdiction/date matching and abstention for zero-rate and ambiguous treatments; no live tax-code workflow or real-world jurisdiction corpus verification yet                                                                                          |
 | Supplier recognition and GL prediction | Repeated accepted supplier-name corrections can adjust a close local OCR match; same-company posted supplier bills rank likely expense/asset accounts by line description | Supplier correction and coding history are tenant-scoped; GL suggestions require purchases and accounting view permissions, active supplier identity, posted source bills, and active postable accounts. Suggestions are review-only history scores, not calibrated probabilities |
 | Learning from corrections              | Human-saved field changes emit append-only, tenant-scoped review events with actor and before/after values; review history displays them                                  | Isolated PostgreSQL trigger, permission, immutability and cross-company RLS tests pass; repeated supplier names are consumed only when confidence and separation thresholds pass                                                                                                  |
 | Fraud and duplicate signals            | Identical file/reference/amount/date and bank-change/outlier signals                                                                                                      | Heuristic candidates; no write controls or live cross-module index                                                                                                                                                                                                                |
@@ -109,7 +110,7 @@ retain an SBOM, and review all advisories before external distribution. Package 
 not establish model-weight redistribution rights. Original StreakBooks business logic remains
 subject to the repository's contributor and employment IP chain-of-title.
 
-Required next slices: extend reviewed correction memory to approved supplier IDs and tax suggestions;
+Required next slices: extend reviewed correction memory to approved supplier IDs and verified tax treatment feedback;
 self-hosted PDF/OCR worker adapters; queue retries/idempotency and malware/quota/retention controls;
 mapping to draft bills/expenses through existing APIs; supplier statement workflow and cross-module
 duplicate lookup; stronger fuzzy line matching and receipt/order-line identity; review and permission-aware workflows;

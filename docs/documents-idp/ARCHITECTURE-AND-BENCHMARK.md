@@ -1,9 +1,10 @@
 # StreakBooks IDP Engine — architecture and benchmark plan
 
-Status: provider-neutral accounting intelligence core is merged into `main` (PR #185). A follow-up
-branch adds bundled, browser-local English OCR and PDF parsing to the existing private document
-review flow. Unit, type, static checks, production build and synthetic Chromium OCR/PDF smoke tests
-pass. Real-world corpus accuracy, deployment, persisted tenant learning, standalone capture and
+Status: provider-neutral accounting intelligence core is merged into `main` (PR #185), and browser-
+local English OCR/PDF capture is merged in PR #186. The current follow-up adds a source-page visual
+map to local extraction suggestions, including polygon highlights and page navigation. Focused
+tests, TypeScript validation, lint and synthetic Chromium OCR/PDF smoke tests pass for the current
+branch. Real-world corpus accuracy, deployment, persisted tenant learning, standalone capture and
 competitive benchmark superiority remain unverified.
 
 ## Product boundary
@@ -34,7 +35,7 @@ events must be loaded and persisted within one company; never train across tenan
 | 2-way / 3-way PO matching              | Quantity, unit-price and receipt checks                                                       | Pure functions; no database workflow integration                                                   |
 | Supplier statement reconciliation      | One-to-one candidate matching, missing bills and bills absent from statement                  | Pure functions; no statement OCR workflow                                                          |
 | Rules and exceptions                   | Restricted declarative operators and three bounded actions                                    | Pure functions; no settings editor, permission or audit table                                      |
-| Field confidence and visual mapping    | Confidence, method, page text, engine IDs and optional polygons; page evidence shown in panel | Evidence list exists; PDF/image polygon overlay and page navigation remain pending                  |
+| Field confidence and visual mapping    | Confidence, method, page text, engine IDs and polygons; local review panel maps fields to source regions and supports page navigation | Synthetic OCR smoke plus coordinate unit test; interactive map not yet verified against a real-document corpus or assistive-technology review |
 | Standalone API / SaaS / white label    | Adapter boundary can be packaged independently                                                | No API deployment, auth tenant model, SLA, licensing or packaging implemented                      |
 
 The optional local follow-up loads files through the existing authenticated attachment download,
@@ -46,9 +47,9 @@ consensus remains an adapter/core capability and is not enabled in the live capt
 
 `npm run test:idp:browser` exercises an embedded English invoice image, a digital-text PDF and a
 scanned-image PDF in headless Chromium using the bundled worker/model. On this Windows workstation
-the observed times were 744 ms, 986 ms and 872 ms respectively. These are synthetic smoke timings,
-not throughput benchmarks; they omit attachment storage/network latency and do not predict real
-document accuracy or production concurrency.
+the latest observed times were 956 ms, 875 ms and 943 ms respectively. The run contacted zero remote
+OCR endpoints. These are synthetic smoke timings, not throughput benchmarks; they omit attachment
+storage/network latency and do not predict real document accuracy or production concurrency.
 
 ## Competitor benchmark (capabilities, not an accuracy contest)
 
@@ -105,7 +106,10 @@ not establish model-weight redistribution rights. Original StreakBooks business 
 subject to the repository's contributor and employment IP chain-of-title.
 
 Required next slices: self-hosted PDF/OCR worker adapters; tenant-isolated result/evidence/correction
-schema with RLS and append-only audit; private visual polygon overlay; queue retries/idempotency and
-malware/quota/retention controls; mapping to draft bills/expenses through existing APIs; review and
-permission-aware workflows; property-based and integration tests on real fixtures; packaging/API;
-SBOM and licence review; authenticated staging; load and recovery tests; production deployment.
+schema with RLS and append-only audit; queue retries/idempotency and malware/quota/retention controls;
+mapping to draft bills/expenses through existing APIs; review and permission-aware workflows;
+property-based and integration tests on real fixtures; packaging/API; SBOM and licence review;
+authenticated staging; load and recovery tests; production deployment. The local visual map currently
+uses PDF.js and browser canvas for source preview; keyboard interaction is available for evidence
+buttons and page navigation, but screen-reader behavior and desktop/tablet/mobile layout have not had
+a dedicated manual acceptance pass.

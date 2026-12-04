@@ -5,6 +5,7 @@ import { FileScan, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
+import { DocumentEvidenceMap } from "@/components/documents/DocumentEvidenceMap";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import {
   checkDocumentOcr,
@@ -29,6 +30,9 @@ type Result =
       warnings: string[];
       accountingExtraction: InvoiceExtraction;
       source: "local" | "azure";
+      previewUrl?: string;
+      previewContentType?: string;
+      pageSizes?: Array<{ width: number; height: number }>;
     };
 
 const TITLES: Array<[keyof OcrSuggestions, string]> = [
@@ -58,12 +62,19 @@ export function DocumentOcrPanel({
   const [jobToken, setJobToken] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const liveScope = useRef(`${companyId}:${attachmentId}`);
+  const previewUrl = useRef<string | null>(null);
   liveScope.current = `${companyId}:${attachmentId}`;
 
   useEffect(() => {
     setConfirmed(false);
     setJobToken(null);
     setResult(null);
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = null;
+    return () => {
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+      previewUrl.current = null;
+    };
   }, [companyId, attachmentId]);
 
   const available = useQuery({
@@ -97,14 +108,35 @@ export function DocumentOcrPanel({
     mutationFn: async (input: { companyId: string; attachmentId: string }) => {
       const downloaded = await downloadFn({ data: input });
       const bytes = await readPrivateDocumentForLocalCapture(downloaded);
-      return runLocalDocumentCapture({
+      const capture = await runLocalDocumentCapture({
         bytes,
         fileName: downloaded.fileName,
         contentType: downloaded.kind === "inline" ? downloaded.contentType : null,
       });
+      const extension = downloaded.fileName.toLowerCase().split(".").pop();
+      const previewContentType =
+        extension === "pdf"
+          ? "application/pdf"
+          : extension === "jpg" || extension === "jpeg"
+            ? "image/jpeg"
+            : "image/png";
+      const arrayBuffer = bytes.buffer.slice(
+        bytes.byteOffset,
+        bytes.byteOffset + bytes.byteLength,
+      ) as ArrayBuffer;
+      return {
+        ...capture,
+        previewUrl: URL.createObjectURL(new Blob([arrayBuffer], { type: previewContentType })),
+        previewContentType,
+      };
     },
     onSuccess: (value, input) => {
-      if (liveScope.current !== `${input.companyId}:${input.attachmentId}`) return;
+      if (liveScope.current !== `${input.companyId}:${input.attachmentId}`) {
+        URL.revokeObjectURL(value.previewUrl);
+        return;
+      }
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+      previewUrl.current = value.previewUrl;
       setResult({
         status: "completed",
         source: "local",
@@ -112,6 +144,9 @@ export function DocumentOcrPanel({
         confidence: value.confidence,
         warnings: value.warnings,
         accountingExtraction: value.extraction,
+        previewUrl: value.previewUrl,
+        previewContentType: value.previewContentType,
+        pageSizes: value.pageSizes,
       });
       toast.success("Local extraction finished. Verify the suggestions before saving.");
     },
@@ -260,6 +295,14 @@ export function DocumentOcrPanel({
               );
             })}
           </div>
+          {result.source === "local" && result.previewUrl && result.previewContentType ? (
+            <DocumentEvidenceMap
+              fileUrl={result.previewUrl}
+              contentType={result.previewContentType}
+              extraction={result.accountingExtraction}
+              {...(result.pageSizes ? { pageSizes: result.pageSizes } : {})}
+            />
+          ) : null}
           {result.warnings.map((warning) => (
             <p className="text-xs text-amber-700 dark:text-amber-400" key={warning}>
               {warning}

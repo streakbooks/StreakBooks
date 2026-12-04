@@ -1,7 +1,7 @@
 import * as pdfjs from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { createWorker, type Worker as TesseractWorker } from "tesseract.js";
-import { isPdfTextPage, pdfTextItemsToLines } from "./pdf-text";
+import { isPdfTextPage, pdfTextItemsToOcrLines } from "./pdf-text";
 import type { OcrLine, OcrPage, OcrResult, Point, Region } from "./types";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -144,14 +144,20 @@ async function recognizePdf(bytes: Uint8Array): Promise<{ pages: OcrPage[]; warn
     for (let number = 1; number <= document.numPages; number++) {
       const page = await document.getPage(number);
       const textContent = await page.getTextContent({ includeMarkedContent: false });
-      const textLines = pdfTextItemsToLines(textContent.items);
-      if (isPdfTextPage(textLines)) {
-        const viewport = page.getViewport({ scale: 1 });
+      const textViewport = page.getViewport({ scale: 1 });
+      const textLines = pdfTextItemsToOcrLines(textContent.items, number, (rect) => {
+        const converted = textViewport.convertToViewportRectangle(rect);
+        return [converted[0]!, converted[1]!, converted[2]!, converted[3]!];
+      });
+      if (isPdfTextPage(textLines.map((line) => line.text))) {
         pages.push({
           page: number,
-          width: viewport.width,
-          height: viewport.height,
-          lines: textLines.map((text) => ({ text: text.slice(0, 1000) })),
+          width: textViewport.width,
+          height: textViewport.height,
+          lines: textLines.map((line) => ({
+            text: line.text.slice(0, 1000),
+            ...(line.region ? { region: line.region } : {}),
+          })),
         });
         continue;
       }

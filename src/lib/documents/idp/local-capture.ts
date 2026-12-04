@@ -6,6 +6,7 @@ import type { InvoiceExtraction } from "./types";
 
 export type LocalCaptureResult = {
   extraction: InvoiceExtraction;
+  pageSizes: Array<{ width: number; height: number }>;
   suggestions: {
     documentType?: "unclassified" | "receipt" | "bill" | "invoice" | "statement" | "other";
     supplierName?: string;
@@ -56,6 +57,7 @@ export async function runLocalDocumentCapture(input: {
   for (const [key, field] of Object.entries(mapping)) if (field) confidence[key] = field.confidence;
   return {
     extraction,
+    pageSizes: ocr.pages.map((page) => ({ width: page.width ?? 0, height: page.height ?? 0 })),
     suggestions,
     confidence,
     warnings: [...(ocr.warnings ?? []), ...extraction.exceptions.map((item) => item.message)],

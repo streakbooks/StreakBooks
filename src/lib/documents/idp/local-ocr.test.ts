@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPdfTextPage, pdfTextItemsToLines } from "./pdf-text";
+import { isPdfTextPage, pdfTextItemsToLines, pdfTextItemsToOcrLines } from "./pdf-text";
 
 describe("local PDF text parsing", () => {
   it("preserves top-to-bottom reading order and sorts same-row text by position", () => {
@@ -22,5 +22,31 @@ describe("local PDF text parsing", () => {
         { str: "missing position", transform: [] },
       ]),
     ).toEqual([]);
+  });
+
+  it("maps digital PDF text to viewport evidence regions", () => {
+    const lines = pdfTextItemsToOcrLines(
+      [
+        { str: "Total", transform: [1, 0, 0, 1, 10, 20], width: 24, height: 10 },
+        { str: "$18.40", transform: [1, 0, 0, 1, 120, 20], width: 32, height: 10 },
+      ],
+      2,
+      ([left, top, right, bottom]) => [left, top, right, bottom],
+    );
+
+    expect(lines).toEqual([
+      {
+        text: "Total $18.40",
+        region: {
+          page: 2,
+          polygon: [
+            { x: 10, y: 20 },
+            { x: 152, y: 20 },
+            { x: 152, y: 30 },
+            { x: 10, y: 30 },
+          ],
+        },
+      },
+    ]);
   });
 });

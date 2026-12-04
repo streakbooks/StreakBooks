@@ -319,7 +319,7 @@ export function DocumentReviewQueue({
                 />
               )
             ) : null}
-            <h4 className="font-semibold">Review history</h4>
+            <h4 className="font-semibold">Review and correction history</h4>
             {history.isError ? (
               <QueryErrorState queries={[history]} title="Could not load review history" />
             ) : history.data?.length ? (
@@ -336,18 +336,25 @@ export function DocumentReviewQueue({
                     <time className="block text-muted-foreground" dateTime={event.created_at}>
                       {new Date(event.created_at).toLocaleString()}
                     </time>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      {event.old_status ? (
-                        <StatusBadge status={event.old_status} />
-                      ) : (
-                        <span className="text-muted-foreground">New</span>
-                      )}
-                      <span aria-label="changed to" className="text-muted-foreground">
-                        →
-                      </span>
-                      <StatusBadge status={event.new_status} />
-                      <span className="text-muted-foreground">· {event.new_type}</span>
-                    </div>
+                    {event.kind === "review" ? (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {event.old_status ? (
+                          <StatusBadge status={event.old_status} />
+                        ) : (
+                          <span className="text-muted-foreground">New</span>
+                        )}
+                        <span aria-label="changed to" className="text-muted-foreground">
+                          →
+                        </span>
+                        <StatusBadge status={event.new_status} />
+                        <span className="text-muted-foreground">· {event.new_type}</span>
+                      </div>
+                    ) : (
+                      <p className="mt-2 break-words">
+                        Accepted {event.field_key.replaceAll("_", " ")}:{" "}
+                        {event.previous_value ?? "(empty)"} → {event.accepted_value}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ol>

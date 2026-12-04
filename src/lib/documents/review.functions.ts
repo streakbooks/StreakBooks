@@ -12,12 +12,19 @@ import {
 } from "@/lib/documents/review-model";
 
 const MIGRATION_HINT =
-  "The Documents review workflow needs database migration 20261104054143. Ask an administrator to apply it.";
+  "The Documents review workflow needs its database migration. Ask an administrator to apply the current StreakBooks migrations.";
 
 function throwReviewError(error: { code?: string; message: string }): never {
-  if (error.code === "42P01" || /document_reviews|document_review_events/.test(error.message))
+  if (
+    error.code === "42P01" ||
+    /document_reviews|document_review_events|document_idp_correction_events/.test(error.message)
+  )
     throw new Error(MIGRATION_HINT);
   throw new Error(error.message);
+}
+
+function isMissingIdpCorrectionTable(error: { code?: string; message: string }): boolean {
+  return error.code === "42P01" || error.code === "PGRST205";
 }
 
 export type ReviewQueueItem = {
@@ -39,6 +46,27 @@ export type ReviewQueueItem = {
   size_bytes: number | null;
   uploaded_at: string;
 };
+
+export type DocumentReviewHistoryEvent =
+  | {
+      kind: "review";
+      id: string;
+      old_status: string | null;
+      new_status: string;
+      old_type: string | null;
+      new_type: string;
+      actor_user_id: string | null;
+      created_at: string;
+    }
+  | {
+      kind: "correction";
+      id: string;
+      field_key: string;
+      previous_value: string | null;
+      accepted_value: string;
+      actor_user_id: string | null;
+      created_at: string;
+    };
 
 type ReviewRow = Omit<ReviewQueueItem, "file_name" | "content_type" | "size_bytes" | "uploaded_at">;
 
@@ -185,21 +213,77 @@ export const listDocumentReviewHistory = createServerFn({ method: "GET" })
   }))
   .handler(async ({ data, context }) => {
     await assertCompanyMember(context.supabase, data.companyId);
+    const [reviewHistory, correctionHistory] = await Promise.all([
+      context.supabase
+        .from("document_review_events" as never)
+        .select(
+          "id, old_status, new_status, old_type, new_type, actor_user_id, created_at" as never,
+        )
+        .eq("company_id" as never, data.companyId as never)
+        .eq("review_id" as never, data.reviewId as never)
+        .order("created_at" as never, { ascending: false } as never)
+        .limit(50),
+      context.supabase
+        .from("document_idp_correction_events" as never)
+        .select("id, field_key, previous_value, accepted_value, actor_user_id, created_at" as never)
+        .eq("company_id" as never, data.companyId as never)
+        .eq("review_id" as never, data.reviewId as never)
+        .order("created_at" as never, { ascending: false } as never)
+        .limit(50),
+    ]);
+    if (reviewHistory.error) throwReviewError(reviewHistory.error);
+    // Preserve existing review history during staged rollout before the additive migration.
+    if (correctionHistory.error && !isMissingIdpCorrectionTable(correctionHistory.error))
+      throwReviewError(correctionHistory.error);
+    const reviews = (
+      (reviewHistory.data ?? []) as unknown as Array<
+        Omit<Extract<DocumentReviewHistoryEvent, { kind: "review" }>, "kind">
+      >
+    ).map((row) => ({ ...row, kind: "review" as const }));
+    const corrections = (
+      (correctionHistory.error ? [] : (correctionHistory.data ?? [])) as unknown as Array<
+        Omit<Extract<DocumentReviewHistoryEvent, { kind: "correction" }>, "kind">
+      >
+    ).map((row) => ({ ...row, kind: "correction" as const }));
+    return [...reviews, ...corrections]
+      .sort((left, right) => right.created_at.localeCompare(left.created_at))
+      .slice(0, 100);
+  });
+
+export const listDocumentIdpSupplierMemory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { companyId: string; attachmentId: string }) => ({
+    companyId: assertUuid(input.companyId),
+    attachmentId: assertUuid(input.attachmentId, "file"),
+  }))
+  .handler(async ({ data, context }) => {
+    await assertEntityAccess(context.supabase, data.companyId, "company", "manage");
     const { data: rows, error } = await context.supabase
-      .from("document_review_events" as never)
-      .select("id, old_status, new_status, old_type, new_type, actor_user_id, created_at" as never)
+      .from("document_idp_correction_events" as never)
+      .select("attachment_id, accepted_value" as never)
       .eq("company_id" as never, data.companyId as never)
-      .eq("review_id" as never, data.reviewId as never)
+      .eq("field_key" as never, "supplier_name" as never)
+      .neq("attachment_id" as never, data.attachmentId as never)
       .order("created_at" as never, { ascending: false } as never)
-      .limit(50);
+      .limit(500);
+    if (error && isMissingIdpCorrectionTable(error)) return [];
     if (error) throwReviewError(error);
-    return (rows ?? []) as unknown as Array<{
-      id: string;
-      old_status: string | null;
-      new_status: string;
-      old_type: string | null;
-      new_type: string;
-      actor_user_id: string | null;
-      created_at: string;
-    }>;
+    const seen = new Set<string>();
+    const acceptedNames: string[] = [];
+    for (const row of (rows ?? []) as unknown as Array<{
+      attachment_id: string;
+      accepted_value: string;
+    }>) {
+      const normalized = row.accepted_value
+        .normalize("NFKC")
+        .toLocaleLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim();
+      const fingerprint = `${row.attachment_id}:${normalized}`;
+      if (normalized && !seen.has(fingerprint)) {
+        seen.add(fingerprint);
+        acceptedNames.push(row.accepted_value);
+      }
+    }
+    return acceptedNames;
   });

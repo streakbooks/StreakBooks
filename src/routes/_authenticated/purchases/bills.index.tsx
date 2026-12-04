@@ -613,7 +613,7 @@ function BillsWorkspace() {
               </Link>
             </Button>
             <Button size="sm" variant="outline" asChild>
-              <Link to="/purchases/bills/new" hash="bill-attachments">
+              <Link to="/purchases/bills/new" search={{ upload: true }}>
                 <Upload className="mr-1 size-4" />
                 Upload Bill
               </Link>

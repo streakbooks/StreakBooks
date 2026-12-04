@@ -92,6 +92,7 @@ import {
   isCompletelyBlankPurchaseLine,
 } from "@/lib/purchases/blank-lines";
 import { LoadingState, EmptyState } from "@/components/common/states";
+import { ListWorkspace } from "@/components/workspace/ListWorkspace";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { EntityCombobox } from "@/components/common/EntityCombobox";
@@ -241,12 +242,15 @@ export function NewBill({
   mode = "bill",
   seed = null,
   onDirty,
+  uploadFirst = false,
 }: {
   mode?: "bill" | "template";
   seed?: RecurringBillSeed | null;
   onDirty?: () => void;
+  uploadFirst?: boolean;
 } = {}) {
   const isTemplate = mode === "template";
+  const [uploadFirstComplete, setUploadFirstComplete] = useState(false);
   const { company } = useActiveCompany();
   const { can } = useCan();
   const navigate = useNavigate();
@@ -1427,6 +1431,7 @@ export function NewBill({
         `${extractedLines.length} line ${extractedLines.length === 1 ? "item" : "items"} added to the draft${needsReview ? "; review amounts and coding" : "; confirm coding and tax"}.`,
       );
     }
+    setUploadFirstComplete(true);
   };
 
   const totalsPreview = (() => {
@@ -1573,6 +1578,56 @@ export function NewBill({
   }
   if (dimsQ.isError) {
     return <QueryErrorState queries={[dimsQ]} title="Could not load tracking dimensions" />;
+  }
+  if (uploadFirst && !uploadFirstComplete) {
+    return (
+      <ListWorkspace
+        title="Upload supplier bill"
+        description="Choose a supplier document to start a draft. StreakBooks reads it locally in this browser and asks you to review every extracted value before saving."
+        breadcrumbs={[
+          { label: "Purchases", to: "/purchases" },
+          { label: "Bills", to: "/purchases/bills" },
+          { label: "Upload bill" },
+        ]}
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/purchases/bills">Back to bills</Link>
+          </Button>
+        }
+      >
+        <section className="mx-auto flex max-w-3xl flex-col items-center gap-5 rounded-2xl border border-border/70 bg-card p-6 text-center shadow-sm sm:p-10">
+          <div className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+            <Paperclip className="size-7" aria-hidden="true" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-lg font-semibold">Add the supplier document</h2>
+            <p className="max-w-xl text-sm text-muted-foreground">
+              Select a PDF, JPEG or PNG up to 8 MB. We’ll identify likely bill details and line
+              items, then open a draft for your review. No bill is posted or authorised by upload.
+            </p>
+          </div>
+          <SmartDocumentCapture
+            disabled={!can("purchases.draft")}
+            supplierProfiles={suppliers.map((supplier) => ({
+              supplierId: supplier.id,
+              displayName: supplier.name,
+              aliases: [],
+              ...(supplier.default_currency ? { currency: supplier.default_currency } : {}),
+            }))}
+            label="Choose a bill file"
+            onApply={applyDocumentCapture}
+          />
+          {!can("purchases.draft") ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              You need bill draft permission to upload and prepare a supplier bill.
+            </p>
+          ) : null}
+          <p className="text-xs text-muted-foreground">
+            PDF, JPEG or PNG · up to 8 MB · private browser processing
+          </p>
+        </section>
+      </ListWorkspace>
+    );
   }
   const billOptionsReady =
     billOptionQueries.every((query) => query.isSuccess) && dimsQ.isSuccess && settingsQ.isSuccess;

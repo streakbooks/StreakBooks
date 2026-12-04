@@ -1,5 +1,6 @@
 import {
   applyLearnedSupplierMemory,
+  consensusOcr,
   extractAccountingDocument,
   extractStatementLines,
 } from "./engine";
@@ -42,8 +43,9 @@ export async function runLocalDocumentCapture(input: {
   acceptedSupplierNames?: string[];
 }): Promise<LocalCaptureResult> {
   const ocr = await recognizeDocumentLocally(input);
+  const consensus = consensusOcr(ocr);
   const extraction = applyLearnedSupplierMemory(
-    extractAccountingDocument([ocr]),
+    extractAccountingDocument([consensus]),
     input.acceptedSupplierNames ?? [],
   );
   const suggestions: LocalCaptureResult["suggestions"] = {
@@ -68,11 +70,18 @@ export async function runLocalDocumentCapture(input: {
     extraction,
     statementLines:
       extraction.kind.value === "supplier_statement"
-        ? extractStatementLines([ocr], extraction.currency?.value ?? "")
+        ? extractStatementLines([consensus], extraction.currency?.value ?? "")
         : [],
-    pageSizes: ocr.pages.map((page) => ({ width: page.width ?? 0, height: page.height ?? 0 })),
+    pageSizes: [
+      ...new Map(ocr.flatMap((result) => result.pages).map((page) => [page.page, page])).values(),
+    ]
+      .sort((a, b) => a.page - b.page)
+      .map((page) => ({ width: page.width ?? 0, height: page.height ?? 0 })),
     suggestions,
     confidence,
-    warnings: [...(ocr.warnings ?? []), ...extraction.exceptions.map((item) => item.message)],
+    warnings: [
+      ...new Set(ocr.flatMap((result) => result.warnings ?? [])),
+      ...extraction.exceptions.map((item) => item.message),
+    ],
   };
 }

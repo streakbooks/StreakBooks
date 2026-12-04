@@ -145,6 +145,10 @@ describe("Settings capability coverage registry", () => {
       consumer: expect.stringContaining("advisory"),
     });
     expect(
+      SETTING_CAPABILITY_REGISTRY.find((setting) => setting.key === "purchases.idp_rules_json")
+        ?.permission,
+    ).toContain("purchases.draft");
+    expect(
       SETTING_CAPABILITY_REGISTRY.find((setting) => setting.key === "purchases.three_way_matching"),
     ).toMatchObject({
       moduleId: "purchases",

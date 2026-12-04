@@ -14,6 +14,7 @@ type MapItem = {
   label: string;
   value: string;
   confidence: number;
+  method: string;
   evidence: Evidence[];
 };
 
@@ -30,6 +31,7 @@ function mapItems(extraction: InvoiceExtraction): MapItem[] {
         label,
         value: display(field.value),
         confidence: field.confidence,
+        method: field.method,
         evidence: field.evidence,
       });
   };

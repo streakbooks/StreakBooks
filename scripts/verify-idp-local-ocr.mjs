@@ -1,10 +1,37 @@
 import { chromium } from "playwright";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { createServer } from "vite";
 
 const server = await createServer({
   configFile: "./vite.config.ts",
-  server: { host: "127.0.0.1", port: 0, strictPort: false },
+  plugins: [
+    {
+      name: "idp-test-public-wasm-module",
+      configureServer(testServer) {
+        testServer.middlewares.use(async (request, response, next) => {
+          const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+          if (pathname !== "/idp-runtime/onnxruntime/ort-wasm-simd-threaded.mjs") return next();
+          try {
+            const moduleBytes = await readFile(
+              resolve("public/idp-runtime/onnxruntime/ort-wasm-simd-threaded.mjs"),
+            );
+            response.statusCode = 200;
+            response.setHeader("Content-Type", "text/javascript; charset=utf-8");
+            response.end(moduleBytes);
+          } catch (error) {
+            next(error);
+          }
+        });
+      },
+    },
+  ],
+  server: {
+    host: "127.0.0.1",
+    port: 0,
+    strictPort: false,
+  },
 });
 let browser;
 
@@ -17,10 +44,43 @@ try {
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const workerErrors = [];
+  const remoteRequests = [];
+  const assetResponses = [];
+  page.on("request", (request) => {
+    if (!new URL(request.url()).hostname.match(/^(127\.0\.0\.1|localhost)$/))
+      remoteRequests.push(request.url());
+  });
   page.on("console", (message) => {
-    if (message.type() === "error") workerErrors.push(message.text());
+    const text = message.text();
+    if (
+      message.type() === "error" &&
+      !text.includes("[W:onnxruntime:, graph.cc:5241 CleanUnusedInitializersAndNodeArgs]")
+    )
+      workerErrors.push(text);
+  });
+  page.on("requestfailed", (request) =>
+    assetResponses.push(`failed ${request.url()}: ${request.failure()?.errorText ?? "unknown"}`),
+  );
+  page.on("response", (response) => {
+    if (response.url().includes("idp-runtime/"))
+      assetResponses.push(
+        `${response.status()} ${response.url()} (${response.request().resourceType()})`,
+      );
+  });
+  page.on("worker", (worker) => {
+    assetResponses.push(`worker ${worker.url()}`);
+    worker.on("console", (message) => {
+      const text = message.text();
+      if (
+        message.type() === "error" &&
+        !text.includes("[W:onnxruntime:, graph.cc:5241 CleanUnusedInitializersAndNodeArgs]")
+      )
+        workerErrors.push(`worker: ${text}`);
+    });
+    worker.on("error", (error) => workerErrors.push(`worker: ${error.message}`));
   });
   await page.goto(`${url}/idp-runtime/THIRD-PARTY-NOTICES.md`, { waitUntil: "domcontentloaded" });
+  const crossOriginIsolated = await page.evaluate(() => window.crossOriginIsolated);
   const { result, imageBase64 } = await page.evaluate(async () => {
     const canvas = document.createElement("canvas");
     canvas.width = 1400;
@@ -54,7 +114,8 @@ try {
     });
     return { result, imageBase64 };
   });
-  const extractedText = result.pages
+  const extractedText = result
+    .flatMap((engineResult) => engineResult.pages)
     .flatMap((pageResult) => pageResult.lines.map((line) => line.text))
     .join("\n");
   if (!/TAX INVOICE/i.test(extractedText) || !/Harbor Supply/i.test(extractedText)) {
@@ -62,9 +123,25 @@ try {
       `Local Tesseract output did not contain the expected invoice text: ${extractedText}`,
     );
   }
-  if (!result.engine.startsWith("streakbooks-local-tesseract-")) {
-    throw new Error(`Unexpected OCR engine identifier: ${result.engine}`);
-  }
+  const imageEngines = result.map((engineResult) => engineResult.engine);
+  if (
+    !imageEngines.includes("streakbooks-local-tesseract-eng") ||
+    !imageEngines.includes("streakbooks-local-paddleocr-ppocrv5")
+  )
+    throw new Error(
+      `Expected both local OCR engines, received: ${imageEngines.join(", ")}; warnings: ${JSON.stringify(result.flatMap((item) => item.warnings ?? []))}; asset requests: ${JSON.stringify(assetResponses)}; worker errors: ${JSON.stringify(workerErrors)}`,
+    );
+  const consensus = await page.evaluate(async (engineResults) => {
+    const { consensusOcr } = await import("/src/lib/documents/idp/engine.ts");
+    return consensusOcr(engineResults);
+  }, result);
+  const consensusLines = consensus.pages.flatMap((ocrPage) => ocrPage.lines);
+  if (consensusLines.length !== new Set(consensusLines.map((line) => line.text)).size)
+    throw new Error("OCR consensus retained duplicate exact text lines.");
+  if (
+    !consensusLines.some((line) => line.engineIds?.includes("streakbooks-local-paddleocr-ppocrv5"))
+  )
+    throw new Error("OCR consensus lost PaddleOCR line provenance.");
   if (workerErrors.length)
     throw new Error(`Browser worker reported errors: ${workerErrors.join("; ")}`);
 
@@ -94,7 +171,8 @@ try {
       contentType: "application/pdf",
     });
   }, Array.from(digitalBytes));
-  const digitalText = digitalResult.pages
+  const digitalText = digitalResult
+    .flatMap((engineResult) => engineResult.pages)
     .flatMap((pageResult) => pageResult.lines.map((line) => line.text))
     .join("\n");
   if (!/Harbor Supply/i.test(digitalText) || !/26\.40/.test(digitalText)) {
@@ -114,28 +192,39 @@ try {
       contentType: "application/pdf",
     });
   }, Array.from(scannedBytes));
-  const scannedText = scannedResult.pages
+  const scannedText = scannedResult
+    .flatMap((engineResult) => engineResult.pages)
     .flatMap((pageResult) => pageResult.lines.map((line) => line.text))
     .join("\n");
   if (!/TAX INVOICE/i.test(scannedText) || !/Harbor Supply/i.test(scannedText)) {
     throw new Error(`Local scanned-PDF OCR missed invoice text: ${scannedText}`);
   }
+  if (
+    !scannedResult.some(
+      (engineResult) => engineResult.engine === "streakbooks-local-paddleocr-ppocrv5",
+    )
+  )
+    throw new Error("Scanned PDF did not run the local PaddleOCR engine.");
+  if (remoteRequests.length)
+    throw new Error(`Local OCR made unexpected remote requests: ${remoteRequests.join(", ")}`);
 
   console.log(
     JSON.stringify({
       status: "passed",
-      image: { engine: result.engine, elapsedMs: result.elapsedMs, text: extractedText },
+      image: {
+        engines: result.map(({ engine, elapsedMs }) => ({ engine, elapsedMs })),
+        text: extractedText,
+      },
       digitalPdf: {
-        engine: digitalResult.engine,
-        elapsedMs: digitalResult.elapsedMs,
+        engines: digitalResult.map(({ engine, elapsedMs }) => ({ engine, elapsedMs })),
         text: digitalText,
       },
       scannedPdf: {
-        engine: scannedResult.engine,
-        elapsedMs: scannedResult.elapsedMs,
+        engines: scannedResult.map(({ engine, elapsedMs }) => ({ engine, elapsedMs })),
         text: scannedText,
       },
-      remoteOcrEndpoints: 0,
+      remoteRequests: remoteRequests.length,
+      crossOriginIsolated,
     }),
   );
 } finally {

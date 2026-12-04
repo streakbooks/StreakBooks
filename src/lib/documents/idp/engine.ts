@@ -218,7 +218,12 @@ export function extractAccountingDocument(
     for (const page of result.pages)
       for (const line of page.lines) {
         const text = safeText(line.text);
-        if (text) all.push({ page: page.page, line: { ...line, text }, engines: [result.engine] });
+        if (text)
+          all.push({
+            page: page.page,
+            line: { ...line, text },
+            engines: line.engineIds ?? [result.engine],
+          });
       }
   const joined = all.map((x) => x.line.text).join("\n");
   const foundKind = kindPatterns.find(([, pattern]) => pattern.test(joined));
@@ -588,6 +593,7 @@ export function consensusOcr(results: OcrResult[]): OcrResult {
         }));
         return {
           ...best.line,
+          engineIds: [...new Set(items.map((item) => item.engine))],
           ...(words ? { words } : {}),
           words: words ?? [{ text: best.line.text, confidence }],
         };

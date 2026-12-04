@@ -16,7 +16,7 @@ export type OcrWord = {
   confidence: number;
   region?: Region;
 };
-export type OcrLine = { text: string; words?: OcrWord[]; region?: Region };
+export type OcrLine = { text: string; words?: OcrWord[]; region?: Region; engineIds?: string[] };
 export type OcrPage = { page: number; width?: number; height?: number; lines: OcrLine[] };
 export type OcrResult = {
   engine: string;

@@ -5,14 +5,16 @@ local English OCR/PDF capture in PR #186, source-page visual map in PR #187, ten
 append-only correction evidence plus conservative supplier memory in PR #188, read-only PO
 suggestions in PR #189, supplier GL suggestions in PR #190, purchase tax suggestions in PR #191,
 and tenant-scoped bill/expense duplicate suggestions in PR #192, and expense-claim duplicate review
-in PR #193, and supplier statement OCR review in PR #194. The current follow-up adds conservative
-fuzzy purchase-order line matching with global one-to-one assignment and an explicit exact-match
-fallback when comparison work exceeds its bound. Statement rows and matches are advisory; they do
-not create, approve, link or post accounting records. Statement comparison currently covers bills
-only, not allocated payments or credit notes. Tax suggestions abstain when date, rate, or treatment
-is insufficient (including ambiguous zero-rate categories). GL suggestions are deterministic
-history rankings, not a trained model. Real-world corpus accuracy, hosted migration/deployment,
-standalone capture and competitive benchmark superiority remain unverified.
+in PR #193, and supplier statement OCR review in PR #194. PR #195 adds conservative fuzzy
+purchase-order line matching with global one-to-one assignment and bounded exact-match fallback.
+This follow-up adds a second local OCR engine (PaddleOCR PP-OCRv5), same-origin model and WASM
+assets with pinned hashes, and per-line consensus provenance. Statement rows and matches are
+advisory; they do not create, approve, link or post accounting records. Statement comparison
+currently covers bills only, not allocated payments or credit notes. Tax suggestions abstain when
+date, rate, or treatment is insufficient (including ambiguous zero-rate categories). GL
+suggestions are deterministic history rankings, not a trained model. Real-world corpus accuracy,
+hosted migration/deployment, standalone capture and competitive benchmark superiority remain
+unverified.
 
 ## Product boundary
 
@@ -32,8 +34,8 @@ events must be loaded and persisted within one company; never train across tenan
 
 | Capability                             | Local core                                                                                                                                                                | Production status / evidence                                                                                                                                                                                                                                                                                         |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Multi-engine OCR consensus             | Adapter contract, parallel isolation and consensus; local follow-up bundles one Tesseract engine                                                                          | Consensus primitives are unit tested; live local runtime is English-only, not multi-engine                                                                                                                                                                                                                           |
-| PDF parsing and scanned pages          | Local follow-up reads positioned PDF text, renders sparse/scanned pages, and OCRs PDF/JPEG/PNG                                                                            | Synthetic browser smoke passes; code supports up to 8 MB and 10 PDF pages; corpus untested                                                                                                                                                                                                                           |
+| Multi-engine OCR consensus             | Adapter contract, parallel isolation and consensus; local browser runtime bundles Tesseract.js and PaddleOCR PP-OCRv5 with same-origin models and ONNX WASM               | Headless Chromium smoke exercises both engines for images and scanned PDFs, exact-text deduplication, line provenance and zero remote requests; benchmark corpus and independent competitor runs remain unexecuted                                                                                                   |
+| PDF parsing and scanned pages          | Local follow-up reads positioned PDF text, renders sparse/scanned pages, and runs local OCR engines for image and scanned PDF content                                     | Synthetic browser smoke covers digital PDFs, scanned PDFs, JPEG/PNG paths; code supports up to 8 MB and 10 PDF pages; representative real-world corpus untested                                                                                                                                                      |
 | Classification and invoice headers     | Deterministic text heuristics with page evidence displayed in the review panel                                                                                            | Unit fixtures only; multilingual coverage incomplete                                                                                                                                                                                                                                                                 |
 | Line items and tax                     | Layout-preserving row heuristics, global currency exponents for a curated set, explicit rates; exact-rate suggestions from company purchase tax codes                     | Unit fixtures cover exact jurisdiction/date matching and abstention for zero-rate and ambiguous treatments; no live tax-code workflow or real-world jurisdiction corpus verification yet                                                                                                                             |
 | Supplier recognition and GL prediction | Repeated accepted supplier-name corrections can adjust a close local OCR match; same-company posted supplier bills rank likely expense/asset accounts by line description | Supplier correction and coding history are tenant-scoped; GL suggestions require purchases and accounting view permissions, active supplier identity, posted source bills, and active postable accounts. Suggestions are review-only history scores, not calibrated probabilities                                    |
@@ -45,19 +47,21 @@ events must be loaded and persisted within one company; never train across tenan
 | Field confidence and visual mapping    | Confidence, method, page text, engine IDs and polygons; local review panel maps fields to source regions and supports page navigation                                     | Synthetic OCR smoke plus coordinate unit test; interactive map not yet verified against a real-document corpus or assistive-technology review                                                                                                                                                                        |
 | Standalone API / SaaS / white label    | Adapter boundary can be packaged independently                                                                                                                            | No API deployment, auth tenant model, SLA, licensing or packaging implemented                                                                                                                                                                                                                                        |
 
-The optional local follow-up loads files through the existing authenticated attachment download,
-then bounds the response to 8 MB, disables ambient credentials and remote redirects, and processes
-bytes in the browser. It bundles PDF.js, the Tesseract.js worker/WASM core and English `best_int`
-trained data on the application origin. It does not upload bytes to OCR services. See
-[`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md). This adds one local engine; multi-engine
-consensus remains an adapter/core capability and is not enabled in the live capture flow.
+The local follow-up loads files through the existing authenticated attachment download, then bounds
+the response to 8 MB, disables ambient credentials and remote redirects, and processes bytes in the
+browser. It bundles PDF.js, the Tesseract.js worker/WASM core and English `best_int` trained data,
+plus PaddleOCR PP-OCRv5 detection/recognition models and ONNX Runtime WASM, all served by the
+application origin. Model archives are checksum-pinned and clean builds verify their SHA-256.
+Documents are not uploaded to OCR services. See
+[`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md).
 
 `npm run test:idp:browser` exercises an embedded English invoice image, a digital-text PDF and a
-scanned-image PDF in headless Chromium using the bundled worker/model. On this Windows workstation
-the latest observed times were 1,574 ms, 1,524 ms and 1,578 ms respectively while other build and
-validation tasks were running. The run contacted zero remote OCR endpoints. These are synthetic
-smoke timings, not throughput benchmarks; they omit attachment storage/network latency and do not
-predict real document accuracy or production concurrency.
+scanned-image PDF in headless Chromium using the bundled workers/models. The latest observed local
+times were 6,137 ms for the dual-engine image path, 5,018 ms for the dual-engine scanned PDF path,
+and 645 ms for digital PDF text parsing. Both OCR engines return the expected synthetic text and the
+browser records zero remote requests. These are synthetic single-document smoke timings, not
+throughput benchmarks; they omit attachment storage/network latency and do not predict real-document
+accuracy or production concurrency.
 
 ## Competitor benchmark (capabilities, not an accuracy contest)
 

@@ -8,6 +8,8 @@ const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_PDF_PAGES = 10;
 const MAX_RASTER_DIMENSION = 2400;
 const OCR_ASSET_ROOT = `${import.meta.env.BASE_URL}idp-runtime`;
+const PADDLE_ASSET_ROOT = `${OCR_ASSET_ROOT}/paddle`;
+const ONNX_ASSET_ROOT = `${OCR_ASSET_ROOT}/onnxruntime/`;
 const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png"]);
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -37,6 +39,12 @@ function safeConfidence(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value)
     ? Math.max(0, Math.min(1, value / (value > 1 ? 100 : 1)))
     : undefined;
+}
+
+function localEngineError(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown initialization error";
+  // eslint-disable-next-line no-control-regex
+  return `${error.name}: ${(error.stack ?? error.message).replace(/[\r\n\u0000-\u001f]/gu, " ").slice(0, 500)}`;
 }
 
 function rectangleRegion(
@@ -126,7 +134,74 @@ async function recognizeRaster(
   return { page, lines };
 }
 
-async function recognizePdf(bytes: Uint8Array): Promise<{ pages: OcrPage[]; warnings: string[] }> {
+type PaddleRunner = Awaited<
+  ReturnType<(typeof import("@paddleocr/paddleocr-js"))["PaddleOCR"]["create"]>
+>;
+
+async function createPaddleRunner(): Promise<PaddleRunner> {
+  const { PaddleOCR } = await import("@paddleocr/paddleocr-js");
+  // ONNX Runtime accepts a per-file override at runtime. Keeping the wasm module
+  // embedded in the SDK avoids a Vite-transformed dynamic import and CDN fallback.
+  const wasmPaths = {
+    mjs: `${ONNX_ASSET_ROOT}ort-wasm-simd-threaded.mjs`,
+    wasm: `${ONNX_ASSET_ROOT}ort-wasm-simd-threaded.wasm`,
+  };
+  return PaddleOCR.create({
+    textDetectionModelName: "PP-OCRv5_mobile_det",
+    textRecognitionModelName: "PP-OCRv5_mobile_rec",
+    textDetectionModelAsset: { url: `${PADDLE_ASSET_ROOT}/PP-OCRv5_mobile_det.tar` },
+    textRecognitionModelAsset: { url: `${PADDLE_ASSET_ROOT}/PP-OCRv5_mobile_rec.tar` },
+    worker: true,
+    ortOptions: {
+      backend: "wasm",
+      wasmPaths: wasmPaths as unknown as string,
+      numThreads: 1,
+      simd: true,
+    },
+  });
+}
+
+async function recognizeWithPaddle(
+  input: HTMLCanvasElement,
+  page: number,
+  runner: PaddleRunner,
+): Promise<OcrPage> {
+  const [result] = await runner.predict(input);
+  const lines: OcrLine[] = (result?.items ?? []).flatMap((item) => {
+    // eslint-disable-next-line no-control-regex
+    const text = item.text.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/gu, " ").trim();
+    if (!text) return [];
+    const xs = item.poly.map((point) => point[0]);
+    const ys = item.poly.map((point) => point[1]);
+    const region = rectangleRegion(
+      page,
+      Math.min(...xs),
+      Math.min(...ys),
+      Math.max(...xs),
+      Math.max(...ys),
+    );
+    const confidence = safeConfidence(item.score);
+    return [
+      {
+        text: text.slice(0, 1000),
+        ...(region ? { region } : {}),
+        ...(confidence === undefined
+          ? {}
+          : { words: [{ text: text.slice(0, 200), confidence, ...(region ? { region } : {}) }] }),
+      },
+    ];
+  });
+  return {
+    page,
+    width: result?.image.width ?? input.width,
+    height: result?.image.height ?? input.height,
+    lines,
+  };
+}
+
+async function recognizePdf(
+  bytes: Uint8Array,
+): Promise<{ results: OcrResult[]; warnings: string[] }> {
   const task = pdfjs.getDocument({ data: bytes, isEvalSupported: false, enableXfa: false });
   const document = await task.promise;
   if (
@@ -139,7 +214,10 @@ async function recognizePdf(bytes: Uint8Array): Promise<{ pages: OcrPage[]; warn
   }
   let worker: TesseractWorker | undefined;
   const warnings: string[] = [];
-  const pages: OcrPage[] = [];
+  const pdfPages: OcrPage[] = [];
+  const tesseractPages: OcrPage[] = [];
+  const paddlePages: OcrPage[] = [];
+  let paddle: PaddleRunner | undefined;
   try {
     for (let number = 1; number <= document.numPages; number++) {
       const page = await document.getPage(number);
@@ -150,7 +228,7 @@ async function recognizePdf(bytes: Uint8Array): Promise<{ pages: OcrPage[]; warn
         return [converted[0]!, converted[1]!, converted[2]!, converted[3]!];
       });
       if (isPdfTextPage(textLines.map((line) => line.text))) {
-        pages.push({
+        pdfPages.push({
           page: number,
           width: textViewport.width,
           height: textViewport.height,
@@ -181,21 +259,47 @@ async function recognizePdf(bytes: Uint8Array): Promise<{ pages: OcrPage[]; warn
         await page.render({ canvas, canvasContext: context, viewport, background: "#ffffff" })
           .promise;
         const recognized = await recognizeRaster(canvas, number, worker);
-        pages.push({ ...recognized, width: canvas.width, height: canvas.height });
+        tesseractPages.push({ ...recognized, width: canvas.width, height: canvas.height });
+        if (!paddle) {
+          try {
+            paddle = await createPaddleRunner();
+          } catch (error) {
+            warnings.push(
+              `The local PaddleOCR model could not initialize (${localEngineError(error)}); English Tesseract OCR was used.`,
+            );
+          }
+        }
+        if (paddle) {
+          try {
+            const secondary = await recognizeWithPaddle(canvas, number, paddle);
+            paddlePages.push({ ...secondary, width: canvas.width, height: canvas.height });
+          } catch (error) {
+            warnings.push(
+              `The second local OCR engine could not process PDF page ${number} (${localEngineError(error)}).`,
+            );
+          }
+        }
       } finally {
         canvas.width = 0;
         canvas.height = 0;
       }
     }
-    return { pages, warnings };
+    const results: OcrResult[] = [];
+    if (pdfPages.length) results.push({ engine: "streakbooks-local-pdfjs-text", pages: pdfPages });
+    if (tesseractPages.length)
+      results.push({ engine: "streakbooks-local-tesseract-eng", pages: tesseractPages });
+    if (paddlePages.length)
+      results.push({ engine: "streakbooks-local-paddleocr-ppocrv5", pages: paddlePages });
+    return { results, warnings };
   } finally {
+    await paddle?.dispose();
     await worker?.terminate();
     await document.destroy();
   }
 }
 
 /** Browser-only OCR and PDF parsing. Documents never go to a hosted OCR endpoint. */
-export async function recognizeDocumentLocally(input: LocalDocumentInput): Promise<OcrResult> {
+export async function recognizeDocumentLocally(input: LocalDocumentInput): Promise<OcrResult[]> {
   if (
     !(input.bytes instanceof Uint8Array) ||
     input.bytes.byteLength < 4 ||
@@ -208,15 +312,17 @@ export async function recognizeDocumentLocally(input: LocalDocumentInput): Promi
     if (new TextDecoder("ascii").decode(input.bytes.subarray(0, 5)) !== "%PDF-")
       throw new Error("The selected file is not a valid PDF.");
     const result = await recognizePdf(input.bytes);
-    return {
-      engine: "streakbooks-local-pdfjs-tesseract-eng",
-      pages: result.pages,
+    if (!result.results.length) throw new Error("No readable text was found in the PDF.");
+    return result.results.map((ocr) => ({
+      ...ocr,
       elapsedMs: Math.round(performance.now() - started),
-      warnings: result.warnings,
-    };
+      ...(result.warnings.length ? { warnings: result.warnings } : {}),
+    }));
   }
   if (!SUPPORTED_IMAGE_TYPES.has(mimeType)) throw new Error("Unsupported local capture format.");
   const worker = await createWorker("eng", 1, { ...localWorkerOptions(), logger: () => undefined });
+  let paddle: PaddleRunner | undefined;
+  const warnings: string[] = [];
   try {
     const arrayBuffer = input.bytes.buffer.slice(
       input.bytes.byteOffset,
@@ -235,12 +341,30 @@ export async function recognizeDocumentLocally(input: LocalDocumentInput): Promi
         context.fillStyle = "#ffffff";
         context.fillRect(0, 0, canvas.width, canvas.height);
         context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        const page = await recognizeRaster(canvas, 1, worker);
-        return {
+        const results: OcrResult[] = [];
+        const primary = await recognizeRaster(canvas, 1, worker);
+        results.push({
           engine: "streakbooks-local-tesseract-eng",
-          pages: [{ ...page, width: canvas.width, height: canvas.height }],
-          elapsedMs: Math.round(performance.now() - started),
-        };
+          pages: [{ ...primary, width: canvas.width, height: canvas.height }],
+        });
+        try {
+          paddle = await createPaddleRunner();
+          const secondary = await recognizeWithPaddle(canvas, 1, paddle);
+          results.push({
+            engine: "streakbooks-local-paddleocr-ppocrv5",
+            pages: [{ ...secondary, width: canvas.width, height: canvas.height }],
+          });
+        } catch (error) {
+          warnings.push(
+            `The second local OCR engine was unavailable (${localEngineError(error)}); English Tesseract OCR was used.`,
+          );
+        }
+        const elapsedMs = Math.round(performance.now() - started);
+        return results.map((ocr) => ({
+          ...ocr,
+          elapsedMs,
+          ...(warnings.length ? { warnings } : {}),
+        }));
       } finally {
         canvas.width = 0;
         canvas.height = 0;
@@ -249,6 +373,7 @@ export async function recognizeDocumentLocally(input: LocalDocumentInput): Promi
       bitmap.close();
     }
   } finally {
+    await paddle?.dispose();
     await worker.terminate();
   }
 }

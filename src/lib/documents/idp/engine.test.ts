@@ -96,6 +96,9 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     const result = consensusOcr([fixture, second]);
     expect(result.pages[0]?.lines.map((x) => x.text)).toContain("TAX INVOICE");
     expect(result.pages[0]?.lines[0]?.words?.[0]?.confidence).toBeGreaterThan(0.58);
+    expect(result.pages[0]?.lines[0]?.engineIds).toEqual(["fixture-text", "other-ocr"]);
+    const extracted = extractAccountingDocument([result]);
+    expect(extracted.kind.evidence[0]?.engineIds).toEqual(["fixture-text", "other-ocr"]);
   });
 
   it("matches suppliers by tenant-provided aliases and predicts GL with reasons", () => {

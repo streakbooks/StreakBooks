@@ -123,7 +123,8 @@ type StatementReconciliation = {
   supplierMatched: boolean;
   scanTruncated: boolean;
   lines: Array<{
-    status: "matched" | "probable_match" | "missing_in_books";
+    status:
+      "matched" | "probable_match" | "missing_in_books" | "amount_mismatch" | "ambiguous_match";
     confidence: number;
     statement: {
       date: string;
@@ -132,8 +133,9 @@ type StatementReconciliation = {
       totalMinor: number;
       currency: string;
     };
-    bill: {
+    record: {
       id: string;
+      entryKind: "bill" | "credit_note" | "payment";
       reference: string | null;
       date: string;
       totalMinor: number;
@@ -143,6 +145,7 @@ type StatementReconciliation = {
   }>;
   notOnStatement: Array<{
     id: string;
+    entryKind: "bill" | "credit_note" | "payment";
     reference: string | null;
     date: string;
     totalMinor: number;
@@ -150,6 +153,18 @@ type StatementReconciliation = {
     status: string;
   }>;
 };
+
+function supplierRecordPath(kind: "bill" | "credit_note" | "payment", id: string): string {
+  if (kind === "credit_note") return `/purchases/credit-notes/${id}`;
+  if (kind === "payment") return `/purchases/payments/${id}`;
+  return `/purchases/bills/${id}`;
+}
+
+function supplierRecordLabel(kind: "bill" | "credit_note" | "payment"): string {
+  if (kind === "credit_note") return "Credit note";
+  if (kind === "payment") return "Payment";
+  return "Bill";
+}
 
 function formatMinorCurrency(minor: number, currency: string): string {
   const formatter = new Intl.NumberFormat(undefined, { style: "currency", currency });
@@ -636,8 +651,8 @@ export function DocumentOcrPanel({
               >
                 <h5 className="text-sm font-semibold">Supplier statement reconciliation</h5>
                 <p className="text-xs text-muted-foreground">
-                  Compare extracted statement rows with this supplier’s bills. Results are advisory
-                  and do not change accounting records.
+                  Compare extracted statement rows with this supplier’s bills, credit notes and
+                  posted payments. Results are advisory and do not change accounting records.
                 </p>
                 {result.statementReconciliationWarning ? (
                   <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
@@ -647,8 +662,8 @@ export function DocumentOcrPanel({
                   <>
                     {result.statementReconciliation.scanTruncated ? (
                       <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
-                        The bill scan reached its record limit. Review the complete supplier ledger
-                        before relying on this comparison.
+                        The supplier record scan reached its limit. Review the complete supplier
+                        ledger before relying on this comparison.
                       </p>
                     ) : null}
                     <p className="text-xs">
@@ -669,8 +684,20 @@ export function DocumentOcrPanel({
                           (line) => line.status === "missing_in_books",
                         ).length
                       }{" "}
-                      not found in bills · {result.statementReconciliation.notOnStatement.length}{" "}
-                      bills absent from statement
+                      not found ·{" "}
+                      {
+                        result.statementReconciliation.lines.filter(
+                          (line) => line.status === "amount_mismatch",
+                        ).length
+                      }{" "}
+                      amount mismatch ·{" "}
+                      {
+                        result.statementReconciliation.lines.filter(
+                          (line) => line.status === "ambiguous_match",
+                        ).length
+                      }{" "}
+                      ambiguous · {result.statementReconciliation.notOnStatement.length} records
+                      absent from statement
                     </p>
                     <ul className="space-y-2">
                       {result.statementReconciliation.lines.map((line, index) => (
@@ -687,22 +714,34 @@ export function DocumentOcrPanel({
                               line.statement.currency,
                             )}
                           </span>
-                          {line.bill ? (
-                            <p className="mt-1">
-                              {line.status === "matched" ? "Matched" : "Probable match"} (
-                              {Math.round(line.confidence * 100)}%):{" "}
+                          {line.record ? (
+                            <p
+                              className={`mt-1 ${line.status === "amount_mismatch" ? "text-amber-700 dark:text-amber-400" : ""}`}
+                            >
+                              {line.status === "amount_mismatch"
+                                ? "Reference found, amount differs"
+                                : line.status === "matched"
+                                  ? "Matched"
+                                  : "Probable match"}{" "}
+                              ({Math.round(line.confidence * 100)}%):{" "}
                               <a
                                 className="underline underline-offset-2"
-                                href={`/purchases/bills/${line.bill.id}`}
+                                href={supplierRecordPath(line.record.entryKind, line.record.id)}
                                 target="_blank"
                                 rel="noreferrer"
                               >
-                                Bill {line.bill.reference ?? line.bill.id.slice(0, 8)}
+                                {supplierRecordLabel(line.record.entryKind)}{" "}
+                                {line.record.reference ?? line.record.id.slice(0, 8)}
                               </a>
+                              {line.status === "amount_mismatch"
+                                ? ` · books ${line.record.currency} ${formatMinorCurrency(line.record.totalMinor, line.record.currency)}`
+                                : null}
                             </p>
                           ) : (
                             <p className="mt-1 text-amber-700 dark:text-amber-400">
-                              No corresponding bill found; check reference, amount, and date.
+                              {line.status === "ambiguous_match"
+                                ? "Multiple supplier records fit this reference and amount; review them manually."
+                                : "No corresponding supplier record found; check reference, amount, and date."}
                             </p>
                           )}
                         </li>
@@ -710,18 +749,21 @@ export function DocumentOcrPanel({
                     </ul>
                     {result.statementReconciliation.notOnStatement.length ? (
                       <div className="space-y-1 border-t pt-2">
-                        <p className="text-xs font-medium">Bills not listed on this statement</p>
-                        {result.statementReconciliation.notOnStatement.map((bill) => (
-                          <p key={bill.id} className="text-xs">
+                        <p className="text-xs font-medium">
+                          Supplier records not listed on this statement
+                        </p>
+                        {result.statementReconciliation.notOnStatement.map((record) => (
+                          <p key={`${record.entryKind}:${record.id}`} className="text-xs">
                             <a
                               className="underline underline-offset-2"
-                              href={`/purchases/bills/${bill.id}`}
+                              href={supplierRecordPath(record.entryKind, record.id)}
                               target="_blank"
                               rel="noreferrer"
                             >
-                              {bill.reference ?? `Bill ${bill.id.slice(0, 8)}`}
+                              {record.reference ??
+                                `${supplierRecordLabel(record.entryKind)} ${record.id.slice(0, 8)}`}
                             </a>
-                            {` · ${bill.date} · ${bill.currency} ${formatMinorCurrency(bill.totalMinor, bill.currency)}`}
+                            {` · ${record.date} · ${record.currency} ${formatMinorCurrency(record.totalMinor, record.currency)}`}
                           </p>
                         ))}
                       </div>

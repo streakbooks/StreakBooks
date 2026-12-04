@@ -1300,6 +1300,7 @@ export function reconcileSupplierStatement<
     totalMinor?: number;
     currency?: string;
     date?: string;
+    entryKind?: "bill" | "credit_note" | "payment" | "unknown";
   },
   TPayable extends {
     reference?: string;
@@ -1307,6 +1308,7 @@ export function reconcileSupplierStatement<
     totalMinor?: number;
     currency?: string;
     date?: string;
+    entryKind?: "bill" | "credit_note" | "payment";
   },
 >(input: { statement: TStatement[]; payables: TPayable[]; supplierId: string }) {
   const candidates = input.payables.filter((p) => p.supplierId === input.supplierId);
@@ -1314,25 +1316,41 @@ export function reconcileSupplierStatement<
   const lines = input.statement.map((line) => {
     const ranked = candidates
       .map((payable, index) => {
-        const score =
-          (line.reference && payable.reference && norm(line.reference) === norm(payable.reference)
-            ? 0.65
-            : 0) +
-          (line.totalMinor !== undefined &&
+        if (line.entryKind && line.entryKind !== "unknown" && line.entryKind !== payable.entryKind)
+          return { payable, index, score: 0, referenceMatches: false, amountMatches: false };
+        const referenceMatches = Boolean(
+          line.reference && payable.reference && norm(line.reference) === norm(payable.reference),
+        );
+        const amountMatches = Boolean(
+          line.totalMinor !== undefined &&
           payable.totalMinor === line.totalMinor &&
-          line.currency === payable.currency
-            ? 0.25
-            : 0) +
+          line.currency === payable.currency,
+        );
+        const score =
+          (referenceMatches ? 0.65 : 0) +
+          (amountMatches ? 0.25 : 0) +
           (line.date && payable.date === line.date ? 0.1 : 0);
-        return { payable, index, score };
+        return { payable, index, score, referenceMatches, amountMatches };
       })
       .filter((x) => !used.has(x.index))
       .sort((a, b) => b.score - a.score);
     const best = ranked[0];
     if (best && best.score >= 0.65) {
       used.add(best.index);
+      const tied = ranked[1] && best.score - ranked[1].score < 0.05;
+      if (tied)
+        return {
+          status: "ambiguous_match" as const,
+          statement: line,
+          confidence: best.score,
+        };
       return {
-        status: best.score >= 0.9 ? ("matched" as const) : ("probable_match" as const),
+        status:
+          !best.amountMatches && best.referenceMatches
+            ? ("amount_mismatch" as const)
+            : best.score >= 0.9
+              ? ("matched" as const)
+              : ("probable_match" as const),
         statement: line,
         payable: best.payable,
         confidence: best.score,
@@ -1340,11 +1358,17 @@ export function reconcileSupplierStatement<
     }
     return { status: "missing_in_books" as const, statement: line, confidence: 0 };
   });
-  const statementKeys = new Set(
-    input.statement.map((x) => (x.reference ? norm(x.reference) : "")).filter(Boolean),
-  );
   const notOnStatement = candidates.filter(
-    (x) => x.reference && !statementKeys.has(norm(x.reference)),
+    (candidate) =>
+      candidate.reference &&
+      !input.statement.some(
+        (line) =>
+          line.reference &&
+          norm(line.reference) === norm(candidate.reference!) &&
+          (!line.entryKind ||
+            line.entryKind === "unknown" ||
+            line.entryKind === candidate.entryKind),
+      ),
   );
   return {
     lines,

@@ -124,6 +124,25 @@ describe("Files OCR secure provider", () => {
         status: "succeeded",
         analyzeResult: {
           content: "PRIVATE RAW DOCUMENT TEXT SHOULD NOT LEAVE SERVER",
+          pages: [
+            {
+              pageNumber: 1,
+              width: 8.5,
+              height: 11,
+              lines: [
+                { content: "TAX INVOICE", confidence: 0.99, polygon: [0, 0, 4, 0, 4, 1, 0, 1] },
+                {
+                  content: "Supplier: Harbor Supply",
+                  confidence: 0.91,
+                  polygon: [0, 1, 4, 1, 4, 2, 0, 2],
+                },
+                { content: "Invoice No: INV-9", confidence: 0.95 },
+                { content: "Invoice Date: 2026-12-01", confidence: 0.93 },
+                { content: "Currency: USD", confidence: 0.98 },
+                { content: "Total due: $10.00", confidence: 0.92 },
+              ],
+            },
+          ],
           documents: [
             {
               fields: {
@@ -139,7 +158,21 @@ describe("Files OCR secure provider", () => {
     expect(result).toMatchObject({
       status: "completed",
       suggestions: { supplierName: "Vendor", totalMinor: 1000 },
+      accountingExtraction: {
+        kind: { value: "bill" },
+        supplier: { value: "Harbor Supply" },
+        reference: { value: "INV-9" },
+        issueDate: { value: "2026-12-01" },
+        total: { value: { minor: 1000, currency: "USD" } },
+      },
     });
+    if (result.status !== "completed") throw new Error("expected a completed OCR result");
+    expect(result.accountingExtraction.total?.evidence[0]).toMatchObject({
+      page: 1,
+      text: "Total due: $10.00",
+      engineIds: ["azure-document-intelligence"],
+    });
+    expect(result.accountingExtraction.supplier?.evidence[0]?.region?.polygon).toHaveLength(4);
     expect(JSON.stringify(result)).not.toContain("PRIVATE RAW DOCUMENT TEXT");
     const waiting = async () => Response.json({ status: "running" });
     expect(await checkAzureInvoiceOcr(cfg, resultId, waiting as typeof fetch)).toEqual({

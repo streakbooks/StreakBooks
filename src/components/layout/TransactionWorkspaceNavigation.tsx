@@ -10,22 +10,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { navItems } from "@/lib/nav";
+import { GLOBAL_NAV_MENUS, navItems } from "@/lib/nav";
 import { activeNavItem } from "@/lib/nav-active";
+import { useCan } from "@/hooks/use-can";
 
-const modules = [
-  { label: "Home", to: "/" },
-  { label: "Banking", to: "/banking" },
-  { label: "Sales", to: "/sales" },
-  { label: "Purchases", to: "/purchases" },
-  { label: "Accounting", to: "/accounting" },
-  { label: "Reports", to: "/reports" },
-] as const;
+const TRANSACTION_MENU_IDS = ["home", "banking", "sales", "purchases", "accounting", "reporting"];
 
 /** Shared transaction-mode navigation, also used by route-level browser fixtures. */
 export function TransactionWorkspaceNavigation() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { can } = useCan();
   const current = activeNavItem(pathname)?.label ?? "Workspaces";
+  const modules = GLOBAL_NAV_MENUS.filter(
+    (menu) => TRANSACTION_MENU_IDS.includes(menu.id) && (!menu.permission || can(menu.permission)),
+  ).map((menu) => ({ label: menu.label, to: menu.entries[0]?.to ?? "/" }));
 
   return (
     <>

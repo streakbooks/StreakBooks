@@ -121,9 +121,11 @@ import { Route as AuthenticatedProductsServicesNewRouteImport } from './routes/_
 import { Route as AuthenticatedPropertyManagementIndexRouteImport } from './routes/_authenticated/property-management/index'
 import { Route as AuthenticatedPropertyManagementSectionRouteImport } from './routes/_authenticated/property-management/$section'
 import { Route as AuthenticatedPurchasesIndexRouteImport } from './routes/_authenticated/purchases/index'
+import { Route as AuthenticatedPurchasesAgreementsRouteImport } from './routes/_authenticated/purchases/agreements'
 import { Route as AuthenticatedPurchasesEmployeeExpensesRouteImport } from './routes/_authenticated/purchases/employee-expenses'
 import { Route as AuthenticatedPurchasesPortalInboxRouteImport } from './routes/_authenticated/purchases/portal-inbox'
 import { Route as AuthenticatedPurchasesRequisitionsRouteImport } from './routes/_authenticated/purchases/requisitions'
+import { Route as AuthenticatedPurchasesRfqsRouteImport } from './routes/_authenticated/purchases/rfqs'
 import { Route as AuthenticatedPurchasesSettingsRouteImport } from './routes/_authenticated/purchases/settings'
 import { Route as AuthenticatedPurchasesStatementsRouteImport } from './routes/_authenticated/purchases/statements'
 import { Route as AuthenticatedPurchasesSuppliersRouteImport } from './routes/_authenticated/purchases/suppliers'
@@ -875,6 +877,12 @@ const AuthenticatedPurchasesIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedPurchasesRouteRoute,
   } as any)
+const AuthenticatedPurchasesAgreementsRoute =
+  AuthenticatedPurchasesAgreementsRouteImport.update({
+    id: '/agreements',
+    path: '/agreements',
+    getParentRoute: () => AuthenticatedPurchasesRouteRoute,
+  } as any)
 const AuthenticatedPurchasesEmployeeExpensesRoute =
   AuthenticatedPurchasesEmployeeExpensesRouteImport.update({
     id: '/employee-expenses',
@@ -891,6 +899,12 @@ const AuthenticatedPurchasesRequisitionsRoute =
   AuthenticatedPurchasesRequisitionsRouteImport.update({
     id: '/requisitions',
     path: '/requisitions',
+    getParentRoute: () => AuthenticatedPurchasesRouteRoute,
+  } as any)
+const AuthenticatedPurchasesRfqsRoute =
+  AuthenticatedPurchasesRfqsRouteImport.update({
+    id: '/rfqs',
+    path: '/rfqs',
     getParentRoute: () => AuthenticatedPurchasesRouteRoute,
   } as any)
 const AuthenticatedPurchasesSettingsRoute =
@@ -1669,9 +1683,11 @@ export interface FileRoutesByFullPath {
   '/pos/registers': typeof AuthenticatedPosRegistersRoute
   '/products-services/new': typeof AuthenticatedProductsServicesNewRoute
   '/property-management/$section': typeof AuthenticatedPropertyManagementSectionRoute
+  '/purchases/agreements': typeof AuthenticatedPurchasesAgreementsRoute
   '/purchases/employee-expenses': typeof AuthenticatedPurchasesEmployeeExpensesRoute
   '/purchases/portal-inbox': typeof AuthenticatedPurchasesPortalInboxRoute
   '/purchases/requisitions': typeof AuthenticatedPurchasesRequisitionsRouteWithChildren
+  '/purchases/rfqs': typeof AuthenticatedPurchasesRfqsRoute
   '/purchases/settings': typeof AuthenticatedPurchasesSettingsRoute
   '/purchases/statements': typeof AuthenticatedPurchasesStatementsRoute
   '/purchases/suppliers': typeof AuthenticatedPurchasesSuppliersRoute
@@ -1894,9 +1910,11 @@ export interface FileRoutesByTo {
   '/pos/registers': typeof AuthenticatedPosRegistersRoute
   '/products-services/new': typeof AuthenticatedProductsServicesNewRoute
   '/property-management/$section': typeof AuthenticatedPropertyManagementSectionRoute
+  '/purchases/agreements': typeof AuthenticatedPurchasesAgreementsRoute
   '/purchases/employee-expenses': typeof AuthenticatedPurchasesEmployeeExpensesRoute
   '/purchases/portal-inbox': typeof AuthenticatedPurchasesPortalInboxRoute
   '/purchases/requisitions': typeof AuthenticatedPurchasesRequisitionsRouteWithChildren
+  '/purchases/rfqs': typeof AuthenticatedPurchasesRfqsRoute
   '/purchases/settings': typeof AuthenticatedPurchasesSettingsRoute
   '/purchases/statements': typeof AuthenticatedPurchasesStatementsRoute
   '/purchases/suppliers': typeof AuthenticatedPurchasesSuppliersRoute
@@ -2126,9 +2144,11 @@ export interface FileRoutesById {
   '/_authenticated/pos/registers': typeof AuthenticatedPosRegistersRoute
   '/_authenticated/products-services/new': typeof AuthenticatedProductsServicesNewRoute
   '/_authenticated/property-management/$section': typeof AuthenticatedPropertyManagementSectionRoute
+  '/_authenticated/purchases/agreements': typeof AuthenticatedPurchasesAgreementsRoute
   '/_authenticated/purchases/employee-expenses': typeof AuthenticatedPurchasesEmployeeExpensesRoute
   '/_authenticated/purchases/portal-inbox': typeof AuthenticatedPurchasesPortalInboxRoute
   '/_authenticated/purchases/requisitions': typeof AuthenticatedPurchasesRequisitionsRouteWithChildren
+  '/_authenticated/purchases/rfqs': typeof AuthenticatedPurchasesRfqsRoute
   '/_authenticated/purchases/settings': typeof AuthenticatedPurchasesSettingsRoute
   '/_authenticated/purchases/statements': typeof AuthenticatedPurchasesStatementsRoute
   '/_authenticated/purchases/suppliers': typeof AuthenticatedPurchasesSuppliersRoute
@@ -2361,9 +2381,11 @@ export interface FileRouteTypes {
     | '/pos/registers'
     | '/products-services/new'
     | '/property-management/$section'
+    | '/purchases/agreements'
     | '/purchases/employee-expenses'
     | '/purchases/portal-inbox'
     | '/purchases/requisitions'
+    | '/purchases/rfqs'
     | '/purchases/settings'
     | '/purchases/statements'
     | '/purchases/suppliers'
@@ -2586,9 +2608,11 @@ export interface FileRouteTypes {
     | '/pos/registers'
     | '/products-services/new'
     | '/property-management/$section'
+    | '/purchases/agreements'
     | '/purchases/employee-expenses'
     | '/purchases/portal-inbox'
     | '/purchases/requisitions'
+    | '/purchases/rfqs'
     | '/purchases/settings'
     | '/purchases/statements'
     | '/purchases/suppliers'
@@ -2817,9 +2841,11 @@ export interface FileRouteTypes {
     | '/_authenticated/pos/registers'
     | '/_authenticated/products-services/new'
     | '/_authenticated/property-management/$section'
+    | '/_authenticated/purchases/agreements'
     | '/_authenticated/purchases/employee-expenses'
     | '/_authenticated/purchases/portal-inbox'
     | '/_authenticated/purchases/requisitions'
+    | '/_authenticated/purchases/rfqs'
     | '/_authenticated/purchases/settings'
     | '/_authenticated/purchases/statements'
     | '/_authenticated/purchases/suppliers'
@@ -3768,6 +3794,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPurchasesIndexRouteImport
       parentRoute: typeof AuthenticatedPurchasesRouteRoute
     }
+    '/_authenticated/purchases/agreements': {
+      id: '/_authenticated/purchases/agreements'
+      path: '/agreements'
+      fullPath: '/purchases/agreements'
+      preLoaderRoute: typeof AuthenticatedPurchasesAgreementsRouteImport
+      parentRoute: typeof AuthenticatedPurchasesRouteRoute
+    }
     '/_authenticated/purchases/employee-expenses': {
       id: '/_authenticated/purchases/employee-expenses'
       path: '/employee-expenses'
@@ -3787,6 +3820,13 @@ declare module '@tanstack/react-router' {
       path: '/requisitions'
       fullPath: '/purchases/requisitions'
       preLoaderRoute: typeof AuthenticatedPurchasesRequisitionsRouteImport
+      parentRoute: typeof AuthenticatedPurchasesRouteRoute
+    }
+    '/_authenticated/purchases/rfqs': {
+      id: '/_authenticated/purchases/rfqs'
+      path: '/rfqs'
+      fullPath: '/purchases/rfqs'
+      preLoaderRoute: typeof AuthenticatedPurchasesRfqsRouteImport
       parentRoute: typeof AuthenticatedPurchasesRouteRoute
     }
     '/_authenticated/purchases/settings': {
@@ -4744,9 +4784,11 @@ const AuthenticatedPurchasesBillsBillIdRouteWithChildren =
   )
 
 interface AuthenticatedPurchasesRouteRouteChildren {
+  AuthenticatedPurchasesAgreementsRoute: typeof AuthenticatedPurchasesAgreementsRoute
   AuthenticatedPurchasesEmployeeExpensesRoute: typeof AuthenticatedPurchasesEmployeeExpensesRoute
   AuthenticatedPurchasesPortalInboxRoute: typeof AuthenticatedPurchasesPortalInboxRoute
   AuthenticatedPurchasesRequisitionsRoute: typeof AuthenticatedPurchasesRequisitionsRouteWithChildren
+  AuthenticatedPurchasesRfqsRoute: typeof AuthenticatedPurchasesRfqsRoute
   AuthenticatedPurchasesSettingsRoute: typeof AuthenticatedPurchasesSettingsRoute
   AuthenticatedPurchasesStatementsRoute: typeof AuthenticatedPurchasesStatementsRoute
   AuthenticatedPurchasesSuppliersRoute: typeof AuthenticatedPurchasesSuppliersRoute
@@ -4777,12 +4819,15 @@ interface AuthenticatedPurchasesRouteRouteChildren {
 
 const AuthenticatedPurchasesRouteRouteChildren: AuthenticatedPurchasesRouteRouteChildren =
   {
+    AuthenticatedPurchasesAgreementsRoute:
+      AuthenticatedPurchasesAgreementsRoute,
     AuthenticatedPurchasesEmployeeExpensesRoute:
       AuthenticatedPurchasesEmployeeExpensesRoute,
     AuthenticatedPurchasesPortalInboxRoute:
       AuthenticatedPurchasesPortalInboxRoute,
     AuthenticatedPurchasesRequisitionsRoute:
       AuthenticatedPurchasesRequisitionsRouteWithChildren,
+    AuthenticatedPurchasesRfqsRoute: AuthenticatedPurchasesRfqsRoute,
     AuthenticatedPurchasesSettingsRoute: AuthenticatedPurchasesSettingsRoute,
     AuthenticatedPurchasesStatementsRoute:
       AuthenticatedPurchasesStatementsRoute,

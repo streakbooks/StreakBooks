@@ -5,6 +5,8 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { parseAzureInvoiceSuggestions } from "@/lib/documents/ocr-model";
+import { extractAccountingDocument } from "@/lib/documents/idp/engine";
+import type { InvoiceExtraction, OcrResult, Point } from "@/lib/documents/idp/types";
 
 const VERSION = "2024-11-30";
 const MODEL = "prebuilt-invoice";
@@ -154,6 +156,63 @@ export function verifyOcrJob(
   return parsed as OcrJobClaims;
 }
 
+type AzureLayoutPayload = {
+  analyzeResult?: {
+    pages?: Array<{
+      pageNumber?: number;
+      width?: number;
+      height?: number;
+      lines?: Array<{ content?: string; confidence?: number; polygon?: number[] }>;
+    }>;
+  };
+};
+
+/** Convert provider layout to the stable internal evidence contract before extraction. */
+function azureOcrEvidence(input: unknown): OcrResult {
+  const payload = input && typeof input === "object" ? (input as AzureLayoutPayload) : {};
+  return {
+    engine: "azure-document-intelligence",
+    pages: (payload.analyzeResult?.pages ?? []).map((page, pageIndex) => ({
+      page:
+        Number.isSafeInteger(page.pageNumber) && page.pageNumber! > 0
+          ? page.pageNumber!
+          : pageIndex + 1,
+      ...(typeof page.width === "number" ? { width: page.width } : {}),
+      ...(typeof page.height === "number" ? { height: page.height } : {}),
+      lines: (page.lines ?? []).flatMap((line) => {
+        const text = typeof line.content === "string" ? line.content.trim().slice(0, 1000) : "";
+        if (!text) return [];
+        const polygon = line.polygon;
+        const points: Point[] = [];
+        if (polygon && polygon.length >= 8 && polygon.length % 2 === 0) {
+          for (let index = 0; index < polygon.length; index += 2) {
+            const x = polygon[index];
+            const y = polygon[index + 1];
+            if (
+              typeof x === "number" &&
+              Number.isFinite(x) &&
+              typeof y === "number" &&
+              Number.isFinite(y)
+            )
+              points.push({ x, y });
+          }
+        }
+        const confidence =
+          typeof line.confidence === "number" && Number.isFinite(line.confidence)
+            ? Math.max(0, Math.min(1, line.confidence))
+            : undefined;
+        return [
+          {
+            text,
+            ...(points.length >= 4 ? { region: { page: pageIndex + 1, polygon: points } } : {}),
+            ...(confidence === undefined ? {} : { words: [{ text, confidence }] }),
+          },
+        ];
+      }),
+    })),
+  };
+}
+
 export async function checkAzureInvoiceOcr(
   config: Extract<OcrConfig, { configured: true }>,
   resultId: string,
@@ -166,6 +225,7 @@ export async function checkAzureInvoiceOcr(
       suggestions: ReturnType<typeof parseAzureInvoiceSuggestions>["suggestions"];
       confidence: Record<string, number>;
       warnings: string[];
+      accountingExtraction: InvoiceExtraction;
     }
 > {
   const response = await fetchImpl(resultUrl(config, resultId), {
@@ -208,7 +268,9 @@ export async function checkAzureInvoiceOcr(
   if (status !== "succeeded") throw new Error("Unknown OCR provider status.");
   try {
     const result = parseAzureInvoiceSuggestions(payload);
-    return { status: "completed", ...result };
+    const evidence = azureOcrEvidence(payload);
+    const accountingExtraction = extractAccountingDocument([evidence]);
+    return { status: "completed", ...result, accountingExtraction };
   } catch {
     return {
       status: "failed",

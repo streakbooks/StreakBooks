@@ -1,0 +1,269 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyCorrection,
+  consensusOcr,
+  detectFraudSignals,
+  extractAccountingDocument,
+  extractStatementLines,
+  findDuplicates,
+  matchPurchaseOrder,
+  matchSupplier,
+  predictAccounts,
+  reconcileSupplierStatement,
+  runOcrEnsemble,
+} from "./engine";
+import { applyIdpRules } from "./rules";
+import { benchmarkIdp } from "./benchmark";
+import type { OcrEngine, OcrResult, SupplierProfile } from "./types";
+
+const profile: SupplierProfile = {
+  supplierId: "supplier-1",
+  displayName: "Harbor Supply Ltd",
+  aliases: ["Harbor Supply", "Harbor Supplies"],
+  currency: "USD",
+  glHistory: [
+    { accountId: "expense-1", description: "office paper and ink", acceptedCount: 4 },
+    { accountId: "expense-2", description: "shipping freight", acceptedCount: 1 },
+  ],
+};
+const fixture: OcrResult = {
+  engine: "fixture-text",
+  elapsedMs: 8,
+  pages: [
+    {
+      page: 1,
+      lines: [
+        { text: "TAX INVOICE" },
+        { text: "Supplier: Harbor Supply" },
+        { text: "Invoice No: HS-2026-91" },
+        { text: "Invoice Date: 2026-11-12" },
+        { text: "Due Date: 2026-12-12" },
+        { text: "Currency: USD" },
+        { text: "Description        Qty        Unit Price        Amount" },
+        { text: "Office paper       2          $12.00            $24.00" },
+        { text: "Subtotal: $24.00" },
+        { text: "GST 10%: $2.40" },
+        { text: "Tax total: $2.40" },
+        { text: "Total due: $26.40" },
+      ],
+    },
+  ],
+};
+
+describe("StreakBooks provider-neutral IDP accounting engine", () => {
+  it("extracts invoice fields with provenance, lines, tax and arithmetic exceptions", () => {
+    const result = extractAccountingDocument([fixture], [profile]);
+    expect(result.kind.value).toBe("bill");
+    expect(result.supplier?.value).toBe("Harbor Supply Ltd");
+    expect(result.reference?.value).toBe("HS-2026-91");
+    expect(result.issueDate?.value).toBe("2026-11-12");
+    expect(result.total?.value).toEqual({ minor: 2640, currency: "USD" });
+    expect(result.taxRates.map((x) => x.value)).toContain(10);
+    expect(result.lineItems.length).toBeGreaterThan(0);
+    expect(result.lineItems[0]?.unitPrice?.value).toEqual({ minor: 1200, currency: "USD" });
+    expect(result.total?.evidence[0]?.page).toBe(1);
+    expect(result.exceptions.map((x) => x.code)).not.toContain("totals_do_not_balance");
+  });
+
+  it("runs engines concurrently, isolates a failed engine, and rejects empty/all-failed configurations", async () => {
+    const good: OcrEngine = { id: "local-tesseract", version: "1", recognize: async () => fixture };
+    const bad: OcrEngine = {
+      id: "local-paddle",
+      version: "1",
+      recognize: async () => {
+        throw new Error("offline");
+      },
+    };
+    expect(
+      await runOcrEnsemble([good, bad], {
+        bytes: new Uint8Array([1]),
+        mimeType: "application/pdf",
+      }),
+    ).toEqual([fixture]);
+    await expect(
+      runOcrEnsemble([], { bytes: new Uint8Array(), mimeType: "application/pdf" }),
+    ).rejects.toThrow("at least one");
+    await expect(
+      runOcrEnsemble([bad], { bytes: new Uint8Array([1]), mimeType: "application/pdf" }),
+    ).rejects.toThrow("All configured");
+  });
+
+  it("uses independent OCR agreement for line confidence without losing original text", () => {
+    const second: OcrResult = { ...fixture, engine: "other-ocr" };
+    const result = consensusOcr([fixture, second]);
+    expect(result.pages[0]?.lines.map((x) => x.text)).toContain("TAX INVOICE");
+    expect(result.pages[0]?.lines[0]?.words?.[0]?.confidence).toBeGreaterThan(0.58);
+  });
+
+  it("matches suppliers by tenant-provided aliases and predicts GL with reasons", () => {
+    expect(matchSupplier("Harbor Supplies", [profile])[0]?.profile.supplierId).toBe("supplier-1");
+    const prediction = predictAccounts(profile, "office paper", [
+      { id: "expense-1", label: "Office supplies" },
+      { id: "expense-2", label: "Freight" },
+    ]);
+    expect(prediction[0]?.accountId).toBe("expense-1");
+    expect(prediction[0]?.reasons.length).toBeGreaterThan(0);
+  });
+
+  it("learns corrected values only inside the company and detects cross-module duplicates", () => {
+    const state = applyCorrection<{
+      companyId: string;
+      supplierId: string;
+      field: string;
+      value: string;
+      acceptedCount: number;
+    }>([], {
+      companyId: "a",
+      supplierId: "s",
+      field: "gl",
+      value: "office",
+    });
+    expect(
+      applyCorrection(state, { companyId: "a", supplierId: "s", field: "gl", value: "office" })[0]
+        ?.acceptedCount,
+    ).toBe(2);
+    expect(
+      applyCorrection(state, { companyId: "b", supplierId: "s", field: "gl", value: "office" }),
+    ).toHaveLength(2);
+    expect(
+      findDuplicates(
+        {
+          documentId: "new",
+          supplierId: "s",
+          reference: "INV-1",
+          totalMinor: 5000,
+          currency: "USD",
+          date: "2026-01-01",
+        },
+        [
+          {
+            documentId: "sales",
+            supplierId: "s",
+            reference: "INV-1",
+            totalMinor: 5000,
+            currency: "USD",
+            date: "2026-01-01",
+          },
+        ],
+      )[0]?.reasons,
+    ).toContain("supplier_reference");
+  });
+
+  it("detects fraud signals, performs two and three-way matching, and reconciles statements", () => {
+    expect(
+      detectFraudSignals(
+        {
+          supplierId: "s",
+          reference: "INV-1",
+          totalMinor: 500,
+          currency: "USD",
+          bankAccountChanged: true,
+        },
+        [
+          {
+            documentId: "old",
+            supplierId: "s",
+            reference: "INV-1",
+            totalMinor: 500,
+            currency: "USD",
+          },
+        ],
+      ).map((x) => x.code),
+    ).toEqual(expect.arrayContaining(["supplier_bank_detail_change", "possible_duplicate"]));
+    const line = { key: "paper", quantity: 2, unitPriceMinor: 1200, currency: "USD" };
+    expect(matchPurchaseOrder({ invoice: [line], order: [line] }).matched).toBe(true);
+    expect(
+      matchPurchaseOrder({ invoice: [line], order: [line], receipts: [{ ...line, quantity: 1 }] })
+        .matched,
+    ).toBe(false);
+    const reconciliation = reconcileSupplierStatement({
+      supplierId: "s",
+      statement: [{ reference: "B-1", totalMinor: 100, currency: "USD" }],
+      payables: [
+        { supplierId: "s", reference: "B-1", totalMinor: 100, currency: "USD" },
+        { supplierId: "s", reference: "B-2", totalMinor: 200, currency: "USD" },
+      ],
+    });
+    expect(reconciliation.lines[0]?.status).toBe("matched");
+    expect(reconciliation.notOnStatement).toHaveLength(1);
+  });
+
+  it("applies bounded custom rules without executing caller-supplied code", () => {
+    const extraction = extractAccountingDocument([fixture], [profile]);
+    const result = applyIdpRules(extraction, [
+      {
+        id: "harbor-expense",
+        name: "Harbor coding suggestion",
+        enabled: true,
+        when: { field: "supplier", operator: "contains", value: "Harbor" },
+        then: { action: "suggest_gl", value: "expense-1" },
+      },
+    ]);
+    expect(result.glAccountId).toBe("expense-1");
+    expect(result.appliedRuleIds).toEqual(["harbor-expense"]);
+  });
+
+  it("reports field accuracy, line recall, failures and latency over a supplied gold corpus", () => {
+    const report = benchmarkIdp(
+      [
+        {
+          id: "fixture-1",
+          ocr: [fixture],
+          expected: {
+            kind: "bill",
+            supplier: "Harbor Supply Ltd",
+            reference: "HS-2026-91",
+            issueDate: "2026-11-12",
+            currency: "USD",
+            totalMinor: 2640,
+            lineItems: ["Office paper"],
+          },
+        },
+      ],
+      [profile],
+      (() => {
+        let t = 0;
+        return () => (t += 2);
+      })(),
+    );
+    expect(report).toMatchObject({
+      caseCount: 1,
+      completed: 1,
+      failed: 0,
+      fieldCount: 6,
+      fieldCorrect: 6,
+      fieldAccuracy: 1,
+      lineItemRecall: 1,
+      lineItemPrecision: 1,
+      latencyMs: { p50: 2, p95: 2, max: 2 },
+    });
+  });
+
+  it("extracts statement row dates, descriptions, signed amounts, balances and evidence", () => {
+    const rows = extractStatementLines(
+      [
+        {
+          engine: "statement-fixture",
+          pages: [
+            {
+              page: 2,
+              lines: [
+                { text: "2026-11-01   Office supplies   -$20.00   $180.00" },
+                { text: "Opening balance   $200.00" },
+              ],
+            },
+          ],
+        },
+      ],
+      "USD",
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      date: { value: "2026-11-01" },
+      description: { value: "Office supplies" },
+      debit: { value: { minor: 2000, currency: "USD" } },
+      balance: { value: { minor: 18000, currency: "USD" } },
+    });
+    expect(rows[0]?.date.evidence[0]?.page).toBe(2);
+  });
+});

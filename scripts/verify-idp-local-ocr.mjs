@@ -41,7 +41,12 @@ try {
   if (!address || typeof address === "string")
     throw new Error("Vite did not expose a local test URL.");
   const url = `http://127.0.0.1:${address.port}`;
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({
+    headless: true,
+    ...(process.env.IDP_TEST_CHROMIUM_PATH
+      ? { executablePath: process.env.IDP_TEST_CHROMIUM_PATH }
+      : {}),
+  });
   const page = await browser.newPage();
   const workerErrors = [];
   const remoteRequests = [];

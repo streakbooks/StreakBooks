@@ -68,6 +68,28 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     expect(result.exceptions.map((x) => x.code)).not.toContain("totals_do_not_balance");
   });
 
+  it("recognizes global ISO currency precision and abstains on ambiguous symbols", () => {
+    const extractTotal = (text: string) =>
+      extractAccountingDocument([
+        { engine: "currency-fixture", pages: [{ page: 1, lines: [{ text }] }] },
+      ]);
+
+    expect(extractTotal("Currency: CLF\nTotal due: CLF 1.2345").total?.value).toEqual({
+      minor: 12345,
+      currency: "CLF",
+    });
+    expect(extractTotal("Currency: ISK\nTotal due: ISK 1234").total?.value).toEqual({
+      minor: 1234,
+      currency: "ISK",
+    });
+    const ambiguous = extractTotal("Total due: $1,234.56");
+    expect(ambiguous.total).toBeUndefined();
+    expect(ambiguous.exceptions.map((exception) => exception.code)).toContain(
+      "amount_currency_unresolved",
+    );
+    expect(extractTotal("Currency: ABC\nTotal due: ABC 12.34").total).toBeUndefined();
+  });
+
   it("extracts the billed customer separately for sales-invoice duplicate matching", () => {
     const result = extractAccountingDocument([
       {

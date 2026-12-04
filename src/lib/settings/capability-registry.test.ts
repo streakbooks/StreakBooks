@@ -149,6 +149,20 @@ describe("Settings capability coverage registry", () => {
         ?.permission,
     ).toContain("purchases.draft");
     expect(
+      SETTING_CAPABILITY_REGISTRY.find(
+        (setting) => setting.key === "purchases.procurement_profile",
+      ),
+    ).toMatchObject({
+      moduleId: "purchases",
+      permission: "company.settings.edit",
+      persistence: expect.stringContaining("organisation_config.purchases"),
+      audit: expect.stringContaining("settings_change_log"),
+    });
+    expect(
+      SETTING_FIELD_COVERAGE.find((setting) => setting.key === "purchases.requisitions_enabled")
+        ?.status,
+    ).toBe("complete");
+    expect(
       SETTING_CAPABILITY_REGISTRY.find((setting) => setting.key === "purchases.three_way_matching"),
     ).toMatchObject({
       moduleId: "purchases",

@@ -400,6 +400,10 @@ export const salesConfigSchema = z.object({
 });
 
 export const purchasesConfigSchema = z.object({
+  procurement_profile: z
+    .enum(["small_business", "professional", "advanced", "enterprise"])
+    .default("small_business"),
+  requisitions_enabled: z.boolean().default(false),
   show_supplier_summary_default: z.boolean().default(true),
   bills_inbox_enabled: z.boolean().default(false),
   approval_threshold_minor: z.number().int().min(0).nullable().default(null),

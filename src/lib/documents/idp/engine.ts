@@ -1133,14 +1133,21 @@ export function advisePurchaseOrderMatches(input: {
 }
 
 export function reconcileSupplierStatement<
-  T extends {
+  TStatement extends {
     reference?: string;
     supplierId?: string;
     totalMinor?: number;
     currency?: string;
     date?: string;
   },
->(input: { statement: T[]; payables: T[]; supplierId: string }) {
+  TPayable extends {
+    reference?: string;
+    supplierId?: string;
+    totalMinor?: number;
+    currency?: string;
+    date?: string;
+  },
+>(input: { statement: TStatement[]; payables: TPayable[]; supplierId: string }) {
   const candidates = input.payables.filter((p) => p.supplierId === input.supplierId);
   const used = new Set<number>();
   const lines = input.statement.map((line) => {

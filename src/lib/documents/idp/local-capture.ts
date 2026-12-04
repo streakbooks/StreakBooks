@@ -1,11 +1,16 @@
-import { applyLearnedSupplierMemory, extractAccountingDocument } from "./engine";
+import {
+  applyLearnedSupplierMemory,
+  extractAccountingDocument,
+  extractStatementLines,
+} from "./engine";
 import type { PrivateDocumentDownload } from "./local-download";
 import { recognizeDocumentLocally } from "./local-ocr";
 export { readPrivateDocumentForLocalCapture } from "./local-download";
-import type { InvoiceExtraction } from "./types";
+import type { ExtractedStatementLine, InvoiceExtraction } from "./types";
 
 export type LocalCaptureResult = {
   extraction: InvoiceExtraction;
+  statementLines: ExtractedStatementLine[];
   pageSizes: Array<{ width: number; height: number }>;
   suggestions: {
     documentType?: "unclassified" | "receipt" | "bill" | "invoice" | "statement" | "other";
@@ -61,6 +66,10 @@ export async function runLocalDocumentCapture(input: {
   for (const [key, field] of Object.entries(mapping)) if (field) confidence[key] = field.confidence;
   return {
     extraction,
+    statementLines:
+      extraction.kind.value === "supplier_statement"
+        ? extractStatementLines([ocr], extraction.currency?.value ?? "")
+        : [],
     pageSizes: ocr.pages.map((page) => ({ width: page.width ?? 0, height: page.height ?? 0 })),
     suggestions,
     confidence,

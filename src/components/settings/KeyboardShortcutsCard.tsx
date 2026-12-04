@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import { shortcutQueryKey, useShortcutPreferences } from "@/hooks/use-keyboard-shortcuts";
 import { saveShortcutPreferences } from "@/lib/shortcuts/preferences.functions";
-import { bindingFromEvent, effectiveBindings, SHORTCUT_ACTIONS, validatePreferences, type ShortcutId, type ShortcutPreferences } from "@/lib/shortcuts/keybindings";
+import { bindingFromEvent, effectiveBindings, exportShortcuts, importShortcuts, resetCategory, SHORTCUT_ACTIONS, validatePreferences, type ShortcutId, type ShortcutPreferences } from "@/lib/shortcuts/keybindings";
 
 export function KeyboardShortcutsCard({ userId }: { userId: string }) {
   const query = useShortcutPreferences(userId);
@@ -18,6 +18,7 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
   const [category, setCategory] = useState("All");
   const [recording, setRecording] = useState<ShortcutId | null>(null);
   const [error, setError] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
   const mutation = useMutation({
     mutationFn: (preferences: ShortcutPreferences) => save({ data: preferences }),
     onSuccess: (preferences) => {
@@ -38,6 +39,7 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
   }
   const prefs = query.data ?? {};
   const disabled = !query.isSuccess || mutation.isPending;
+  const visibleActions = SHORTCUT_ACTIONS.filter((action) => (category === "All" || category === action.category) && (action.label + " " + action.description + " " + effectiveBindings(prefs, action.id).join(" ")).toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <Card>
       <CardHeader>
@@ -53,20 +55,43 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
         <div className="flex flex-wrap items-center gap-2">
           <Input aria-label="Search keyboard shortcuts" placeholder="Search shortcuts…" value={search} onChange={(event) => setSearch(event.target.value)} className="max-w-sm" />
           <Button variant="outline" disabled={disabled} onClick={() => update({})}>Reset defaults</Button>
+          <Button variant="outline" disabled={disabled || category === "All"} onClick={() => {
+            try { update(resetCategory(prefs, category)); } catch (err) { setError(friendlyAuthError(err)); }
+          }}>Reset category</Button>
+          <Button variant="outline" disabled={disabled} onClick={() => {
+            const url = URL.createObjectURL(new Blob([exportShortcuts(prefs)], { type: "application/json" }));
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "streakbooks-keyboard-shortcuts.json";
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}>Export</Button>
+          <Button variant="outline" disabled={disabled} onClick={() => fileInput.current?.click()}>Import</Button>
+          <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={async (event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file || disabled) return;
+            try {
+              if (file.size > 65536) throw new Error("Shortcut file is too large.");
+              const imported = importShortcuts(await file.text());
+              if (window.confirm("Replace your current keyboard shortcut preferences with this file?")) update(imported);
+            } catch (err) { setError(friendlyAuthError(err)); }
+          }} />
         </div>
         <div className="flex flex-wrap gap-2" aria-label="Shortcut categories">
           {["All", ...new Set(SHORTCUT_ACTIONS.map((action) => action.category))].map((item) => (
             <Button key={item} size="sm" variant={category === item ? "default" : "outline"} aria-pressed={category === item} onClick={() => { setCategory(item); setRecording(null); }}>{item}</Button>
           ))}
         </div>
-        {SHORTCUT_ACTIONS.filter((action) => (category === "All" || category === action.category) && (action.label + " " + action.description + " " + effectiveBindings(prefs, action.id).join(" ")).toLowerCase().includes(search.trim().toLowerCase())).map((action) => {
+        {visibleActions.length === 0 ? <p role="status" className="text-sm text-muted-foreground">No matching shortcuts.</p> : null}
+        {visibleActions.map((action) => {
           const bindings = effectiveBindings(prefs, action.id);
           return (
             <section key={action.id} className="space-y-2 border-t pt-3">
               <div className="font-medium">{action.label}</div>
               <p className="text-sm text-muted-foreground">{action.description}</p>
               <div className="flex flex-wrap items-center gap-2">
-                {bindings.length === 0 ? <span className="text-sm text-muted-foreground">Disabled</span> : null}
+                {bindings.length === 0 ? <span className="text-sm text-muted-foreground">Unassigned / disabled</span> : null}
                 {bindings.map((binding) => (
                   <Button key={binding} variant="outline" size="sm" disabled={disabled} aria-label={`Remove ${binding} for ${action.label}`} onClick={() => update({ ...prefs, [action.id]: bindings.filter((item) => item !== binding) })}>{binding} ×</Button>
                 ))}

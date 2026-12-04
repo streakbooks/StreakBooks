@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { effectiveBindings, matchesShortcut, type ShortcutId } from "@/lib/shortcuts/keybindings";
+import { effectiveBindings, type ShortcutId } from "@/lib/shortcuts/keybindings";
 import { getShortcutPreferences } from "@/lib/shortcuts/preferences.functions";
+import { registerShortcut } from "@/lib/shortcuts/dispatcher";
 
 export const shortcutQueryKey = (userId: string | undefined) => ["keyboard-shortcuts", userId] as const;
 export function useShortcutPreferences(userId: string | undefined) {
@@ -24,13 +25,12 @@ export function useKeyboardShortcut(
   const bindings = query.isSuccess ? effectiveBindings(query.data, id) : [];
   useEffect(() => {
     if (!enabled || !userId || !query.isSuccess) return;
-    function onKey(event: KeyboardEvent) {
-      if (!matchesShortcut(event, effectiveBindings(query.data ?? {}, id))) return;
-      event.preventDefault();
-      handler();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return registerShortcut({
+      id,
+      bindings: effectiveBindings(query.data ?? {}, id),
+      available: () => true,
+      execute: handler,
+    });
   }, [enabled, userId, id, handler, query.data, query.isSuccess]);
   return bindings;
 }

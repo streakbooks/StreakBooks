@@ -50,6 +50,7 @@ import { friendlyAuthError, initialsFrom } from "@/lib/auth-helpers";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { useCan } from "@/hooks/use-can";
+import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcuts";
 import { CompanySwitcher } from "@/components/layout/CompanySwitcher";
 import { TransactionWorkspaceNavigation } from "@/components/layout/TransactionWorkspaceNavigation";
 import { useTransactionViewport } from "@/components/layout/use-transaction-viewport";
@@ -1494,6 +1495,10 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
       return !v;
     });
   }
+
+  useKeyboardShortcut(user.id, "navigation.sidebar", () => {
+    if (window.matchMedia("(min-width: 1024px)").matches) toggleCollapsed();
+  }, !transactionMode && navigationLayout === "sidebar");
 
   const isDemo = Boolean(company?.is_demo);
   const configurableTopLayout = navigationLayout === "top" && !transactionMode;

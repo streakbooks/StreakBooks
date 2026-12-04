@@ -10,6 +10,7 @@ export type SettingsRoute = {
 };
 
 const detailRoutes: Record<string, Omit<SettingsRoute, "group" | "page">> = {
+  "personal/keyboard-shortcuts": { section: "personal", panel: "keyboard-shortcuts", pageLabel: "Keyboard shortcuts" },
   "organisation/branding": {
     section: "organisation",
     panel: "branding",

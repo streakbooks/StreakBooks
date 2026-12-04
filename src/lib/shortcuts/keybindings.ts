@@ -8,6 +8,13 @@ export const SHORTCUT_ACTIONS = [
     defaults: ["Ctrl+K", "Meta+K"],
   },
   {
+    id: "navigation.sidebar",
+    category: "Navigation",
+    label: "Toggle sidebar width",
+    description: "Collapse or expand the desktop sidebar in sidebar layout.",
+    defaults: [],
+  },
+  {
     id: "settings.search",
     category: "Settings",
     label: "Search settings",
@@ -76,12 +83,32 @@ export function bindingFromEvent(event: Pick<KeyboardEvent, "key" | "ctrlKey" | 
 }
 export function matchesShortcut(event: KeyboardEvent, bindings: readonly string[]): boolean {
   if (event.defaultPrevented || event.repeat || event.isComposing) return false;
+  if (typeof document !== "undefined" && document.querySelector("[role=dialog][data-state=open], [role=alertdialog][data-state=open]")) return false;
   if (event.composedPath().some((target) => target instanceof Element &&
-    (target.matches("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='combobox'], [data-shortcut-recorder]") ||
+    (target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='combobox'], [data-shortcut-recorder]") ||
       target.closest("[role='dialog'], [role='alertdialog'], [role='menu'], [role='grid']")))) return false;
   const binding = bindingFromEvent(event);
   return binding !== null && bindings.includes(binding);
 }
 export function ariaBindings(bindings: readonly string[]): string | undefined {
   return bindings.length ? bindings.map((binding) => binding.replace(/^Ctrl(?=\+)/, "Control")).join(" ") : undefined;
+}
+
+/** Portable, versioned files contain preferences only, never user or organisation data. */
+export function exportShortcuts(preferences: ShortcutPreferences): string {
+  return JSON.stringify({ version: 1, bindings: validatePreferences(preferences) }, null, 2);
+}
+export function importShortcuts(text: string): ShortcutPreferences {
+  if (text.length > 65536) throw new Error("Shortcut file is too large.");
+  const value: unknown = JSON.parse(text);
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      !("version" in value) || value.version !== 1 || !("bindings" in value)) {
+    throw new Error("Unsupported shortcut file format.");
+  }
+  return validatePreferences(value.bindings);
+}
+export function resetCategory(preferences: ShortcutPreferences, category: string): ShortcutPreferences {
+  const next = { ...preferences };
+  for (const action of SHORTCUT_ACTIONS) if (action.category === category) delete next[action.id];
+  return validatePreferences(next);
 }

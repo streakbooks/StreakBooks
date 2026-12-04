@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { useRouterState } from "@tanstack/react-router";
+import { useRouteContext, useRouterState } from "@tanstack/react-router";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { LoadingState, EmptyState } from "@/components/common/states";
 import { SalesSubnav } from "@/components/sales/SalesSubnav";
@@ -7,6 +7,7 @@ import { PurchasesSubnav } from "@/components/purchases/PurchasesSubnav";
 import { BankingSubnav } from "@/components/banking/BankingSubnav";
 import { ModuleSettingsLinks } from "./ModuleSettingsLinks";
 import { SettingsPanelFrame } from "./SettingsPanelFrame";
+import { KeyboardShortcutsCard } from "./KeyboardShortcutsCard";
 import type { SettingsPanelId } from "@/lib/settings/panels";
 import type { SettingsCategory } from "@/lib/settings/categories";
 const Contacts = lazy(() =>
@@ -45,13 +46,15 @@ export function InPlaceSettingsPanel({
   panel: SettingsPanelId;
   insideCentre?: boolean;
 }) {
+  const { user } = useRouteContext({ from: "/_authenticated" });
   const { company, isPending } = useActiveCompany();
   const { pathname, search } = useRouterState({ select: (s) => s.location });
   if (isPending) return <LoadingState />;
   if (!company) return <EmptyState title="No organisation" description="Select a company first." />;
   const companyId = company.id;
   let content: React.ReactNode;
-  if (panel === "supplier-defaults" || panel === "customer-defaults")
+  if (panel === "keyboard-shortcuts") content = <KeyboardShortcutsCard userId={user.id} />;
+  else if (panel === "supplier-defaults" || panel === "customer-defaults")
     content = (
       <div className="space-y-6">
         {panel === "supplier-defaults" ? (

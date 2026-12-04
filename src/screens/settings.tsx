@@ -90,7 +90,6 @@ import { FirmPermissionApprovals } from "@/components/firm/FirmPermissionApprova
 import { SettingsNav } from "@/components/settings/SettingsNav";
 import { SettingsMobileNav } from "@/components/settings/SettingsMobileNav";
 import { PersonalAppearanceCard } from "@/components/settings/PersonalAppearanceCard";
-import { KeyboardShortcutsCard } from "@/components/settings/KeyboardShortcutsCard";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcuts";
 import { SettingsOverviewPanel } from "@/components/settings/SettingsOverviewPanel";
 import { SettingsFeatureManager } from "@/components/settings/SettingsFeatureManager";
@@ -844,7 +843,7 @@ export function SettingsForCompany({
               {section === "personal" && userId ? (
                 <div className="space-y-4">
                   <PersonalAppearanceCard userId={userId} />
-                  <KeyboardShortcutsCard userId={userId} />
+                  <Link to="/settings/$group/$page" params={{ group: "personal", page: "keyboard-shortcuts" }} search={{ section: "personal" }} className="block rounded-lg border bg-card p-4 text-sm font-medium hover:bg-accent">Keyboard shortcuts — manage your keybindings</Link>
                 </div>
               ) : null}
               {section === "features" ? (

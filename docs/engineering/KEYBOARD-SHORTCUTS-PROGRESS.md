@@ -38,3 +38,23 @@ not authenticated end-to-end RLS testing. The second CI run 47381212272 also fai
 20 jobs; validate logs returned BlobNotFound. A standalone TypeScript compile of the
 copied keybindings module and 20 isolated Node assertions passed; full repo checks
 remain unverified. No migration, merge or deployment.
+
+## Fourth slice
+Navigation shortcuts are generated from canonical primary menus and launcher items,
+with parent, entry and root permission checks and duplicate-path consolidation.
+Unrestricted admin/portal routes are intentionally excluded pending access review.
+Bindings are opt-in and disabled while a transaction or embedded settings is active.
+No direct posting, payment or approval operations are registered. The pure catalog
+compiled with strict TypeScript and passed 14 isolated Node assertions on fixture
+menus; integration tests against the actual application are added but not run.
+Third CI run 47381607456 failed 20 jobs and returned no validate steps. The local
+terminal cannot resolve github.com for a clone; full local CI cannot be executed here.
+
+Vendor references refreshed:
+- https://central.xero.com/0/article/Tips-and-shortcuts
+- https://www.odoo.com/documentation/18.0/applications/essentials/keyboard_shortcuts.html
+- https://quickbooks.intuit.com/learn-support/en-us/help-article/product-setup/keyboard-shortcuts-quickbooks-online/L49aUqVh2_US_en_US
+
+Remaining gaps include transaction grids, context-sensitive form actions, all
+submodule routes beyond the canonical navigation menus, live RBAC testing, RLS
+least privilege review, cross-device concurrency, browser/accessibility and release.

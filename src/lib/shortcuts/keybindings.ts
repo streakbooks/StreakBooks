@@ -1,3 +1,5 @@
+import { NAVIGATION_SHORTCUTS } from "./navigation-actions";
+
 /** Keyboard bindings are preferences, never executable code or permission grants. */
 export const SHORTCUT_ACTIONS = [
   {
@@ -21,6 +23,7 @@ export const SHORTCUT_ACTIONS = [
     description: "Find settings and modules while in the Settings workspace.",
     defaults: ["Ctrl+Shift+K", "Meta+Shift+K"],
   },
+  ...NAVIGATION_SHORTCUTS,
 ] as const;
 
 export type ShortcutId = (typeof SHORTCUT_ACTIONS)[number]["id"];

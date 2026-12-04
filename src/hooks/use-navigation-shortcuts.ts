@@ -1,0 +1,28 @@
+import { useEffect } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useShortcutPreferences } from "./use-keyboard-shortcuts";
+import { useCan } from "@/hooks/use-can";
+import { NAVIGATION_SHORTCUTS } from "@/lib/shortcuts/navigation-actions";
+import { canUseNavigationShortcut } from "@/lib/shortcuts/navigation-catalog";
+import { effectiveBindings } from "@/lib/shortcuts/keybindings";
+import { registerShortcut } from "@/lib/shortcuts/dispatcher";
+
+export function useNavigationShortcuts(userId: string, enabled: boolean) {
+  const query = useShortcutPreferences(userId);
+  const { can, ready } = useCan();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!enabled || !ready || !query.isSuccess) return;
+    const cleanups = NAVIGATION_SHORTCUTS.flatMap((action) => {
+      const bindings = effectiveBindings(query.data, action.id);
+      if (!bindings.length || !canUseNavigationShortcut(action, can)) return [];
+      return [registerShortcut({
+        id: action.id,
+        bindings,
+        available: () => canUseNavigationShortcut(action, can),
+        execute: () => { void navigate({ to: action.path as never }); },
+      })];
+    });
+    return () => cleanups.forEach((cleanup) => cleanup());
+  }, [enabled, ready, can, navigate, query.isSuccess, query.data]);
+}

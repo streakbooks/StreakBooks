@@ -147,6 +147,16 @@ try {
     !consensusLines.some((line) => line.engineIds?.includes("streakbooks-local-paddleocr-ppocrv5"))
   )
     throw new Error("OCR consensus lost PaddleOCR line provenance.");
+  const engineCount = new Set(result.map((engineResult) => engineResult.engine)).size;
+  if (
+    consensusLines.some(
+      (line) =>
+        line.engineAgreement?.engineCount !== engineCount ||
+        line.engineAgreement.agreeingEngineCount !== line.engineIds?.length ||
+        line.engineAgreement.agreeingEngineCount < 1,
+    )
+  )
+    throw new Error("OCR consensus returned invalid distinct-engine agreement provenance.");
   if (workerErrors.length)
     throw new Error(`Browser worker reported errors: ${workerErrors.join("; ")}`);
 

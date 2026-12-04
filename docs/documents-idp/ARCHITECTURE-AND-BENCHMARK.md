@@ -31,6 +31,10 @@ operate on that canonical format. This separation supports the accounting app an
 self-hosted distributions without making a cloud OCR service mandatory. Existing Azure OCR remains
 an optional integration and continues to require explicit user consent.
 
+OCR consensus preserves the selected engine's confidence values and records agreement as a separate
+count of distinct engines. Repeated lines from one engine cannot increase that count. Agreement is
+provenance, not a calibrated probability or accuracy guarantee.
+
 The engine is a suggestion and exception layer. It does not approve reviews, create bills, post
 journals or mutate accounting records. Consumers must retain tenant scoping and use the existing
 permission, review, authorisation, posting and RLS boundaries. Supplier history and correction

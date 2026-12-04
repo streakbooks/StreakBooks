@@ -16,7 +16,14 @@ export type OcrWord = {
   confidence: number;
   region?: Region;
 };
-export type OcrLine = { text: string; words?: OcrWord[]; region?: Region; engineIds?: string[] };
+export type EngineAgreement = { agreeingEngineCount: number; engineCount: number };
+export type OcrLine = {
+  text: string;
+  words?: OcrWord[];
+  region?: Region;
+  engineIds?: string[];
+  engineAgreement?: EngineAgreement;
+};
 export type OcrPage = { page: number; width?: number; height?: number; lines: OcrLine[] };
 export type OcrResult = {
   engine: string;
@@ -34,7 +41,13 @@ export interface OcrEngine {
   }): Promise<OcrResult>;
 }
 
-export type Evidence = { page: number; text: string; region?: Region; engineIds: string[] };
+export type Evidence = {
+  page: number;
+  text: string;
+  region?: Region;
+  engineIds: string[];
+  engineAgreement?: EngineAgreement;
+};
 export type Extracted<T> = { value: T; confidence: number; evidence: Evidence[]; method: string };
 export type Money = { minor: number; currency: string };
 export type ExtractedLineItem = {

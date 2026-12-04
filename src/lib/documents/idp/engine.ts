@@ -197,8 +197,17 @@ function parseDate(line: string): string | null {
   const dmy = /\b(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})\b/.exec(line);
   let y: number, m: number, d: number;
   if (iso) [, y, m, d] = [undefined, Number(iso[1]), Number(iso[2]), Number(iso[3])];
-  else if (dmy) [, d, m, y] = [undefined, Number(dmy[1]), Number(dmy[2]), Number(dmy[3])];
-  else return null;
+  else if (dmy) {
+    const first = Number(dmy[1]);
+    const second = Number(dmy[2]);
+    y = Number(dmy[3]);
+    // When both components can be a month and they differ, the source locale is
+    // unknowable. Abstain instead of silently swapping day and month.
+    if (first <= 12 && second <= 12 && first !== second) return null;
+    if (first > 12 && second > 12) return null;
+    if (second > 12) [m, d] = [first, second];
+    else [d, m] = [first, second];
+  } else return null;
   const date = new Date(Date.UTC(y!, m! - 1, d!));
   return date.getUTCFullYear() === y && date.getUTCMonth() === m! - 1 && date.getUTCDate() === d
     ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`
@@ -367,20 +376,40 @@ export function extractAccountingDocument(
     const date = parseDate(x.line.text);
     return date ? [{ ...x, date }] : [];
   });
-  const issueLine = dateCandidates.find((x) =>
-    /\b(invoice date|issue date|date)\b/i.test(x.line.text),
+  const ambiguousDateLines = all.filter((x) => {
+    const match = /\b(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})\b/.exec(x.line.text);
+    if (!match) return false;
+    const first = Number(match[1]);
+    const second = Number(match[2]);
+    return first >= 1 && first <= 12 && second >= 1 && second <= 12 && first !== second;
+  });
+  if (ambiguousDateLines.length)
+    exceptions.push({
+      code: "date_order_ambiguous",
+      severity: "review",
+      message:
+        "A numeric date could mean day/month or month/day. Confirm it using the document's locale before saving.",
+      fields: ["issueDate", "dueDate"],
+    });
+  const issueLine = dateCandidates.find(
+    (x) =>
+      /\b(invoice date|issue date|date)\b/i.test(x.line.text) &&
+      !/\b(due date|payment due)\b/i.test(x.line.text),
   );
   const dueLine = dateCandidates.find((x) => /\b(due date|payment due)\b/i.test(x.line.text));
+  const unlabelledIssueDate = dateCandidates.find(
+    (x) => !/\b(due date|payment due)\b/i.test(x.line.text),
+  );
   const issueDate =
-    (issueLine ?? dateCandidates[0])
+    (issueLine ?? unlabelledIssueDate)
       ? extracted(
-          (issueLine ?? dateCandidates[0])!.date,
-          scoreEvidence((issueLine ?? dateCandidates[0])!.line) * 0.9,
+          (issueLine ?? unlabelledIssueDate)!.date,
+          scoreEvidence((issueLine ?? unlabelledIssueDate)!.line) * 0.9,
           [
             lineEvidence(
-              (issueLine ?? dateCandidates[0])!.line,
-              (issueLine ?? dateCandidates[0])!.page,
-              (issueLine ?? dateCandidates[0])!.engines,
+              (issueLine ?? unlabelledIssueDate)!.line,
+              (issueLine ?? unlabelledIssueDate)!.page,
+              (issueLine ?? unlabelledIssueDate)!.engines,
             ),
           ],
           "date-label",

@@ -57,12 +57,13 @@ Documents are not uploaded to OCR services. See
 [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md).
 
 `npm run test:idp:browser` exercises an embedded English invoice image, a digital-text PDF and a
-scanned-image PDF in headless Chromium using the bundled workers/models. The latest observed local
-times were 6,137 ms for the dual-engine image path, 5,018 ms for the dual-engine scanned PDF path,
-and 645 ms for digital PDF text parsing. Both OCR engines return the expected synthetic text and the
-browser records zero remote requests. These are synthetic single-document smoke timings, not
-throughput benchmarks; they omit attachment storage/network latency and do not predict real-document
-accuracy or production concurrency.
+scanned-image PDF in headless Chromium using the bundled workers/models. Set `IDP_TEST_CHROMIUM_PATH`
+to an installed Chrome/Chromium executable when Playwright's pinned browser is unavailable. The
+latest observed local times were 6,583 ms for the dual-engine image path, 5,959 ms for the
+dual-engine scanned PDF path, and 775 ms for digital PDF text parsing. Both OCR engines return the
+expected synthetic text and the browser records zero remote requests. These are synthetic
+single-document smoke timings, not throughput benchmarks; they omit attachment storage/network
+latency and do not predict real-document accuracy or production concurrency.
 
 ## Competitor benchmark (capabilities, not an accuracy contest)
 

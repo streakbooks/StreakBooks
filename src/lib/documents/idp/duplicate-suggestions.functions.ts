@@ -5,7 +5,7 @@ import { assertUuid } from "@/lib/company-validation";
 import { assertEntityAccess } from "@/lib/documents/attachments.functions";
 import {
   findAccountingDuplicateSignals,
-  normalizeSupplierName,
+  normalizeCounterpartyName,
   type DuplicateCandidate,
 } from "@/lib/documents/idp/duplicate-suggestions";
 
@@ -59,18 +59,23 @@ export const getDocumentIdpDuplicateSuggestions = createServerFn({ method: "GET"
   .validator(
     (input: {
       companyId: string;
-      supplierName: string;
+      counterpartyName: string;
+      counterpartyType?: "supplier" | "customer";
       reference?: string | null;
       date?: string | null;
       totalMinor?: number | null;
       currency?: string | null;
     }) => {
-      const supplierName = safeText(input.supplierName, 160);
+      const counterpartyName = safeText(input.counterpartyName, 160);
+      const counterpartyType = input.counterpartyType ?? "supplier";
       const reference = safeText(input.reference, 120) || null;
       const date = safeText(input.date, 10) || null;
       const currency = safeText(input.currency, 3).toUpperCase() || null;
       const totalMinor = input.totalMinor == null ? null : Number(input.totalMinor);
-      if (!supplierName) throw new Error("Supplier name is required for duplicate review.");
+      if (!counterpartyName)
+        throw new Error("Customer or supplier name is required for duplicate review.");
+      if (counterpartyType !== "supplier" && counterpartyType !== "customer")
+        throw new Error("Counterparty type is invalid.");
       if (date && !validDate(date)) throw new Error("Document date must use YYYY-MM-DD.");
       if (currency && !/^[A-Z]{3}$/.test(currency)) throw new Error("Currency code is invalid.");
       if (
@@ -80,7 +85,8 @@ export const getDocumentIdpDuplicateSuggestions = createServerFn({ method: "GET"
         throw new Error("Document total is outside the supported range.");
       return {
         companyId: assertUuid(input.companyId),
-        supplierName,
+        counterpartyName,
+        counterpartyType,
         reference,
         date,
         totalMinor,
@@ -90,70 +96,90 @@ export const getDocumentIdpDuplicateSuggestions = createServerFn({ method: "GET"
   )
   .handler(async ({ data, context }) => {
     await assertEntityAccess(context.supabase, data.companyId, "company", "manage");
-    await assertCompanyPermission(context.supabase, data.companyId, "purchases.view");
+    const isSupplier = data.counterpartyType === "supplier";
+    await assertCompanyPermission(
+      context.supabase,
+      data.companyId,
+      isSupplier ? "purchases.view" : "sales.view",
+    );
 
     const { data: contacts, error: contactsError } = await context.supabase
       .from("contacts" as never)
       .select("id, name" as never)
       .eq("company_id" as never, data.companyId as never)
-      .in("kind" as never, ["supplier", "both"] as never)
+      .in("kind" as never, [data.counterpartyType, "both"] as never)
       .eq("is_active" as never, true as never)
       .limit(500);
     if (contactsError) throw new Error(contactsError.message);
-    const exactSuppliers = (
+    const exactCounterparties = (
       (contacts ?? []) as unknown as Array<{ id: string; name: string }>
     ).filter(
-      (contact) => normalizeSupplierName(contact.name) === normalizeSupplierName(data.supplierName),
+      (contact) =>
+        normalizeCounterpartyName(contact.name) ===
+        normalizeCounterpartyName(data.counterpartyName),
     );
-    // Never search bills/expenses by a weak or ambiguous contact match.
-    const supplier = exactSuppliers.length === 1 ? exactSuppliers[0]! : null;
+    // Never search accounting records by a weak or ambiguous contact match.
+    const counterparty = exactCounterparties.length === 1 ? exactCounterparties[0]! : null;
 
-    const expenseClaimVisibility = await getExpenseClaimVisibility(
-      context.supabase,
-      data.companyId,
-    );
-    const [billsResult, expensesResult, expenseClaimLinesResult] = await Promise.all([
-      supplier
-        ? context.supabase
-            .from("purchase_bills" as never)
-            .select(
-              "id, supplier_invoice_number, bill_date, total_minor, currency_code, status" as never,
-            )
-            .eq("company_id" as never, data.companyId as never)
-            .eq("contact_id" as never, supplier.id as never)
-            .neq("status" as never, "void" as never)
-            .order("bill_date" as never, { ascending: false } as never)
-            .limit(501)
-        : Promise.resolve({ data: [], error: null }),
-      supplier
-        ? context.supabase
-            .from("purchase_expenses" as never)
-            .select("id, reference, expense_date, total_minor, currency_code, status" as never)
-            .eq("company_id" as never, data.companyId as never)
-            .eq("contact_id" as never, supplier.id as never)
-            .neq("status" as never, "void" as never)
-            .order("expense_date" as never, { ascending: false } as never)
-            .limit(501)
-        : Promise.resolve({ data: [], error: null }),
-      expenseClaimVisibility
-        ? context.supabase
-            .from("expense_claim_lines" as never)
-            .select(
-              "id, claim_id, expense_date, merchant_name, receipt_number, gross_minor, currency_code, expense_claims!inner(id, approval_status)" as never,
-            )
-            .eq("company_id" as never, data.companyId as never)
-            .eq("expense_claims.company_id" as never, data.companyId as never)
-            .in(
-              "expense_claims.approval_status" as never,
-              ["draft", "submitted", "in_review", "approved", "returned"] as never,
-            )
-            .order("expense_date" as never, { ascending: false } as never)
-            .limit(501)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
+    const expenseClaimVisibility = isSupplier
+      ? await getExpenseClaimVisibility(context.supabase, data.companyId)
+      : null;
+    const [billsResult, expensesResult, expenseClaimLinesResult, salesInvoicesResult] =
+      await Promise.all([
+        isSupplier && counterparty
+          ? context.supabase
+              .from("purchase_bills" as never)
+              .select(
+                "id, supplier_invoice_number, bill_date, total_minor, currency_code, status" as never,
+              )
+              .eq("company_id" as never, data.companyId as never)
+              .eq("contact_id" as never, counterparty.id as never)
+              .neq("status" as never, "void" as never)
+              .order("bill_date" as never, { ascending: false } as never)
+              .limit(501)
+          : Promise.resolve({ data: [], error: null }),
+        isSupplier && counterparty
+          ? context.supabase
+              .from("purchase_expenses" as never)
+              .select("id, reference, expense_date, total_minor, currency_code, status" as never)
+              .eq("company_id" as never, data.companyId as never)
+              .eq("contact_id" as never, counterparty.id as never)
+              .neq("status" as never, "void" as never)
+              .order("expense_date" as never, { ascending: false } as never)
+              .limit(501)
+          : Promise.resolve({ data: [], error: null }),
+        isSupplier && expenseClaimVisibility
+          ? context.supabase
+              .from("expense_claim_lines" as never)
+              .select(
+                "id, claim_id, expense_date, merchant_name, receipt_number, gross_minor, currency_code, expense_claims!inner(id, approval_status)" as never,
+              )
+              .eq("company_id" as never, data.companyId as never)
+              .eq("expense_claims.company_id" as never, data.companyId as never)
+              .in(
+                "expense_claims.approval_status" as never,
+                ["draft", "submitted", "in_review", "approved", "returned"] as never,
+              )
+              .order("expense_date" as never, { ascending: false } as never)
+              .limit(501)
+          : Promise.resolve({ data: [], error: null }),
+        !isSupplier && counterparty
+          ? context.supabase
+              .from("sales_invoices" as never)
+              .select(
+                "id, invoice_number, invoice_date, total_minor, currency_code, status" as never,
+              )
+              .eq("company_id" as never, data.companyId as never)
+              .eq("contact_id" as never, counterparty.id as never)
+              .neq("status" as never, "void" as never)
+              .order("invoice_date" as never, { ascending: false } as never)
+              .limit(501)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
     if (billsResult.error) throw new Error(billsResult.error.message);
     if (expensesResult.error) throw new Error(expensesResult.error.message);
     if (expenseClaimLinesResult.error) throw new Error(expenseClaimLinesResult.error.message);
+    if (salesInvoicesResult.error) throw new Error(salesInvoicesResult.error.message);
 
     const billRows = (billsResult.data ?? []) as unknown as Array<{
       id: string;
@@ -187,8 +213,18 @@ export const getDocumentIdpDuplicateSuggestions = createServerFn({ method: "GET"
             approval_status: string;
           }>;
     }>;
+    const salesInvoiceRows = (salesInvoicesResult.data ?? []) as unknown as Array<{
+      id: string;
+      invoice_number: string | null;
+      invoice_date: string;
+      total_minor: number;
+      currency_code: string;
+    }>;
     const scanTruncated =
-      billRows.length > 500 || expenseRows.length > 500 || expenseClaimRows.length > 500;
+      billRows.length > 500 ||
+      expenseRows.length > 500 ||
+      expenseClaimRows.length > 500 ||
+      salesInvoiceRows.length > 500;
     const visibleClaimLines = expenseClaimRows.slice(0, 500).flatMap((line) => {
       const claim = Array.isArray(line.expense_claims)
         ? line.expense_claims[0]
@@ -200,8 +236,8 @@ export const getDocumentIdpDuplicateSuggestions = createServerFn({ method: "GET"
           documentId: claim.id,
           matchKey: line.id,
           entityType: "expense_claim_line" as const,
-          supplierId: null,
-          supplierName: merchantName,
+          counterpartyId: null,
+          counterpartyName: merchantName,
           reference: line.receipt_number,
           totalMinor: Number(line.gross_minor),
           currency: line.currency_code,
@@ -213,8 +249,8 @@ export const getDocumentIdpDuplicateSuggestions = createServerFn({ method: "GET"
       ...billRows.slice(0, 500).map((bill) => ({
         documentId: bill.id,
         entityType: "purchase_bill" as const,
-        supplierId: supplier?.id ?? null,
-        supplierName: supplier?.name ?? data.supplierName,
+        counterpartyId: counterparty?.id ?? null,
+        counterpartyName: counterparty?.name ?? data.counterpartyName,
         reference: bill.supplier_invoice_number,
         totalMinor: Number(bill.total_minor),
         currency: bill.currency_code,
@@ -223,20 +259,30 @@ export const getDocumentIdpDuplicateSuggestions = createServerFn({ method: "GET"
       ...expenseRows.slice(0, 500).map((expense) => ({
         documentId: expense.id,
         entityType: "purchase_expense" as const,
-        supplierId: supplier?.id ?? null,
-        supplierName: supplier?.name ?? data.supplierName,
+        counterpartyId: counterparty?.id ?? null,
+        counterpartyName: counterparty?.name ?? data.counterpartyName,
         reference: expense.reference,
         totalMinor: Number(expense.total_minor),
         currency: expense.currency_code,
         date: expense.expense_date,
+      })),
+      ...salesInvoiceRows.slice(0, 500).map((invoice) => ({
+        documentId: invoice.id,
+        entityType: "sales_invoice" as const,
+        counterpartyId: counterparty?.id ?? null,
+        counterpartyName: counterparty?.name ?? data.counterpartyName,
+        reference: invoice.invoice_number,
+        totalMinor: Number(invoice.total_minor),
+        currency: invoice.currency_code,
+        date: invoice.invoice_date,
       })),
       ...visibleClaimLines,
     ];
 
     const matches = findAccountingDuplicateSignals(
       {
-        supplierId: supplier?.id ?? null,
-        supplierName: supplier?.name ?? data.supplierName,
+        counterpartyId: counterparty?.id ?? null,
+        counterpartyName: counterparty?.name ?? data.counterpartyName,
         reference: data.reference,
         ...(data.totalMinor == null ? {} : { totalMinor: data.totalMinor }),
         ...(data.currency == null ? {} : { currency: data.currency }),
@@ -245,7 +291,7 @@ export const getDocumentIdpDuplicateSuggestions = createServerFn({ method: "GET"
       records,
     );
     return {
-      supplierMatched: Boolean(supplier),
+      counterpartyMatched: Boolean(counterparty),
       expenseClaimsChecked: expenseClaimVisibility !== null,
       scanTruncated,
       matches,

@@ -57,6 +57,7 @@ export type ExtractedStatementLine = {
 export type InvoiceExtraction = {
   kind: Extracted<DocumentKind>;
   supplier?: Extracted<string>;
+  customer?: Extracted<string>;
   reference?: Extracted<string>;
   issueDate?: Extracted<string>;
   dueDate?: Extracted<string>;

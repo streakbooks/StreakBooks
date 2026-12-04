@@ -1,9 +1,9 @@
 export type DuplicateCandidate = {
   documentId: string;
   matchKey?: string;
-  entityType: "purchase_bill" | "purchase_expense" | "expense_claim_line";
-  supplierId: string | null;
-  supplierName: string;
+  entityType: "purchase_bill" | "purchase_expense" | "expense_claim_line" | "sales_invoice";
+  counterpartyId: string | null;
+  counterpartyName: string;
   reference: string | null;
   totalMinor: number;
   currency: string;
@@ -14,18 +14,18 @@ export type DuplicateSignal = {
   documentId: string;
   matchKey: string;
   entityType: DuplicateCandidate["entityType"];
-  supplierName: string;
+  counterpartyName: string;
   reference: string | null;
   totalMinor: number;
   currency: string;
   date: string;
   confidence: number;
-  reasons: Array<"supplier_reference" | "supplier_amount_date">;
+  reasons: Array<"counterparty_reference" | "counterparty_amount_date">;
 };
 
 export type DuplicateLookupCandidate = {
-  supplierId: string | null;
-  supplierName: string;
+  counterpartyId: string | null;
+  counterpartyName: string;
   reference: string | null;
   totalMinor?: number;
   currency?: string;
@@ -39,7 +39,7 @@ function normalizeReference(value: string | null | undefined): string {
     .toLocaleLowerCase();
 }
 
-export function normalizeSupplierName(value: string): string {
+export function normalizeCounterpartyName(value: string): string {
   return value
     .normalize("NFKC")
     .toLocaleLowerCase()
@@ -52,12 +52,16 @@ export function findAccountingDuplicateSignals(
   candidate: DuplicateLookupCandidate,
   existing: DuplicateCandidate[],
 ): DuplicateSignal[] {
-  const supplierName = normalizeSupplierName(candidate.supplierName);
+  const counterpartyName = normalizeCounterpartyName(candidate.counterpartyName);
   const reference = normalizeReference(candidate.reference);
   return existing.flatMap((record) => {
-    if (record.supplierId && candidate.supplierId && record.supplierId !== candidate.supplierId)
+    if (
+      record.counterpartyId &&
+      candidate.counterpartyId &&
+      record.counterpartyId !== candidate.counterpartyId
+    )
       return [];
-    if (normalizeSupplierName(record.supplierName) !== supplierName) return [];
+    if (normalizeCounterpartyName(record.counterpartyName) !== counterpartyName) return [];
     const reasons: DuplicateSignal["reasons"] = [];
     const sameReference = Boolean(reference) && reference === normalizeReference(record.reference);
     const sameFinancialTuple =
@@ -67,15 +71,15 @@ export function findAccountingDuplicateSignals(
       record.totalMinor === candidate.totalMinor &&
       record.currency.toUpperCase() === candidate.currency.toUpperCase() &&
       record.date === candidate.date;
-    if (sameReference) reasons.push("supplier_reference");
-    if (sameFinancialTuple) reasons.push("supplier_amount_date");
+    if (sameReference) reasons.push("counterparty_reference");
+    if (sameFinancialTuple) reasons.push("counterparty_amount_date");
     if (!reasons.length) return [];
     return [
       {
         documentId: record.documentId,
         matchKey: record.matchKey ?? record.documentId,
         entityType: record.entityType,
-        supplierName: record.supplierName,
+        counterpartyName: record.counterpartyName,
         reference: record.reference,
         totalMinor: record.totalMinor,
         currency: record.currency,

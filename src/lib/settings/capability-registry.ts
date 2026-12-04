@@ -629,7 +629,8 @@ export const SETTING_CAPABILITY_REGISTRY: readonly SettingCapability[] = [
     defaultValue: "No custom rules; local extraction remains available",
     validation:
       "A bounded schema validates at most 20 declarative rules, finite comparisons and supported suggestion actions",
-    permission: "company.settings.edit to change; purchases.view to inspect capture results",
+    permission:
+      "company.settings.edit to change; purchases.draft to run capture; the existing settings getter requires authenticated company membership",
     entitlement: null,
     persistence: "organisation_config.purchases through the version-checked upsert RPC",
     audit: "settings_change_log stores previous and resulting organisation settings documents",

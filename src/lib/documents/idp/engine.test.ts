@@ -276,6 +276,78 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     });
     expect(reconciliation.lines[0]?.status).toBe("matched");
     expect(reconciliation.notOnStatement).toHaveLength(1);
+
+    const amountMismatch = reconcileSupplierStatement({
+      supplierId: "s",
+      statement: [
+        { reference: "B-1", totalMinor: 101, currency: "USD", entryKind: "bill" as const },
+      ],
+      payables: [
+        {
+          supplierId: "s",
+          reference: "B-1",
+          totalMinor: 100,
+          currency: "USD",
+          entryKind: "bill" as const,
+        },
+      ],
+    });
+    expect(amountMismatch.lines[0]).toMatchObject({
+      status: "amount_mismatch",
+      payable: { totalMinor: 100 },
+    });
+
+    const ambiguous = reconcileSupplierStatement({
+      supplierId: "s",
+      statement: [
+        { reference: "B-1", totalMinor: 100, currency: "USD", entryKind: "bill" as const },
+      ],
+      payables: [
+        {
+          supplierId: "s",
+          reference: "B-1",
+          totalMinor: 100,
+          currency: "USD",
+          entryKind: "bill" as const,
+          id: "one",
+        },
+        {
+          supplierId: "s",
+          reference: "B-1",
+          totalMinor: 100,
+          currency: "USD",
+          entryKind: "bill" as const,
+          id: "two",
+        },
+      ],
+    });
+    expect(ambiguous.lines[0]?.status).toBe("ambiguous_match");
+    expect(ambiguous.lines[0]?.payable).toBeUndefined();
+
+    const otherDocumentKind = reconcileSupplierStatement({
+      supplierId: "s",
+      statement: [
+        { reference: "SAME-1", totalMinor: 100, currency: "USD", entryKind: "bill" as const },
+      ],
+      payables: [
+        {
+          supplierId: "s",
+          reference: "SAME-1",
+          totalMinor: 100,
+          currency: "USD",
+          entryKind: "bill" as const,
+        },
+        {
+          supplierId: "s",
+          reference: "SAME-1",
+          totalMinor: 25,
+          currency: "USD",
+          entryKind: "credit_note" as const,
+          id: "other-kind",
+        },
+      ],
+    });
+    expect(otherDocumentKind.notOnStatement.map((record) => record.id)).toContain("other-kind");
   });
 
   it("supports advisory PO matching and fails closed on missing receipt evidence", () => {

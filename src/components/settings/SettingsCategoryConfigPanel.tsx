@@ -28,6 +28,7 @@ import {
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import { settingsFieldPresentation } from "@/lib/settings/field-presentation";
 import { isSettingsFieldComplete } from "@/lib/settings/capability-registry";
+import { IdpRulesEditor } from "@/components/documents/IdpRulesEditor";
 import { CheckCircle2, CircleAlert, Loader2 } from "lucide-react";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -309,6 +310,29 @@ export function SettingsCategoryConfigPanel({
                     const error = fieldErrors[key];
                     const isNumeric =
                       typeof defaults[key] === "number" || isNullableNumericSetting(category, key);
+
+                    if (
+                      category === "purchases" &&
+                      key === "idp_rules_json" &&
+                      typeof value === "string"
+                    ) {
+                      return (
+                        <div key={key} className="lg:col-span-2">
+                          <IdpRulesEditor
+                            value={value}
+                            disabled={fieldDisabled}
+                            {...(error ? { error } : {})}
+                            onChange={(next) => updateField(key, next)}
+                          />
+                          {!fieldComplete ? (
+                            <p className="mt-2 text-xs text-muted-foreground">
+                              {field.partialReason ??
+                                "Editing is paused until this setting is verified."}
+                            </p>
+                          ) : null}
+                        </div>
+                      );
+                    }
 
                     if (typeof value === "boolean") {
                       return (

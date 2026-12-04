@@ -131,6 +131,11 @@ const FIELDS: Record<string, SettingsFieldPresentation> = {
     description: "Enable contractor-tracking preferences for relevant US organisations.",
     partialReason: "Contractor tax classification and reporting are not implemented yet.",
   },
+  "purchases.idp_rules_json": {
+    label: "Document capture rules",
+    description:
+      "Create up to 20 organisation-specific rules that flag review or suggest GL and tax values. Results remain advisory; they never post accounting entries.",
+  },
   "banking.auto_apply_rules": {
     label: "Automatically apply banking rules",
     description: "Allow configured reconciliation rules to apply automatically.",

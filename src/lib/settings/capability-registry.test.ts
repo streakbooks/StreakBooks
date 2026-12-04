@@ -134,6 +134,16 @@ describe("Settings capability coverage registry", () => {
       SETTING_FIELD_COVERAGE.find((setting) => setting.key === "purchases.three_way_matching")
         ?.status,
     ).toBe("complete");
+    expect(isSettingsFieldComplete("purchases.idp_rules_json")).toBe(true);
+    expect(
+      SETTING_CAPABILITY_REGISTRY.find((setting) => setting.key === "purchases.idp_rules_json"),
+    ).toMatchObject({
+      moduleId: "purchases",
+      permission: expect.stringContaining("company.settings.edit"),
+      persistence: expect.stringContaining("organisation_config.purchases"),
+      audit: expect.stringContaining("settings_change_log"),
+      consumer: expect.stringContaining("advisory"),
+    });
     expect(
       SETTING_CAPABILITY_REGISTRY.find((setting) => setting.key === "purchases.three_way_matching"),
     ).toMatchObject({

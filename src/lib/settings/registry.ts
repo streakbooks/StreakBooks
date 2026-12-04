@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseIdpRulesJson } from "@/lib/documents/idp/rules";
 
 import { SETTINGS_CATEGORIES, type SettingsCategory } from "./categories";
 import { settingsFieldPresentation } from "./field-presentation";
@@ -405,6 +406,14 @@ export const purchasesConfigSchema = z.object({
   duplicate_detection: z.boolean().default(true),
   three_way_matching: z.boolean().default(false),
   contractor_1099_tracking: z.boolean().default(false),
+  idp_rules_json: z
+    .string()
+    .max(16_000)
+    .default("[]")
+    .superRefine((value, context) => {
+      const result = parseIdpRulesJson(value);
+      if (result.error) context.addIssue({ code: "custom", message: result.error });
+    }),
 });
 
 export const bankingConfigSchema = z.object({

@@ -6,6 +6,7 @@ import {
 } from "./engine";
 import type { PrivateDocumentDownload } from "./local-download";
 import { recognizeDocumentLocally } from "./local-ocr";
+import { applyIdpRules, type IdpRule, type RuleResult } from "./rules";
 export { readPrivateDocumentForLocalCapture } from "./local-download";
 import type { ExtractedStatementLine, InvoiceExtraction, SupplierProfile } from "./types";
 
@@ -22,6 +23,7 @@ export type LocalCaptureResult = {
     totalMinor?: number;
   };
   confidence: Record<string, number>;
+  ruleResult: RuleResult;
   warnings: string[];
 };
 
@@ -42,6 +44,7 @@ export async function runLocalDocumentCapture(input: {
   contentType: string | null;
   supplierProfiles?: SupplierProfile[];
   acceptedSupplierNames?: string[];
+  rules?: IdpRule[];
 }): Promise<LocalCaptureResult> {
   const ocr = await recognizeDocumentLocally(input);
   const consensus = consensusOcr(ocr);
@@ -49,6 +52,7 @@ export async function runLocalDocumentCapture(input: {
     extractAccountingDocument([consensus], input.supplierProfiles ?? []),
     input.acceptedSupplierNames ?? [],
   );
+  const ruleResult = applyIdpRules(extraction, input.rules ?? []);
   const suggestions: LocalCaptureResult["suggestions"] = {
     documentType: documentType(extraction.kind.value),
     ...(extraction.supplier ? { supplierName: extraction.supplier.value } : {}),
@@ -80,9 +84,11 @@ export async function runLocalDocumentCapture(input: {
       .map((page) => ({ width: page.width ?? 0, height: page.height ?? 0 })),
     suggestions,
     confidence,
+    ruleResult,
     warnings: [
       ...new Set(ocr.flatMap((result) => result.warnings ?? [])),
       ...extraction.exceptions.map((item) => item.message),
+      ...ruleResult.exceptions.map((item) => item.message),
     ],
   };
 }

@@ -621,6 +621,23 @@ export const SETTING_CAPABILITY_REGISTRY: readonly SettingCapability[] = [
     test: "src/lib/purchases/po-three-way-match.load.test.ts and src/lib/purchases/po-three-way-match.test.ts",
   },
   {
+    key: "purchases.idp_rules_json",
+    label: "Intelligent document capture rules",
+    moduleId: "purchases",
+    route: "/settings/purchases/overview",
+    scope: "company",
+    defaultValue: "No custom rules; local extraction remains available",
+    validation:
+      "A bounded schema validates at most 20 declarative rules, finite comparisons and supported suggestion actions",
+    permission: "company.settings.edit to change; purchases.view to inspect capture results",
+    entitlement: null,
+    persistence: "organisation_config.purchases through the version-checked upsert RPC",
+    audit: "settings_change_log stores previous and resulting organisation settings documents",
+    consumer:
+      "Bills and purchase-order local capture shows rule results as advisory GL/tax suggestions or review flags; nothing is posted automatically",
+    test: "src/lib/documents/idp/rules.test.ts and src/lib/settings/form-state.test.ts",
+  },
+  {
     key: "purchases.default_payment_terms",
     label: "Default purchase bill payment terms",
     moduleId: "purchases",

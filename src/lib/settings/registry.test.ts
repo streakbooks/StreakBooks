@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SETTINGS_NAV_GROUPS } from "./nav-groups";
 import { SETTINGS_CATEGORIES } from "./categories";
 import { categoryMeta, resolveSettingsCategory, searchSettings } from "./registry";
+import { CATEGORY_SCHEMAS } from "./registry";
 
 describe("Settings Centre category routing and search", () => {
   it("maps every category to a navigation group", () => {
@@ -29,6 +30,13 @@ describe("Settings Centre category routing and search", () => {
     expect(searchSettings("account code padding").some((item) => item.id === "accounting")).toBe(
       true,
     );
+  });
+
+  it("validates and rejects unsafe organisation capture rules through the purchases schema", () => {
+    const schema = CATEGORY_SCHEMAS.purchases!;
+    expect(schema.safeParse({ idp_rules_json: "[]" }).success).toBe(true);
+    expect(schema.safeParse({ idp_rules_json: "not-json" }).success).toBe(false);
+    expect(schema.safeParse({ idp_rules_json: "x".repeat(16_001) }).success).toBe(false);
   });
   it("provides real workspace destinations for import, fixed assets and payroll", () => {
     const importMeta = categoryMeta.find((item) => item.id === "import_migration");

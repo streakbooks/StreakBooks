@@ -103,6 +103,7 @@ import {
   type DocumentRecordHandle,
 } from "@/components/documents/DocumentRecordPanel";
 import { SmartDocumentCapture } from "@/components/documents/SmartDocumentCapture";
+import { parseIdpRulesJson } from "@/lib/documents/idp/rules";
 import { mapExtractedPurchaseLines } from "@/lib/documents/idp/purchase-line-mapping";
 import { PurchasesDocumentLines } from "@/components/purchases/PurchasesDocumentLines";
 import { emptyPurchaseLine, type PurchaseLineFormState } from "@/lib/purchases/line-form-state";
@@ -324,6 +325,9 @@ export function NewBill({
   const duplicateDetectionEnabled = purchaseConfigQ.isSuccess
     ? purchaseDuplicateDetectionEnabled(purchaseConfigQ.data.document)
     : true;
+  const captureRules = purchaseConfigQ.isSuccess
+    ? parseIdpRulesJson(purchaseConfigQ.data.document["idp_rules_json"]).rules
+    : [];
   const orgQ = useQuery({
     queryKey: ["org-settings", companyId],
     enabled: Boolean(companyId),
@@ -1607,6 +1611,7 @@ export function NewBill({
             </p>
           </div>
           <SmartDocumentCapture
+            rules={captureRules}
             disabled={!can("purchases.draft")}
             supplierProfiles={suppliers.map((supplier) => ({
               supplierId: supplier.id,
@@ -1709,6 +1714,7 @@ export function NewBill({
   const stickySaveActions: ReactNode = (
     <>
       <SmartDocumentCapture
+        rules={captureRules}
         disabled={isTemplate || !can("purchases.draft") || mutation.isPending}
         supplierProfiles={suppliers.map((supplier) => ({
           supplierId: supplier.id,

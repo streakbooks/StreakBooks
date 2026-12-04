@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { useFormat } from "@/hooks/use-format";
 import { getOrgExtendedSettings } from "@/lib/settings/org-settings.functions";
+import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
+import { parseIdpRulesJson } from "@/lib/documents/idp/rules";
 import { listAccounts } from "@/lib/accounting/accounting.functions";
 import { listSuppliers, savePurchaseOrder } from "@/lib/purchases/purchases.functions";
 import {
@@ -109,6 +111,7 @@ function OrderForm({
   const fetchAccounts = useServerFn(listAccounts);
   const save = useServerFn(savePurchaseOrder);
   const fetchOrg = useServerFn(getOrgExtendedSettings);
+  const fetchPurchaseConfig = useServerFn(getOrganisationConfig);
   const { can } = useCan();
   const [contactId, setContactId] = useState(initial?.contact_id ?? "");
   const [orderDate, setOrderDate] = useState(
@@ -141,6 +144,13 @@ function OrderForm({
     queryKey: ["org-extended-settings", companyId],
     queryFn: () => fetchOrg({ data: { companyId } }),
   });
+  const purchaseConfigQ = useQuery({
+    queryKey: ["organisation-config", companyId, "purchases"],
+    queryFn: () => fetchPurchaseConfig({ data: { companyId, category: "purchases" } }),
+  });
+  const captureRules = purchaseConfigQ.isSuccess
+    ? parseIdpRulesJson(purchaseConfigQ.data.document["idp_rules_json"]).rules
+    : [];
   const suppliersQ = useQuery({
     queryKey: ["suppliers", companyId],
     queryFn: () => fetchSuppliers({ data: { companyId } }),
@@ -395,6 +405,7 @@ function OrderForm({
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <SmartDocumentCapture
+            rules={captureRules}
             disabled={Boolean(initial || savedId || mutation.isPending) || !can("purchases.draft")}
             supplierProfiles={suppliers.map((supplier) => ({
               supplierId: supplier.id,

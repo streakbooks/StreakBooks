@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import type { LocalCaptureResult } from "@/lib/documents/idp/local-capture";
 import type { SupplierProfile } from "@/lib/documents/idp/types";
+import type { IdpRule } from "@/lib/documents/idp/rules";
 
 const MAX_CAPTURE_BYTES = 8 * 1024 * 1024;
 const ACCEPTED_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"]);
@@ -20,11 +21,13 @@ const ACCEPTED_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"]);
 export function SmartDocumentCapture({
   onApply,
   supplierProfiles = [],
+  rules = [],
   disabled = false,
   label = "Upload document",
 }: {
   onApply: (file: File, result: LocalCaptureResult) => void | Promise<void>;
   supplierProfiles?: SupplierProfile[];
+  rules?: IdpRule[];
   disabled?: boolean;
   label?: string;
 }) {
@@ -52,6 +55,7 @@ export function SmartDocumentCapture({
         fileName: next.name,
         contentType: type,
         supplierProfiles,
+        rules,
       });
       setResult(captured);
     } catch (error) {
@@ -175,6 +179,25 @@ export function SmartDocumentCapture({
                   {result.pageSizes.length} page{result.pageSizes.length === 1 ? "" : "s"}
                 </span>
               </div>
+              {result.ruleResult.appliedRuleIds.length ? (
+                <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
+                  <p className="font-medium">Organisation rule suggestions</p>
+                  <ul className="mt-1 list-inside list-disc space-y-1 text-muted-foreground">
+                    {result.ruleResult.glAccountId ? (
+                      <li>Suggested ledger account: {result.ruleResult.glAccountId}</li>
+                    ) : null}
+                    {result.ruleResult.taxRate !== undefined ? (
+                      <li>Suggested tax rate: {result.ruleResult.taxRate}%</li>
+                    ) : null}
+                    {result.ruleResult.exceptions.map((item) => (
+                      <li key={item.code}>{item.message}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Suggestions are for review only and do not change coding or tax automatically.
+                  </p>
+                </div>
+              ) : null}
               {result.extraction.lineItems.length ? (
                 <div className="max-h-64 overflow-auto rounded-lg border">
                   <table className="w-full text-left text-sm">

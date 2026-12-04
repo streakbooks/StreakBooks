@@ -91,10 +91,13 @@ Sources: [Dext supplier statements](https://help.dext.com/en/articles/183198-how
 ## Accuracy, speed, reliability and scale benchmark protocol
 
 The committed unit fixtures are generated test strings, not representative real customer documents.
-`benchmarkIdp` reports exact header field accuracy, exact line-description precision/recall, failed
-cases and p50/p95/max local elapsed time for a caller-supplied gold corpus. The included fixture
-checks those metrics and catches regressions in labels, amounts, dates, tax, arithmetic, duplicate
-signals and matching; it cannot estimate production extraction accuracy or compare the named vendors.
+`benchmarkIdp` reports exact header field accuracy, exact line-description precision/recall,
+line-count accuracy when only counts are labelled, failed cases, per-field confidence, Brier score,
+10-bin expected calibration error, and p50/p95/max local elapsed time for a caller-supplied gold
+corpus. Failed extractions remain in expected-field and expected-line denominators; count-only labels
+do not inflate line identity precision/recall. The included fixture checks those metrics and catches
+regressions in labels, amounts, dates, tax, arithmetic, duplicate signals and matching; it cannot
+estimate production extraction accuracy or compare the named vendors.
 The repo currently has no approved, de-identified, rights-cleared gold corpus or competitor
 accounts/API credentials, so no real-world quality or speed benchmark is claimed.
 

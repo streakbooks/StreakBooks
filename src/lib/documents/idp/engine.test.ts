@@ -470,6 +470,60 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
       lineItemPrecision: 1,
       latencyMs: { p50: 2, p95: 2, max: 2 },
     });
+    expect(report.calibration.sampleCount).toBe(6);
+    expect(report.calibration.brierScore).toBeGreaterThanOrEqual(0);
+    expect(report.calibration.brierScore).toBeLessThanOrEqual(1);
+    expect(report.calibration.expectedCalibrationError).toBeGreaterThanOrEqual(0);
+  });
+
+  it("keeps failed extractions in field and line denominators and scores line counts separately", () => {
+    const report = benchmarkIdp([
+      {
+        id: "good",
+        ocr: [fixture],
+        expected: { supplier: "Harbor Supply", lineItems: ["Office paper"] },
+      },
+      {
+        id: "failed",
+        ocr: null as unknown as OcrResult[],
+        expected: { reference: "INV-2", lineItems: ["Consulting"] },
+      },
+    ]);
+
+    expect(report).toMatchObject({
+      caseCount: 2,
+      completed: 1,
+      failed: 1,
+      fieldCount: 2,
+      fieldCorrect: 1,
+      lineItemExpected: 2,
+      lineItemExtracted: 1,
+      lineItemExtractedTotal: 1,
+      lineItemCorrect: 1,
+      lineItemPrecision: 1,
+      lineItemRecall: 0.5,
+      lineItemCountCases: 0,
+      lineItemCountAccuracy: null,
+      calibration: { sampleCount: 2 },
+    });
+    expect(report.cases[1]?.fields).toEqual({ reference: false });
+    expect(report.cases[1]?.confidences).toEqual({ reference: 0 });
+  });
+
+  it("scores a line-count-only gold label without claiming line identity precision", () => {
+    const report = benchmarkIdp([
+      { id: "count-only", ocr: [fixture], expected: { lineItemCount: 1 } },
+    ]);
+    expect(report).toMatchObject({
+      lineItemExpected: 0,
+      lineItemExtracted: 0,
+      lineItemExtractedTotal: 1,
+      lineItemCountCases: 1,
+      lineItemCountCorrect: 1,
+      lineItemCountAccuracy: 1,
+      lineItemPrecision: null,
+      lineItemRecall: null,
+    });
   });
 
   it("extracts statement row dates, descriptions, signed amounts, balances and evidence", () => {

@@ -17,6 +17,7 @@ import { getAttachmentDownload } from "@/lib/documents/attachments.functions";
 import { listDocumentIdpSupplierMemory } from "@/lib/documents/review.functions";
 import { getDocumentIdpPurchaseOrderMatches } from "@/lib/documents/idp/match.functions";
 import { getDocumentIdpAccountSuggestions } from "@/lib/documents/idp/coding.functions";
+import { getDocumentIdpTaxSuggestions } from "@/lib/documents/idp/tax-suggestions.functions";
 import {
   readPrivateDocumentForLocalCapture,
   runLocalDocumentCapture,
@@ -41,6 +42,8 @@ type Result =
       purchaseOrderMatchWarning?: string;
       accountSuggestions?: AccountSuggestions;
       accountSuggestionWarning?: string;
+      taxSuggestions?: TaxSuggestions;
+      taxSuggestionWarning?: string;
     };
 
 type PurchaseOrderMatch = {
@@ -72,6 +75,27 @@ type AccountSuggestions = {
     }>;
   }>;
 };
+
+type TaxSuggestions = Array<{
+  description: string;
+  rateBps: number | null;
+  status:
+    | "rate_missing"
+    | "date_required"
+    | "treatment_required"
+    | "no_matching_code"
+    | "suggested"
+    | "choice_required";
+  candidates: Array<{
+    id: string;
+    code: string;
+    name: string;
+    treatment: string;
+    rateBps: number;
+    jurisdictionCode: string | null;
+    isRecoverable: boolean;
+  }>;
+}>;
 
 function formatMinorCurrency(minor: number, currency: string): string {
   const formatter = new Intl.NumberFormat(undefined, { style: "currency", currency });
@@ -105,6 +129,7 @@ export function DocumentOcrPanel({
   const supplierMemoryFn = useServerFn(listDocumentIdpSupplierMemory);
   const purchaseOrderMatchesFn = useServerFn(getDocumentIdpPurchaseOrderMatches);
   const accountSuggestionsFn = useServerFn(getDocumentIdpAccountSuggestions);
+  const taxSuggestionsFn = useServerFn(getDocumentIdpTaxSuggestions);
   const { can } = useCan();
   const [confirmed, setConfirmed] = useState(false);
   const [jobToken, setJobToken] = useState<string | null>(null);
@@ -169,6 +194,8 @@ export function DocumentOcrPanel({
       let purchaseOrderMatchWarning: string | undefined;
       let accountSuggestions: AccountSuggestions | undefined;
       let accountSuggestionWarning: string | undefined;
+      let taxSuggestions: TaxSuggestions | undefined;
+      let taxSuggestionWarning: string | undefined;
       const supplierName = capture.extraction.supplier?.value;
       const currency = capture.extraction.currency?.value;
       if (can("purchases.view") && supplierName && currency) {
@@ -219,6 +246,30 @@ export function DocumentOcrPanel({
             "Ledger account suggestions could not be verified. Review the account manually.";
         }
       }
+      if (can("purchases.view") && can("accounting.view") && capture.extraction.lineItems.length) {
+        try {
+          const documentDate = capture.extraction.issueDate?.value ?? null;
+          taxSuggestions = await taxSuggestionsFn({
+            data: {
+              companyId: input.companyId,
+              documentDate,
+              lines: capture.extraction.lineItems.map((line) => {
+                const rate = line.taxRate?.value;
+                return {
+                  description: line.description.value,
+                  rateBps:
+                    rate !== undefined && Number.isFinite(rate) && rate >= 0 && rate <= 100
+                      ? Math.round(rate * 100)
+                      : null,
+                };
+              }),
+            },
+          });
+        } catch {
+          taxSuggestionWarning =
+            "Tax code suggestions could not be verified. Confirm the tax code and treatment manually.";
+        }
+      }
       const extension = downloaded.fileName.toLowerCase().split(".").pop();
       const previewContentType =
         extension === "pdf"
@@ -236,6 +287,8 @@ export function DocumentOcrPanel({
         purchaseOrderMatchWarning,
         accountSuggestions,
         accountSuggestionWarning,
+        taxSuggestions,
+        taxSuggestionWarning,
         previewUrl: URL.createObjectURL(new Blob([arrayBuffer], { type: previewContentType })),
         previewContentType,
       };
@@ -265,6 +318,8 @@ export function DocumentOcrPanel({
         ...(value.accountSuggestionWarning
           ? { accountSuggestionWarning: value.accountSuggestionWarning }
           : {}),
+        ...(value.taxSuggestions ? { taxSuggestions: value.taxSuggestions } : {}),
+        ...(value.taxSuggestionWarning ? { taxSuggestionWarning: value.taxSuggestionWarning } : {}),
       });
       toast.success("Local extraction finished. Verify the suggestions before saving.");
     },
@@ -536,6 +591,64 @@ export function DocumentOcrPanel({
               ) : (
                 <p className="text-xs text-muted-foreground">
                   A supplier and invoice line description are needed to rank prior posted coding.
+                </p>
+              )}
+            </section>
+          ) : null}
+          {result.source === "local" && can("purchases.view") && can("accounting.view") ? (
+            <section
+              aria-label="Tax code suggestions"
+              className="space-y-2 rounded-md border bg-background p-3"
+            >
+              <h5 className="text-sm font-semibold">Purchase tax code suggestions</h5>
+              <p className="text-xs text-muted-foreground">
+                Compared with this company’s purchase tax codes effective on the extracted document
+                date and configured for its jurisdiction. Verify the date and treatment; suggestions
+                never set a code or tax treatment.
+              </p>
+              {result.taxSuggestionWarning ? (
+                <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+                  {result.taxSuggestionWarning}
+                </p>
+              ) : result.taxSuggestions?.length ? (
+                <ul className="space-y-2">
+                  {result.taxSuggestions.map((line, index) => (
+                    <li key={`${line.description}-${index}`} className="rounded border p-2 text-xs">
+                      <strong>{line.description}</strong>
+                      {line.status === "suggested" && line.candidates[0] ? (
+                        <p className="mt-1">
+                          Candidate: {line.candidates[0].code} · {line.candidates[0].name} ·{" "}
+                          {line.candidates[0].rateBps / 100}% · {line.candidates[0].treatment}
+                          {line.candidates[0].isRecoverable
+                            ? " · recoverable"
+                            : " · non-recoverable"}
+                        </p>
+                      ) : line.status === "choice_required" ? (
+                        <p className="mt-1 text-amber-700 dark:text-amber-400">
+                          Multiple effective codes match {line.rateBps! / 100}%; choose and verify
+                          the treatment manually:{" "}
+                          {line.candidates
+                            .map((code) => `${code.code} (${code.treatment})`)
+                            .join(", ")}
+                          .
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-muted-foreground">
+                          {line.status === "rate_missing"
+                            ? "A line-level tax rate was not extracted."
+                            : line.status === "date_required"
+                              ? "A verified document date is required to check effective tax rates."
+                              : line.status === "treatment_required"
+                                ? "A zero rate is not enough to distinguish exempt, zero-rated, outside-scope, no-tax, or reverse-charge treatment."
+                                : "No active purchase tax code matches this rate, date, and jurisdiction."}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Extracted line items are needed before comparing purchase tax codes.
                 </p>
               )}
             </section>

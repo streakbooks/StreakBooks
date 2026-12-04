@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SecuritySettingsCard } from "@/components/auth/SecuritySettingsCard";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { PersonalAppearanceCard } from "@/components/settings/PersonalAppearanceCard";
+import { KeyboardShortcutsCard } from "@/components/settings/KeyboardShortcutsCard";
 import { authCallbackUrl, clearNext, rememberNext } from "@/lib/auth-session";
 import { normalizeEmailChangeAddress } from "@/lib/auth-email-change";
 
@@ -217,6 +218,7 @@ function ProfilePage() {
           </Card>
 
           <PersonalAppearanceCard key={user.id} userId={user.id} />
+          <KeyboardShortcutsCard key={`shortcuts-${user.id}`} userId={user.id} />
 
           <ChangePasswordCard />
           <SecuritySettingsCard />

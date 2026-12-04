@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { effectiveBindings, normalizeBinding, validatePreferences } from "./keybindings";
+
+describe("keyboard shortcut preferences", () => {
+  it("preserves existing default search shortcuts", () => {
+    expect(effectiveBindings({}, "global.search")).toEqual(["Ctrl+K", "Meta+K"]);
+    expect(effectiveBindings({}, "settings.search")).toEqual(["Ctrl+Shift+K", "Meta+Shift+K"]);
+  });
+  it("normalizes modifier order and letter case", () => {
+    expect(normalizeBinding("Shift+Alt+b")).toBe("Alt+Shift+B");
+  });
+  it.each(["K", "Ctrl+C", "Meta+W", "Ctrl+Alt+K", "Alt+K", "Ctrl+Ctrl+K", "F5", "Ctrl+1"])("rejects unsafe combination %s", (binding) => {
+    expect(normalizeBinding(binding)).toBeNull();
+  });
+  it("supports disabled actions and multiple bindings", () => {
+    const prefs = validatePreferences({ "global.search": [], "settings.search": ["Alt+Shift+B", "Alt+Shift+I"] });
+    expect(effectiveBindings(prefs, "global.search")).toEqual([]);
+    expect(effectiveBindings(prefs, "settings.search")).toHaveLength(2);
+  });
+  it("rejects conflicts against unchanged defaults", () => {
+    expect(() => validatePreferences({ "settings.search": ["Ctrl+K"] })).toThrow(/assigned/);
+  });
+  it("rejects unknown actions and duplicate bindings", () => {
+    expect(() => validatePreferences({ "post-payment": ["Alt+Shift+P"] })).toThrow();
+    expect(() => validatePreferences({ "global.search": ["Alt+Shift+B", "Shift+Alt+b"] })).toThrow();
+  });
+});

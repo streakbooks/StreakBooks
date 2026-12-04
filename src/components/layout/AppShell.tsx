@@ -758,7 +758,7 @@ function PriorityUtilityActions({
         ))}
       </div>
       <div ref={fixedRef} className="flex shrink-0 flex-nowrap items-center gap-1">
-        <GlobalSearch />
+        <GlobalSearch userId={user.id} />
         <ThemeToggle />
         <HeaderTools
           userId={user.id}

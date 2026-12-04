@@ -242,6 +242,81 @@ export function DocumentOcrPanel({
                     ) : null,
                   )}
                 </div>
+                {result.accountingExtraction.taxRates.length ? (
+                  <p className="text-xs">
+                    <strong>Detected tax rates:</strong>{" "}
+                    {result.accountingExtraction.taxRates
+                      .map(
+                        (taxRate) => `${taxRate.value}% (${Math.round(taxRate.confidence * 100)}%)`,
+                      )
+                      .join(", ")}
+                  </p>
+                ) : null}
+                <div className="space-y-2">
+                  <h6 className="text-xs font-semibold">
+                    Line items ({result.accountingExtraction.lineItems.length})
+                  </h6>
+                  {result.accountingExtraction.lineItems.length ? (
+                    <div className="overflow-x-auto rounded border bg-background">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b bg-muted/40">
+                          <tr>
+                            <th scope="col" className="p-2">
+                              Description and evidence
+                            </th>
+                            <th scope="col" className="p-2">
+                              Quantity
+                            </th>
+                            <th scope="col" className="p-2">
+                              Unit price
+                            </th>
+                            <th scope="col" className="p-2">
+                              Line total
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {result.accountingExtraction.lineItems.map((item, index) => (
+                            <tr
+                              key={`${item.description.value}-${index}`}
+                              className="border-b last:border-0"
+                            >
+                              <td className="p-2">
+                                <span>{item.description.value}</span>
+                                <span className="ml-1 text-muted-foreground">
+                                  {Math.round(item.description.confidence * 100)}%
+                                </span>
+                                {item.description.evidence.map((evidence, evidenceIndex) => (
+                                  <span
+                                    key={`${index}-${evidenceIndex}`}
+                                    className="block text-muted-foreground"
+                                  >
+                                    Page {evidence.page}: {evidence.text}
+                                  </span>
+                                ))}
+                              </td>
+                              <td className="p-2">{item.quantity?.value ?? "—"}</td>
+                              <td className="p-2">
+                                {item.unitPrice
+                                  ? `${item.unitPrice.value.currency} ${item.unitPrice.value.minor}`
+                                  : "—"}
+                              </td>
+                              <td className="p-2">
+                                {item.gross
+                                  ? `${item.gross.value.currency} ${item.gross.value.minor}`
+                                  : "—"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      No line items were confidently identified. Check the document manually.
+                    </p>
+                  )}
+                </div>
                 {result.accountingExtraction.exceptions.length ? (
                   <ul className="list-inside list-disc text-xs text-amber-700 dark:text-amber-400">
                     {result.accountingExtraction.exceptions.map((exception) => (

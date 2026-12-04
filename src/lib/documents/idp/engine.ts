@@ -287,44 +287,100 @@ export function extractAccountingDocument(
       message: "Document type needs human review.",
     });
 
-  const supplierHit = profiles
-    .map((profile) => ({
-      profile,
-      score: Math.max(
-        ...[profile.displayName, ...profile.aliases].map((a) => {
-          const n = norm(a),
-            text = norm(joined);
-          return n && text.includes(n) ? Math.min(1, 0.74 + n.length / 100) : 0;
+  const supplierPattern = /\b(?:supplier|vendor|sold by|from)\s*[:#-]?/i;
+  const supplierLabelHit = candidateAfterLabel(
+    all.map((item) => item.line),
+    supplierPattern,
+  );
+  const supplierLabelValue = supplierLabelHit ? norm(supplierLabelHit.value) : "";
+  const supplierEvidenceLines = supplierLabelHit
+    ? all.filter((item) => item.line === supplierLabelHit.line)
+    : all.slice(0, 8);
+  const supplierCandidates = profiles
+    .map((profile) => {
+      const matches = [profile.displayName, ...profile.aliases].map((alias) => {
+        const candidate = norm(alias);
+        if (!candidate) return { score: 0, alias };
+        let score = 0;
+        for (const item of supplierEvidenceLines) {
+          const line = norm(item.line.text);
+          const exact = candidate === supplierLabelValue || candidate === line;
+          const boundedPhrase =
+            line === candidate ||
+            line.startsWith(`${candidate} `) ||
+            line.endsWith(` ${candidate}`) ||
+            line.includes(` ${candidate} `);
+          if (exact) score = Math.max(score, 1);
+          else if (candidate.split(" ").length >= 2 && boundedPhrase)
+            score = Math.max(score, Math.min(0.92, 0.76 + candidate.length / 100));
+        }
+        return { score, alias };
+      });
+      const best = matches.sort((left, right) => right.score - left.score)[0]!;
+      return {
+        profile,
+        score: best.score,
+        matchedAlias: best.alias,
+        evidenceLine: supplierEvidenceLines.find((item) => {
+          const line = norm(item.line.text);
+          const candidate = norm(best.alias);
+          return (
+            candidate === supplierLabelValue ||
+            candidate === line ||
+            line.startsWith(`${candidate} `) ||
+            line.endsWith(` ${candidate}`) ||
+            line.includes(` ${candidate} `)
+          );
         }),
-      ),
-    }))
-    .sort((a, b) => b.score - a.score)[0];
+      };
+    })
+    .filter((candidate) => candidate.score > 0)
+    .sort((a, b) => b.score - a.score);
+  const distinctSupplierCandidatesById = new Map<string, (typeof supplierCandidates)[number]>();
+  for (const candidate of supplierCandidates)
+    if (!distinctSupplierCandidatesById.has(candidate.profile.supplierId))
+      distinctSupplierCandidatesById.set(candidate.profile.supplierId, candidate);
+  const distinctSupplierCandidates = [...distinctSupplierCandidatesById.values()];
+  const bestSupplierCandidate = distinctSupplierCandidates[0];
+  const secondSupplierCandidate = distinctSupplierCandidates[1];
+  const supplierMatchAmbiguous = Boolean(
+    bestSupplierCandidate &&
+    secondSupplierCandidate &&
+    secondSupplierCandidate.score >= 0.72 &&
+    bestSupplierCandidate.score - secondSupplierCandidate.score < 0.12,
+  );
+  const supplierHit = supplierMatchAmbiguous ? undefined : bestSupplierCandidate;
+  if (supplierMatchAmbiguous)
+    exceptions.push({
+      code: "supplier_match_ambiguous",
+      severity: "review",
+      message:
+        "More than one supplier matches this document. Confirm the supplier before using supplier-specific defaults.",
+      fields: ["supplier", "currency"],
+    });
   let supplier: Extracted<string> | undefined;
   if (supplierHit && supplierHit.score > 0) {
-    const evidenceLine = all.find((x) =>
-      [supplierHit.profile.displayName, ...supplierHit.profile.aliases].some((a) =>
-        norm(x.line.text).includes(norm(a)),
-      ),
-    );
     supplier = extracted(
       supplierHit.profile.displayName,
       supplierHit.score,
-      evidenceLine
-        ? [lineEvidence(evidenceLine.line, evidenceLine.page, evidenceLine.engines)]
+      supplierHit.evidenceLine
+        ? [
+            lineEvidence(
+              supplierHit.evidenceLine.line,
+              supplierHit.evidenceLine.page,
+              supplierHit.evidenceLine.engines,
+            ),
+          ]
         : [],
       "tenant-supplier-alias",
     );
   } else {
-    const hit = candidateAfterLabel(
-      all.map((x) => x.line),
-      /\b(?:supplier|vendor|sold by|from)\s*[:#-]?/i,
-    );
-    if (hit) {
-      const x = all.find((v) => v.line === hit.line)!;
+    if (supplierLabelHit) {
+      const x = all.find((v) => v.line === supplierLabelHit.line)!;
       supplier = extracted(
-        hit.value,
-        scoreEvidence(hit.line) * 0.78,
-        [lineEvidence(hit.line, x.page, x.engines)],
+        supplierLabelHit.value,
+        scoreEvidence(supplierLabelHit.line) * 0.78,
+        [lineEvidence(supplierLabelHit.line, x.page, x.engines)],
         "supplier-label",
       );
     }

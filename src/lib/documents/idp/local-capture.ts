@@ -7,7 +7,7 @@ import {
 import type { PrivateDocumentDownload } from "./local-download";
 import { recognizeDocumentLocally } from "./local-ocr";
 export { readPrivateDocumentForLocalCapture } from "./local-download";
-import type { ExtractedStatementLine, InvoiceExtraction } from "./types";
+import type { ExtractedStatementLine, InvoiceExtraction, SupplierProfile } from "./types";
 
 export type LocalCaptureResult = {
   extraction: InvoiceExtraction;
@@ -40,12 +40,13 @@ export async function runLocalDocumentCapture(input: {
   bytes: Uint8Array;
   fileName: string;
   contentType: string | null;
+  supplierProfiles?: SupplierProfile[];
   acceptedSupplierNames?: string[];
 }): Promise<LocalCaptureResult> {
   const ocr = await recognizeDocumentLocally(input);
   const consensus = consensusOcr(ocr);
   const extraction = applyLearnedSupplierMemory(
-    extractAccountingDocument([consensus]),
+    extractAccountingDocument([consensus], input.supplierProfiles ?? []),
     input.acceptedSupplierNames ?? [],
   );
   const suggestions: LocalCaptureResult["suggestions"] = {

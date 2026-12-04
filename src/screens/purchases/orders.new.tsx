@@ -34,6 +34,7 @@ import {
   DocumentRecordPanel,
   type DocumentRecordHandle,
 } from "@/components/documents/DocumentRecordPanel";
+import { SmartDocumentCapture } from "@/components/documents/SmartDocumentCapture";
 import { AccountLookup, ContactLookup, LookupSelect } from "@/components/lookup";
 import { AccountCreateForm, ContactCreateForm } from "@/components/lookup/create-forms";
 import { Button } from "@/components/ui/button";
@@ -320,6 +321,28 @@ function OrderForm({
       return next;
     });
   };
+  const applyDocumentCapture = async (
+    file: File,
+    capture: import("@/lib/documents/idp/local-capture").LocalCaptureResult,
+  ) => {
+    const supplierName = capture.suggestions.supplierName;
+    if (supplierName) {
+      const normalise = (value: string) =>
+        value
+          .trim()
+          .toLocaleLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, " ");
+      const matches = suppliers.filter(
+        (supplier) => normalise(supplier.name) === normalise(supplierName),
+      );
+      if (matches.length === 1) {
+        setContactId(matches[0]!.id);
+        if (matches[0]!.default_currency) setCurrencyOverride(matches[0]!.default_currency);
+      }
+    }
+    if (capture.suggestions.documentDate) setOrderDate(capture.suggestions.documentDate);
+    recordRef.current?.queue([file]);
+  };
   const requiredQueries = [suppliersQ, accountsQ, orgQ];
   if (requiredQueries.some((query) => query.isError))
     return <QueryErrorState queries={requiredQueries} title="Could not load order options" />;
@@ -337,9 +360,17 @@ function OrderForm({
       ]}
       meta={<StatusBadge status="draft" label={savedId ? "Saved draft" : "Draft"} />}
       actions={
-        <Button variant="outline" size="sm" asChild>
-          <Link to="/purchases/orders">Back to orders</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <SmartDocumentCapture
+            disabled={Boolean(initial || savedId || mutation.isPending) || !can("purchases.draft")}
+            supplierNames={suppliers.map((supplier) => supplier.name)}
+            label="Upload PO"
+            onApply={applyDocumentCapture}
+          />
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/purchases/orders">Back to orders</Link>
+          </Button>
+        </div>
       }
       stickyActions={
         <Button

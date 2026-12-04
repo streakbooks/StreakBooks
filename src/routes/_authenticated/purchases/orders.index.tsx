@@ -77,9 +77,14 @@ function OrdersList() {
       description="Approve supplier commitments, track deliveries, receive goods and bill the quantities received."
       actions={
         can("purchases.draft") ? (
-          <Button size="sm" asChild>
-            <Link to="/purchases/orders/new">New order</Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/purchases/orders/new">Upload PO</Link>
+            </Button>
+            <Button size="sm" asChild>
+              <Link to="/purchases/orders/new">New order</Link>
+            </Button>
+          </div>
         ) : null
       }
     >

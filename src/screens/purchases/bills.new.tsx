@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, Loader2, MoreHorizontal, Paperclip, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { useActiveCompany } from "@/hooks/use-active-company";
+import { useCan } from "@/hooks/use-can";
 import { listAccounts } from "@/lib/accounting/accounting.functions";
 import {
   listSuppliers,
@@ -100,6 +101,7 @@ import {
   DocumentRecordPanel,
   type DocumentRecordHandle,
 } from "@/components/documents/DocumentRecordPanel";
+import { SmartDocumentCapture } from "@/components/documents/SmartDocumentCapture";
 import { PurchasesDocumentLines } from "@/components/purchases/PurchasesDocumentLines";
 import { emptyPurchaseLine, type PurchaseLineFormState } from "@/lib/purchases/line-form-state";
 import { createEmptyDocumentLines } from "@/lib/ui/document-line-defaults";
@@ -245,6 +247,7 @@ export function NewBill({
 } = {}) {
   const isTemplate = mode === "template";
   const { company } = useActiveCompany();
+  const { can } = useCan();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -1374,6 +1377,32 @@ export function NewBill({
     if (!documentId) setPendingAttachments(next);
   };
 
+  const applyDocumentCapture = async (
+    file: File,
+    capture: import("@/lib/documents/idp/local-capture").LocalCaptureResult,
+  ) => {
+    const suggestions = capture.suggestions;
+    if (suggestions.supplierName) {
+      const normalise = (value: string) =>
+        value
+          .trim()
+          .toLocaleLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, " ");
+      const matches = suppliers.filter(
+        (supplier) => normalise(supplier.name) === normalise(suggestions.supplierName!),
+      );
+      if (matches.length === 1) onSupplierChange(matches[0]!.id);
+    }
+    if (suggestions.reference) setSupplierInvoiceNumber(suggestions.reference);
+    if (suggestions.documentDate) {
+      setBillDate(suggestions.documentDate);
+      applyDueFromTerms(suggestions.documentDate, paymentTermId);
+    }
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    await onFilesSelected(transfer.files);
+  };
+
   const totalsPreview = (() => {
     try {
       return computeBillTotals(
@@ -1585,6 +1614,11 @@ export function NewBill({
 
   const stickySaveActions: ReactNode = (
     <>
+      <SmartDocumentCapture
+        disabled={isTemplate || !can("purchases.draft") || mutation.isPending}
+        supplierNames={suppliers.map((supplier) => supplier.name)}
+        onApply={applyDocumentCapture}
+      />
       <Button
         size="sm"
         variant="outline"

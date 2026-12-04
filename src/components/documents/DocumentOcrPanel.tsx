@@ -19,6 +19,7 @@ import { getDocumentIdpPurchaseOrderMatches } from "@/lib/documents/idp/match.fu
 import { getDocumentIdpAccountSuggestions } from "@/lib/documents/idp/coding.functions";
 import { getDocumentIdpTaxSuggestions } from "@/lib/documents/idp/tax-suggestions.functions";
 import { getDocumentIdpDuplicateSuggestions } from "@/lib/documents/idp/duplicate-suggestions.functions";
+import { getDocumentIdpSupplierStatementReconciliation } from "@/lib/documents/idp/statement-reconciliation.functions";
 import {
   readPrivateDocumentForLocalCapture,
   runLocalDocumentCapture,
@@ -50,6 +51,8 @@ type Result =
       duplicateExpenseClaimsChecked?: boolean;
       duplicateScanTruncated?: boolean;
       duplicateSuggestionWarning?: string;
+      statementReconciliation?: StatementReconciliation;
+      statementReconciliationWarning?: string;
     };
 
 type PurchaseOrderMatch = {
@@ -116,6 +119,38 @@ type DuplicateMatches = Array<{
   reasons: Array<"supplier_reference" | "supplier_amount_date">;
 }>;
 
+type StatementReconciliation = {
+  supplierMatched: boolean;
+  scanTruncated: boolean;
+  lines: Array<{
+    status: "matched" | "probable_match" | "missing_in_books";
+    confidence: number;
+    statement: {
+      date: string;
+      description: string;
+      reference: string | null;
+      totalMinor: number;
+      currency: string;
+    };
+    bill: {
+      id: string;
+      reference: string | null;
+      date: string;
+      totalMinor: number;
+      currency: string;
+      status: string;
+    } | null;
+  }>;
+  notOnStatement: Array<{
+    id: string;
+    reference: string | null;
+    date: string;
+    totalMinor: number;
+    currency: string;
+    status: string;
+  }>;
+};
+
 function formatMinorCurrency(minor: number, currency: string): string {
   const formatter = new Intl.NumberFormat(undefined, { style: "currency", currency });
   const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
@@ -150,6 +185,7 @@ export function DocumentOcrPanel({
   const accountSuggestionsFn = useServerFn(getDocumentIdpAccountSuggestions);
   const taxSuggestionsFn = useServerFn(getDocumentIdpTaxSuggestions);
   const duplicateSuggestionsFn = useServerFn(getDocumentIdpDuplicateSuggestions);
+  const statementReconciliationFn = useServerFn(getDocumentIdpSupplierStatementReconciliation);
   const { can } = useCan();
   const [confirmed, setConfirmed] = useState(false);
   const [jobToken, setJobToken] = useState<string | null>(null);
@@ -221,8 +257,43 @@ export function DocumentOcrPanel({
       let duplicateExpenseClaimsChecked: boolean | undefined;
       let duplicateScanTruncated: boolean | undefined;
       let duplicateSuggestionWarning: string | undefined;
+      let statementReconciliation: StatementReconciliation | undefined;
+      let statementReconciliationWarning: string | undefined;
       const supplierName = capture.extraction.supplier?.value;
       const currency = capture.extraction.currency?.value;
+      if (
+        can("purchases.view") &&
+        supplierName &&
+        currency &&
+        capture.extraction.kind.value === "supplier_statement" &&
+        capture.statementLines.length
+      ) {
+        try {
+          statementReconciliation = await statementReconciliationFn({
+            data: {
+              companyId: input.companyId,
+              supplierName,
+              currency,
+              lines: capture.statementLines.flatMap((line) => {
+                const amount = line.debit?.value ?? line.credit?.value;
+                if (!amount) return [];
+                return [
+                  {
+                    date: line.date.value,
+                    description: line.description.value,
+                    reference: line.reference?.value ?? null,
+                    totalMinor: amount.minor,
+                    currency: amount.currency,
+                  },
+                ];
+              }),
+            },
+          });
+        } catch {
+          statementReconciliationWarning =
+            "Supplier statement matches could not be verified. Review the supplier ledger manually.";
+        }
+      }
       if (can("purchases.view") && supplierName && currency) {
         const lines = capture.extraction.lineItems.flatMap((line) => {
           const quantity = line.quantity?.value;
@@ -340,6 +411,8 @@ export function DocumentOcrPanel({
         duplicateExpenseClaimsChecked,
         duplicateScanTruncated,
         duplicateSuggestionWarning,
+        statementReconciliation,
+        statementReconciliationWarning,
         previewUrl: URL.createObjectURL(new Blob([arrayBuffer], { type: previewContentType })),
         previewContentType,
       };
@@ -545,7 +618,125 @@ export function DocumentOcrPanel({
               {warning}
             </p>
           ))}
-          {result.source === "local" && can("purchases.view") ? (
+          {result.source === "local" &&
+          can("purchases.view") &&
+          result.accountingExtraction.kind.value === "supplier_statement" ? (
+            result.accountingExtraction.kind.value === "supplier_statement" ? (
+              <section
+                aria-label="Supplier statement reconciliation"
+                className="space-y-2 rounded-md border bg-background p-3"
+              >
+                <h5 className="text-sm font-semibold">Supplier statement reconciliation</h5>
+                <p className="text-xs text-muted-foreground">
+                  Compare extracted statement rows with this supplier’s bills. Results are advisory
+                  and do not change accounting records.
+                </p>
+                {result.statementReconciliationWarning ? (
+                  <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+                    {result.statementReconciliationWarning}
+                  </p>
+                ) : result.statementReconciliation?.supplierMatched ? (
+                  <>
+                    {result.statementReconciliation.scanTruncated ? (
+                      <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+                        The bill scan reached its record limit. Review the complete supplier ledger
+                        before relying on this comparison.
+                      </p>
+                    ) : null}
+                    <p className="text-xs">
+                      {
+                        result.statementReconciliation.lines.filter(
+                          (line) => line.status === "matched",
+                        ).length
+                      }{" "}
+                      matched ·{" "}
+                      {
+                        result.statementReconciliation.lines.filter(
+                          (line) => line.status === "probable_match",
+                        ).length
+                      }{" "}
+                      probable ·{" "}
+                      {
+                        result.statementReconciliation.lines.filter(
+                          (line) => line.status === "missing_in_books",
+                        ).length
+                      }{" "}
+                      not found in bills · {result.statementReconciliation.notOnStatement.length}{" "}
+                      bills absent from statement
+                    </p>
+                    <ul className="space-y-2">
+                      {result.statementReconciliation.lines.map((line, index) => (
+                        <li
+                          key={`${line.statement.reference ?? line.statement.date}-${index}`}
+                          className="rounded border p-2 text-xs"
+                        >
+                          <strong>{line.statement.reference ?? line.statement.description}</strong>
+                          <span>
+                            {" "}
+                            · {line.statement.date} · {line.statement.currency}{" "}
+                            {formatMinorCurrency(
+                              line.statement.totalMinor,
+                              line.statement.currency,
+                            )}
+                          </span>
+                          {line.bill ? (
+                            <p className="mt-1">
+                              {line.status === "matched" ? "Matched" : "Probable match"} (
+                              {Math.round(line.confidence * 100)}%):{" "}
+                              <a
+                                className="underline underline-offset-2"
+                                href={`/purchases/bills/${line.bill.id}`}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                Bill {line.bill.reference ?? line.bill.id.slice(0, 8)}
+                              </a>
+                            </p>
+                          ) : (
+                            <p className="mt-1 text-amber-700 dark:text-amber-400">
+                              No corresponding bill found; check reference, amount, and date.
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {result.statementReconciliation.notOnStatement.length ? (
+                      <div className="space-y-1 border-t pt-2">
+                        <p className="text-xs font-medium">Bills not listed on this statement</p>
+                        {result.statementReconciliation.notOnStatement.map((bill) => (
+                          <p key={bill.id} className="text-xs">
+                            <a
+                              className="underline underline-offset-2"
+                              href={`/purchases/bills/${bill.id}`}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {bill.reference ?? `Bill ${bill.id.slice(0, 8)}`}
+                            </a>
+                            {` · ${bill.date} · ${bill.currency} ${formatMinorCurrency(bill.totalMinor, bill.currency)}`}
+                          </p>
+                        ))}
+                      </div>
+                    ) : null}
+                  </>
+                ) : result.statementReconciliation ? (
+                  <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+                    {result.statementReconciliation.scanTruncated
+                      ? "Supplier records exceed the safe matching limit, so no comparison was run. Confirm the supplier manually."
+                      : "Supplier identity was not unique enough to compare. Confirm the supplier manually."}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Extracted statement rows, supplier identity and currency are required before
+                    comparison.
+                  </p>
+                )}
+              </section>
+            ) : null
+          ) : null}
+          {result.source === "local" &&
+          can("purchases.view") &&
+          result.accountingExtraction.kind.value !== "supplier_statement" ? (
             <section
               aria-label="Purchase order match suggestions"
               className="space-y-2 rounded-md border bg-background p-3"

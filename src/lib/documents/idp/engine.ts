@@ -129,13 +129,12 @@ function norm(s: string): string {
     .trim();
 }
 function lineEvidence(line: OcrLine, page: number, engines: string[]): Evidence {
-  const confidences = (line.words ?? []).map((word) => clamp(word.confidence));
   return {
     page,
     text: safeText(line.text),
     ...(line.region ? { region: line.region } : {}),
     engineIds: engines,
-    ...(confidences.length ? {} : {}),
+    ...(line.engineAgreement ? { engineAgreement: line.engineAgreement } : {}),
   };
 }
 function scoreEvidence(line: OcrLine): number {
@@ -656,8 +655,9 @@ export function extractAccountingDocument(
   };
 }
 
-/** Consensus uses agreement and calibrated OCR confidence; it never invents a confidence guarantee. */
+/** Preserve OCR confidence and report independent-engine agreement as separate evidence. */
 export function consensusOcr(results: OcrResult[]): OcrResult {
+  const engineCount = new Set(results.map((result) => result.engine)).size;
   const byPage = new Map<number, Map<string, Array<{ line: OcrLine; engine: string }>>>();
   for (const result of results)
     for (const page of result.pages)
@@ -675,18 +675,23 @@ export function consensusOcr(results: OcrResult[]): OcrResult {
     .map(([page, values]) => ({
       page,
       lines: [...values.values()].map((items) => {
-        const best = [...items].sort((a, b) => scoreEvidence(b.line) - scoreEvidence(a.line))[0]!;
-        const agreement = items.length / Math.max(1, results.length);
-        const confidence = 1 - (1 - scoreEvidence(best.line)) * (1 - agreement * 0.35);
-        const words = best.line.words?.map((w) => ({
-          ...w,
-          confidence: clamp(w.confidence * (0.7 + agreement * 0.3)),
-        }));
+        const perEngine = new Map<string, OcrLine>();
+        for (const item of items) {
+          const previous = perEngine.get(item.engine);
+          if (!previous || scoreEvidence(item.line) > scoreEvidence(previous))
+            perEngine.set(item.engine, item.line);
+        }
+        const best = [...perEngine.entries()]
+          .map(([engine, line]) => ({ engine, line }))
+          .sort((a, b) => scoreEvidence(b.line) - scoreEvidence(a.line))[0]!;
+        const engineIds = [...perEngine.keys()];
         return {
           ...best.line,
-          engineIds: [...new Set(items.map((item) => item.engine))],
-          ...(words ? { words } : {}),
-          words: words ?? [{ text: best.line.text, confidence }],
+          engineIds,
+          engineAgreement: { agreeingEngineCount: engineIds.length, engineCount },
+          words: best.line.words ?? [
+            { text: best.line.text, confidence: scoreEvidence(best.line) },
+          ],
         };
       }),
     }));

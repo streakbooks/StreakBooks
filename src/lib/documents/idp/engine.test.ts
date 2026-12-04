@@ -171,14 +171,31 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     ).rejects.toThrow("All configured");
   });
 
-  it("uses independent OCR agreement for line confidence without losing original text", () => {
+  it("reports independent OCR agreement separately without inflating OCR confidence", () => {
     const second: OcrResult = { ...fixture, engine: "other-ocr" };
     const result = consensusOcr([fixture, second]);
     expect(result.pages[0]?.lines.map((x) => x.text)).toContain("TAX INVOICE");
-    expect(result.pages[0]?.lines[0]?.words?.[0]?.confidence).toBeGreaterThan(0.58);
+    expect(result.pages[0]?.lines[0]?.words?.[0]?.confidence).toBe(0.58);
     expect(result.pages[0]?.lines[0]?.engineIds).toEqual(["fixture-text", "other-ocr"]);
+    expect(result.pages[0]?.lines[0]?.engineAgreement).toEqual({
+      agreeingEngineCount: 2,
+      engineCount: 2,
+    });
     const extracted = extractAccountingDocument([result]);
     expect(extracted.kind.evidence[0]?.engineIds).toEqual(["fixture-text", "other-ocr"]);
+    expect(extracted.kind.evidence[0]?.engineAgreement).toEqual({
+      agreeingEngineCount: 2,
+      engineCount: 2,
+    });
+    const duplicateLinesFromOneEngine: OcrResult = {
+      ...fixture,
+      pages: fixture.pages.map((page) => ({ ...page, lines: [...page.lines, ...page.lines] })),
+    };
+    const deduplicated = consensusOcr([duplicateLinesFromOneEngine, second]);
+    expect(deduplicated.pages[0]?.lines[0]?.engineAgreement).toEqual({
+      agreeingEngineCount: 2,
+      engineCount: 2,
+    });
   });
 
   it("matches suppliers by tenant-provided aliases and predicts GL with reasons", () => {

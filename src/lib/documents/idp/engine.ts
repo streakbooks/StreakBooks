@@ -55,16 +55,48 @@ const currencies: Record<string, number> = {
   OMR: 3,
   JOD: 3,
   TND: 3,
+  CLF: 4,
 };
 const currencySymbols: Record<string, string> = {
-  $: "USD",
   "€": "EUR",
   "£": "GBP",
   "₹": "INR",
-  "¥": "JPY",
 };
+// Rely on the runtime's ISO currency data when available. The curated table is a
+// fallback for older runtimes; it also keeps extraction deterministic offline.
+const intlCurrencyValues = Intl as typeof Intl & {
+  supportedValuesOf?: (key: "currency") => string[];
+};
+const supportedCurrencyCodes = intlCurrencyValues.supportedValuesOf
+  ? new Set(intlCurrencyValues.supportedValuesOf("currency"))
+  : null;
+const currencyFractionDigits = new Map<string, number>();
+
+function fractionDigits(currency: string): number | null {
+  if (!/^[A-Z]{3}$/.test(currency)) return null;
+  if (currencyFractionDigits.has(currency)) return currencyFractionDigits.get(currency)!;
+  if (
+    supportedCurrencyCodes
+      ? !supportedCurrencyCodes.has(currency) && currencies[currency] === undefined
+      : currencies[currency] === undefined
+  )
+    return null;
+  try {
+    const digits: number | undefined = supportedCurrencyCodes
+      ? supportedCurrencyCodes.has(currency)
+        ? new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
+            .maximumFractionDigits
+        : currencies[currency]!
+      : currencies[currency]!;
+    if (digits === undefined || !Number.isInteger(digits) || digits < 0 || digits > 4) return null;
+    currencyFractionDigits.set(currency, digits);
+    return digits;
+  } catch {
+    return null;
+  }
+}
 const amountPattern =
-  /(?:([A-Z]{3})\s*)?((-?\s*[$€£₹¥]?\s*\d[\d,.'’ ]*(?:[.,]\d{1,3})?\)?|\(\s*\d[\d,.'’ ]*(?:[.,]\d{1,3})?\s*\)))/;
+  /(?:([A-Z]{3})\s*)?((-?\s*[$€£₹¥]?\s*\d[\d,.'’ ]*(?:[.,]\d{1,4})?\)?|\(\s*\d[\d,.'’ ]*(?:[.,]\d{1,4})?\s*\)))/;
 const kindPatterns: Array<[DocumentKind, RegExp]> = [
   ["supplier_statement", /\b(statement of account|supplier statement|account statement)\b/i],
   ["bank_statement", /\b(bank statement|account activity|transaction history)\b/i],
@@ -131,7 +163,7 @@ function parseNumber(raw: string): number | null {
   else if (comma >= 0) {
     const decimals = s.length - comma - 1;
     s =
-      decimals > 0 && decimals <= 3 ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+      decimals > 0 && decimals <= 4 ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
   } else s = s.replace(/,/g, "");
   const n = Number(s);
   return Number.isFinite(n) ? (negative ? -n : n) : null;
@@ -152,10 +184,11 @@ function money(
   amount: number,
   currency: string | undefined,
 ): { minor: number; currency: string } | null {
-  if (!currency || currencies[currency] === undefined) return null;
-  const minor = Math.round(amount * 10 ** currencies[currency]);
-  return Number.isSafeInteger(minor) &&
-    Math.abs(amount * 10 ** currencies[currency] - minor) < 0.00001
+  if (!currency) return null;
+  const digits = fractionDigits(currency);
+  if (digits === null) return null;
+  const minor = Math.round(amount * 10 ** digits);
+  return Number.isSafeInteger(minor) && Math.abs(amount * 10 ** digits - minor) < 0.00001
     ? { minor, currency }
     : null;
 }
@@ -369,8 +402,9 @@ export function extractAccountingDocument(
       fields: ["issueDate", "dueDate"],
     });
 
-  const currencyHit =
-    /\b(USD|EUR|GBP|INR|AUD|CAD|NZD|SGD|AED|SAR|CHF|ZAR|JPY|KWD|BHD|OMR|TND)\b/.exec(joined);
+  const currencyHit = [...joined.matchAll(/\b([A-Z]{3})\b/g)].find((hit) =>
+    fractionDigits(hit[1]!),
+  );
   const symbolHit = Object.keys(currencySymbols).find((s) => joined.includes(s));
   const currency =
     supplierHit?.profile.currency ??
@@ -860,7 +894,7 @@ export function extractStatementLines(
   results: OcrResult[],
   currency: string,
 ): ExtractedStatementLine[] {
-  if (currencies[currency] === undefined) return [];
+  if (fractionDigits(currency) === null) return [];
   const rows: ExtractedStatementLine[] = [];
   for (const result of results) {
     for (const page of result.pages) {

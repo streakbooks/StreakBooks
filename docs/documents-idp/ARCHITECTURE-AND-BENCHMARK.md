@@ -81,9 +81,11 @@ two-/three-way matching at capture time remain follow-up work.
 
 The local follow-up loads files through the existing authenticated attachment download, then bounds
 the response to 8 MB, disables ambient credentials and remote redirects, and processes bytes in the
-browser. It bundles PDF.js, the Tesseract.js worker/WASM core and English `best_int` trained data,
-plus PaddleOCR PP-OCRv5 detection/recognition models and ONNX Runtime WASM, all served by the
-application origin. Model archives are checksum-pinned and clean builds verify their SHA-256.
+browser. PNG/JPEG signatures and dimensions are checked before decode; raster input is capped at
+32 million pixels and 20,000 pixels per axis. It bundles PDF.js, the Tesseract.js worker/WASM core
+and English `best_int` trained data, plus PaddleOCR PP-OCRv5 detection/recognition models and ONNX
+Runtime WASM, all served by the application origin. Model archives are checksum-pinned and clean
+builds verify their SHA-256.
 Documents are not uploaded to OCR services. See
 [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md).
 

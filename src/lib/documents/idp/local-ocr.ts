@@ -2,6 +2,7 @@ import * as pdfjs from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { createWorker, type Worker as TesseractWorker } from "tesseract.js";
 import { isPdfTextPage, pdfTextItemsToOcrLines } from "./pdf-text";
+import { assertBoundedRasterDimensions, readBoundedRasterDimensions } from "./image-header";
 import type { OcrLine, OcrPage, OcrResult, Point, Region } from "./types";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -320,6 +321,7 @@ export async function recognizeDocumentLocally(input: LocalDocumentInput): Promi
     }));
   }
   if (!SUPPORTED_IMAGE_TYPES.has(mimeType)) throw new Error("Unsupported local capture format.");
+  readBoundedRasterDimensions(input.bytes, mimeType);
   const worker = await createWorker("eng", 1, { ...localWorkerOptions(), logger: () => undefined });
   let paddle: PaddleRunner | undefined;
   const warnings: string[] = [];
@@ -331,6 +333,7 @@ export async function recognizeDocumentLocally(input: LocalDocumentInput): Promi
     const blob = new Blob([arrayBuffer], { type: mimeType });
     const bitmap = await createImageBitmap(blob);
     try {
+      assertBoundedRasterDimensions(bitmap.width, bitmap.height);
       const scale = Math.min(1, MAX_RASTER_DIMENSION / Math.max(bitmap.width, bitmap.height));
       const canvas = window.document.createElement("canvas");
       canvas.width = Math.max(1, Math.ceil(bitmap.width * scale));

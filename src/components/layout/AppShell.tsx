@@ -38,6 +38,7 @@ import {
 import {
   GLOBAL_NAV_MENUS,
   groupWorkflowEntries,
+  activeWorkflowEntry,
   navItems,
   visibleLauncherNavigation,
   visiblePrimaryNavigation,
@@ -190,7 +191,7 @@ function GroupedTopNavigation() {
     const module = navItems.find((candidate) => candidate.to === item.entries[0]?.to);
     const settings = workspaceSettingsFor(item.entries[0]?.to ?? "");
     const canOpenSettings =
-      settings && (!settings.destination.permission || can(settings.destination.permission));
+      settings && !item.entries.some((entry) => entry.to === settings.destination.to) && (!settings.destination.permission || can(settings.destination.permission));
 
     return (
       <>
@@ -202,7 +203,7 @@ function GroupedTopNavigation() {
           <DropdownMenuItem key={entry.to} asChild>
             <Link
               to={entry.to}
-              aria-current={isActive(entry.to) ? "page" : undefined}
+              aria-current={activeWorkflowEntry(pathname, item.entries) === entry.to ? "page" : undefined}
               className="gap-2"
               onClick={() => setExpandedOverflowId(null)}
             >
@@ -371,7 +372,7 @@ function GroupedTopNavigation() {
               {index > 0 && <DropdownMenuSeparator />}
               {group.label && <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{group.label}</DropdownMenuLabel>}
               {group.entries.map((entry) => {
-            const selected = isActive(entry.to);
+            const selected = activeWorkflowEntry(pathname, entries) === entry.to;
             return (
               <DropdownMenuItem key={entry.to} asChild>
                 <Link to={entry.to} aria-current={selected ? "page" : undefined} className="gap-2">
@@ -401,6 +402,7 @@ function GroupedTopNavigation() {
             ) : null;
           })()}
           {settings &&
+          !entries.some((entry) => entry.to === settings.destination.to) &&
           (!settings.destination.permission || can(settings.destination.permission)) ? (
             <>
               <DropdownMenuSeparator />
@@ -1186,7 +1188,7 @@ function NavList({
             <div key={group.label ?? "overview"} className={cn(groupIndex > 0 && "mt-1 border-t border-sidebar-border pt-1")}>
               {group.label && <div className="px-2 py-1 text-xs font-medium text-sidebar-foreground/65">{group.label}</div>}
               {group.entries.map((entry) => {
-            const selected = routeActive(entry.to);
+            const selected = activeWorkflowEntry(pathname, menu.entries) === entry.to;
             const module = navItems.find((item) => item.to === entry.to);
             return (
               <div key={entry.to} className="group/nav flex items-center gap-1 rounded-md">
@@ -1240,6 +1242,7 @@ function NavList({
             </div>
           ))}
           {settings &&
+          !menu.entries.some((entry) => entry.to === settings.destination.to) &&
           !search &&
           (!settings.destination.permission || can(settings.destination.permission)) ? (
             <div className="mt-1 border-t border-sidebar-border pt-1">

@@ -474,7 +474,7 @@ export const GLOBAL_NAV_MENUS: readonly GlobalNavMenu[] = [
 ];
 
 
-export type WorkflowNavGroup = { label: string | null; entries: GlobalNavEntry[] };
+export type WorkflowNavGroup<T extends GlobalNavEntry = GlobalNavEntry> = { label: string | null; entries: T[] };
 
 /**
  * Canonical workflow order for existing primary-menu destinations.
@@ -530,22 +530,96 @@ const WORKFLOW_GROUPS: Readonly<Record<string, readonly (readonly [string | null
   ],
   expenses: [
     [null, ["/expense-management"]],
-    ["Capture & requests", ["/expense-management/receipts", "/expense-management/my-expenses"]],
+    ["Capture & requests", ["/expense-management/receipts", "/expense-management/my-expenses", "/expense-management/spending-requests"]],
     ["Claims & approvals", ["/expense-management/claims", "/expense-management/approvals"]],
-    ["Travel & mileage", ["/expense-management/mileage"]],
-    ["Payments & settlements", ["/expense-management/reimbursements"]],
+    ["Travel & mileage", ["/expense-management/mileage", "/expense-management/travel"]],
+    ["Payments & settlements", ["/expense-management/reimbursements", "/expense-management/cash-advances", "/expense-management/corporate-cards", "/expense-management/petty-cash", "/expense-management/exit-settlement"]],
+    ["Controls & insights", ["/expense-management/budgets", "/expense-management/reports"]],
+    ["Configuration", ["/expense-management/settings"]],
   ],
   tax: [[null, ["/tax"]]],
+  "crm": [
+    [null, ["/crm"]],
+    ["Lead generation", ["/crm/campaigns","/crm/leads"]],
+    ["Pipeline", ["/crm/opportunities","/crm/pipelines","/crm/quotes","/crm/products"]],
+    ["Relationships", ["/crm/accounts","/crm/contacts","/crm/relationships"]],
+    ["Engagement", ["/crm/activities","/crm/tasks","/crm/calendar","/crm/communications"]],
+    ["Insights & automation", ["/crm/forecasting","/crm/automation","/crm/reports"]],
+    ["Administration", ["/crm/team","/crm/imports"]],
+    ["Configuration", ["/crm/settings"]],
+  ],
+  "hr": [
+    [null, ["/hr","/hr/workforce-insights"]],
+    ["Recruitment & onboarding", ["/hr/recruitment","/hr/onboarding"]],
+    ["Employee management", ["/hr/employees","/hr/organization","/hr/documents","/hr/assets","/hr/self-service"]],
+    ["Workforce management", ["/hr/attendance","/hr/shifts","/hr/leave","/hr/holidays"]],
+    ["Development & compensation", ["/hr/performance","/hr/training","/hr/compensation","/hr/transfers","/hr/relations"]],
+    ["Offboarding", ["/hr/offboarding"]],
+    ["Controls & insights", ["/hr/manager","/hr/approvals","/hr/automations","/hr/reports","/hr/audit"]],
+    ["Configuration", ["/hr/settings"]],
+  ],
+  "property-management": [
+    [null, ["/property-management"]],
+    ["Portfolio", ["/property-management/properties","/property-management/units","/property-management/owners","/property-management/agreements"]],
+    ["Occupancy", ["/property-management/tenants-guests","/property-management/leases","/property-management/reservations","/property-management/calendar"]],
+    ["Rental accounting", ["/property-management/rent-charges","/property-management/collections","/property-management/expenses"]],
+    ["Operations", ["/property-management/maintenance"]],
+    ["Owner accounting", ["/property-management/management-fees","/property-management/owner-statements","/property-management/owner-payouts","/property-management/trust-accounting"]],
+    ["Portals", ["/property-management/owner-portal","/property-management/tenant-portal"]],
+    ["Insights", ["/property-management/reports","/property-management/integrations","/property-management/automation"]],
+    ["Configuration", ["/property-management/settings"]],
+  ],
+  "nonprofit": [
+    [null, ["/nonprofit"]],
+    ["Fundraising", ["/nonprofit/campaigns","/nonprofit/donors","/nonprofit/pledges","/nonprofit/donations"]],
+    ["Grants & funds", ["/nonprofit/grants","/nonprofit/funds","/nonprofit/transfers"]],
+    ["Programmes & expenses", ["/nonprofit/programmes","/nonprofit/expenses"]],
+    ["People & governance", ["/nonprofit/people","/nonprofit/portals"]],
+    ["Reporting", ["/nonprofit/reports"]],
+    ["Configuration", ["/nonprofit/settings"]],
+  ],
+  "app-store": [
+    [null, ["/app-store"]],
+    ["Discover", ["/app-store/explore","/app-store/categories","/app-store/featured","/app-store/register","/app-store/reviews"]],
+    ["Manage", ["/app-store/my-apps","/app-store/connections","/app-store/privacy","/app-store/requests","/app-store/advisory"]],
+    ["Operations", ["/app-store/sync-activity","/app-store/exceptions"]],
+    ["Administration", ["/app-store/billing","/app-store/trust","/app-store/admin"]],
+  ],
+  "developer": [
+    [null, ["/developer","/developer/publisher"]],
+    ["Application management", ["/developer/applications","/developer/register","/developer/submission","/developer/versions"]],
+    ["API & integrations", ["/developer/credentials","/developer/oauth","/developer/api-docs","/developer/webhooks"]],
+    ["Testing & monitoring", ["/developer/sandbox","/developer/analytics","/developer/usage"]],
+    ["Support", ["/developer/partner","/developer/support"]],
+  ],
+  "advisors-admin": [
+    [null, ["/advisors-admin"]],
+    ["Client acquisition", ["/advisors-admin/inquiries","/advisors-admin/conversations","/advisors-admin/clients","/advisors-admin/onboarding"]],
+    ["Service delivery", ["/advisors-admin/engagements","/advisors-admin/workspaces","/advisors-admin/appointments","/advisors-admin/documents"]],
+    ["Billing", ["/advisors-admin/billing"]],
+    ["Administration", ["/advisors-admin/staff"]],
+    ["Configuration", ["/advisors-admin/settings/services-pricing"]],
+  ],
+  "advisors-portal": [
+    [null, ["/advisors-portal"]],
+    ["Service delivery", ["/advisors-portal/appointments","/advisors-portal/tasks","/advisors-portal/documents"]],
+    ["Communication", ["/advisors-portal/messages"]],
+    ["Account", ["/advisors-portal/account"]],
+  ],
+  "messages": [
+    [null, ["/messages"]],
+    ["Configuration", ["/messages/settings"]],
+  ],
 };
 
-export function groupWorkflowEntries(
+export function groupWorkflowEntries<T extends GlobalNavEntry>(
   menuId: string,
-  entries: readonly GlobalNavEntry[],
-): WorkflowNavGroup[] {
+  entries: readonly T[],
+): WorkflowNavGroup<T>[] {
   const remaining = [...entries];
-  const groups: WorkflowNavGroup[] = [];
+  const groups: WorkflowNavGroup<T>[] = [];
   for (const [label, paths] of WORKFLOW_GROUPS[menuId] ?? []) {
-    const selected: GlobalNavEntry[] = [];
+    const selected: T[] = [];
     for (const path of paths) {
       const index = remaining.findIndex((entry) => entry.to === path);
       if (index >= 0) selected.push(...remaining.splice(index, 1));

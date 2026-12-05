@@ -30,7 +30,7 @@ describe("workflow navigation", () => {
     const paths = (canViewPurchases: boolean, requisitionsEnabled?: boolean) =>
       visiblePrimaryNavigation(
         (permission) => canViewPurchases && permission === "purchases.view",
-        { requisitionsEnabled },
+        requisitionsEnabled === undefined ? {} : { requisitionsEnabled },
       ).flatMap((menu) => menu.entries.map((entry) => entry.to));
 
     expect(paths(true)).not.toContain("/purchases/requisitions");

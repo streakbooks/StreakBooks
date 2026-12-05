@@ -16,6 +16,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:idp:browser": "node scripts/copy-idp-runtime-assets.mjs && node scripts/verify-idp-local-ocr.mjs",
+    "benchmark:idp:portuguese": "node scripts/benchmark-idp-zenodo-portuguese.mjs",
     "test:e2e": "playwright test",
     "test:practice": "playwright test --config playwright.practice.config.ts",
     "test:corrections": "playwright test --config playwright.corrections.config.ts",

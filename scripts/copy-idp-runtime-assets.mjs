@@ -1,5 +1,6 @@
 import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { resolve } from "node:path";
 
 const root = process.cwd();
@@ -34,6 +35,39 @@ const tesseractModel = {
   sha256: "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91",
 };
 
+const tesseractLanguageModels = [
+  {
+    code: "deu",
+    url: "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/4.1.0/deu.traineddata",
+    sha256: "8407331d6aa0229dc927685c01a7938fc5a641d1a9524f74838cdac599f0d06e",
+  },
+  {
+    code: "fra",
+    url: "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/4.1.0/fra.traineddata",
+    sha256: "907743d98915c91a3906dfbf6e48b97598346698fe53aaa797e1a064ffcac913",
+  },
+  {
+    code: "spa",
+    url: "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/4.1.0/spa.traineddata",
+    sha256: "e2c1ffdad8b30f26c45d4017a9183d3a7f9aa69e59918be4f88b126fac99ab2c",
+  },
+  {
+    code: "por",
+    url: "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/4.1.0/por.traineddata",
+    sha256: "711de9dbb8052067bd42f16b9119967f30bada80d57e2ef24f65d09f531adb04",
+  },
+  {
+    code: "ita",
+    url: "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/4.1.0/ita.traineddata",
+    sha256: "8df9c89176fb93f56bf4b2d4ede04c01c1f31d4b7697fbd76cc336df700f3f38",
+  },
+  {
+    code: "nld",
+    url: "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/4.1.0/nld.traineddata",
+    sha256: "92e7a1ad4bf8082e268de57c7823316ec024935702c6ed2a1e473b3a071aa733",
+  },
+];
+
 async function ensurePinnedAsset(asset, directory, label) {
   const destination = resolve(directory, asset.file);
   let bytes;
@@ -48,6 +82,30 @@ async function ensurePinnedAsset(asset, directory, label) {
   }
   const actual = createHash("sha256").update(bytes).digest("hex");
   if (actual !== asset.sha256) throw new Error(`${label} integrity check failed: ${asset.file}`);
+}
+
+async function ensureCompressedLanguageModel(asset) {
+  const destination = resolve(tessdata, `${asset.code}.traineddata.gz`);
+  try {
+    const cached = await readFile(destination);
+    const uncompressed = gunzipSync(cached);
+    const actual = createHash("sha256").update(uncompressed).digest("hex");
+    if (actual !== asset.sha256)
+      throw new Error(`Tesseract ${asset.code} model integrity check failed.`);
+    return;
+  } catch (error) {
+    if (error instanceof Error && !("code" in error && error.code === "ENOENT")) throw error;
+  }
+  const response = await fetch(asset.url, { signal: AbortSignal.timeout(120_000) });
+  if (!response.ok)
+    throw new Error(`Tesseract ${asset.code} model download failed (${response.status}).`);
+  const source = Buffer.from(await response.arrayBuffer());
+  const actual = createHash("sha256").update(source).digest("hex");
+  if (actual !== asset.sha256)
+    throw new Error(`Tesseract ${asset.code} model integrity check failed.`);
+  const compressed = gzipSync(source, { mtime: 0 });
+  await writeFile(`${destination}.partial`, compressed);
+  await rename(`${destination}.partial`, destination);
 }
 
 const assets = [
@@ -104,8 +162,11 @@ await Promise.all([
 ]);
 for (const model of paddleModels) await ensurePinnedAsset(model, paddle, "PaddleOCR model");
 await ensurePinnedAsset(tesseractModel, tessdata, "Tesseract model");
+for (const model of tesseractLanguageModels) await ensureCompressedLanguageModel(model);
 for (const [source, destination] of assets) {
   await copyFile(resolve(root, source), destination);
 }
 
-console.info(`Prepared ${assets.length + paddleModels.length} local IDP OCR assets.`);
+console.info(
+  `Prepared ${assets.length + paddleModels.length + tesseractLanguageModels.length} local IDP OCR assets.`,
+);

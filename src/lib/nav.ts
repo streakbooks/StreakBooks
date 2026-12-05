@@ -379,7 +379,7 @@ export const GLOBAL_NAV_MENUS: readonly GlobalNavMenu[] = [
       { label: "Supplier statements", to: "/purchases/statements" },
       { label: "Suppliers", to: "/purchases/suppliers" },
       { label: "Supplier portal inbox", to: "/purchases/portal-inbox" },
-      { label: "Purchase settings", to: "/purchases/settings" },
+      { label: "Purchase settings", to: "/purchases/settings", permission: "company.settings.edit" },
     ],
   },
   {
@@ -445,7 +445,7 @@ export const GLOBAL_NAV_MENUS: readonly GlobalNavMenu[] = [
       { label: "Payslips", to: "/payroll/payslips" },
       { label: "Payments", to: "/payroll/payments" },
       { label: "Payroll reports", to: "/payroll/reports" },
-      { label: "Payroll settings", to: "/payroll/settings" },
+      { label: "Payroll settings", to: "/payroll/settings", permission: "payroll.settings.edit" },
       { label: "People & HR", to: "/hr", permission: "hr.view" },
     ],
   },
@@ -634,6 +634,12 @@ export function groupWorkflowEntries<T extends GlobalNavEntry>(
     });
   }
   return groups;
+}
+
+/** The deepest matching route wins within a menu; a root must not mark all children active. */
+export function activeWorkflowEntry(pathname: string, entries: readonly GlobalNavEntry[]): string | undefined {
+  return entries.filter(({ to }) => to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(to + "/"))
+    .reduce<string | undefined>((active, entry) => !active || entry.to.length > active.length ? entry.to : active, undefined);
 }
 
 export function groupWorkspaceItems(items: readonly NavItem[]) {

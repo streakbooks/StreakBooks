@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { GLOBAL_NAV_MENUS, navItems } from "@/lib/nav";
+import { visiblePrimaryNavigation, navItems, groupWorkspaceItems } from "@/lib/nav";
 import { activeNavItem } from "@/lib/nav-active";
 import { useCan } from "@/hooks/use-can";
 
@@ -21,8 +21,8 @@ export function TransactionWorkspaceNavigation() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { can } = useCan();
   const current = activeNavItem(pathname)?.label ?? "Workspaces";
-  const modules = GLOBAL_NAV_MENUS.filter(
-    (menu) => TRANSACTION_MENU_IDS.includes(menu.id) && (!menu.permission || can(menu.permission)),
+  const modules = visiblePrimaryNavigation(can).filter(
+    (menu) => TRANSACTION_MENU_IDS.includes(menu.id),
   ).map((menu) => ({ label: menu.label, to: menu.entries[0]?.to ?? "/" }));
 
   return (
@@ -72,7 +72,11 @@ export function TransactionWorkspaceNavigation() {
           >
             <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {navItems.map((item) => (
+            {groupWorkspaceItems(navItems.filter((item) => !item.permission || can(item.permission))).map((group, index) => (
+              <div key={group.id}>
+                {index > 0 && <DropdownMenuSeparator />}
+                {group.label && <DropdownMenuLabel className="text-xs text-muted-foreground">{group.label}</DropdownMenuLabel>}
+                {group.entries.map((item) => (
               <DropdownMenuItem key={item.to} asChild>
                 <Link
                   to={item.to}
@@ -83,6 +87,8 @@ export function TransactionWorkspaceNavigation() {
                   <span>{item.label}</span>
                 </Link>
               </DropdownMenuItem>
+                ))}
+              </div>
             ))}
           </DropdownMenuContent>
         </DropdownMenu>

@@ -125,7 +125,7 @@ The latest 10-document run completed locally with zero remote requests. Exact ma
 0/10, reference 0/10, issue date 6/9, total 3/10 and tax 0/9. Raw OCR text contained the annotated
 supplier and reference strings in 8/10 documents each, while exact supplier/reference extraction
 remained 0/10. Fields were populated in 10/10 for supplier, 3/10 for reference, 7/9 for date,
-5/10 for total and 2/9 for tax. Full local capture latency was p50 15,111 ms and p95 25,060 ms.
+5/10 for total and 2/9 for tax. Full local capture latency was p50 13,375 ms and p95 17,923 ms.
 These results expose
 substantial extraction and speed gaps; they are recorded to prevent feature-parity or readiness
 claims.

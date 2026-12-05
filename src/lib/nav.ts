@@ -809,10 +809,15 @@ export const LAUNCHER_NAV_ITEMS = navItems.filter(
 /** Permission-aware view models shared by the header, sidebar and launcher. */
 export function visiblePrimaryNavigation(
   can: (permission: Permission) => boolean,
+  options: { requisitionsEnabled?: boolean } = {},
 ): GlobalNavMenu[] {
   return GLOBAL_NAV_MENUS.flatMap((menu) => {
     if (menu.permission && !can(menu.permission)) return [];
-    const entries = menu.entries.filter((entry) => !entry.permission || can(entry.permission));
+    const entries = menu.entries.filter(
+      (entry) =>
+        (!entry.permission || can(entry.permission)) &&
+        (entry.to !== "/purchases/requisitions" || options.requisitionsEnabled === true),
+    );
     return entries.length > 0 ? [{ ...menu, entries }] : [];
   });
 }

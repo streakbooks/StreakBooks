@@ -45,6 +45,20 @@ describe("workflow navigation", () => {
     expect(groupWorkflowEntries("purchases", [])).toEqual([]);
   });
 
+  it("shows requisitions only when company configuration and purchase permission allow them", () => {
+    const paths = (canViewPurchases: boolean, requisitionsEnabled?: boolean) =>
+      visiblePrimaryNavigation(
+        (permission) => canViewPurchases && permission === "purchases.view",
+        requisitionsEnabled === undefined ? {} : { requisitionsEnabled },
+      ).flatMap((menu) => menu.entries.map((entry) => entry.to));
+
+    expect(paths(true)).not.toContain("/purchases/requisitions");
+    expect(paths(true, false)).not.toContain("/purchases/requisitions");
+    expect(paths(true, true)).toContain("/purchases/requisitions");
+    expect(paths(false, true)).not.toContain("/purchases/requisitions");
+    expect(paths(true, false)).toContain("/purchases/orders");
+  });
+
   it("selects the deepest active destination", () => {
     const entries = [
       { to: "/purchases", label: "Overview" },

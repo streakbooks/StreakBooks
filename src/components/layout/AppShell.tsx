@@ -52,6 +52,7 @@ import { cn } from "@/lib/utils";
 import { friendlyAuthError, initialsFrom } from "@/lib/auth-helpers";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveCompany } from "@/hooks/use-active-company";
+import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
 import { useCan } from "@/hooks/use-can";
 import { CompanySwitcher } from "@/components/layout/CompanySwitcher";
 import { TransactionWorkspaceNavigation } from "@/components/layout/TransactionWorkspaceNavigation";
@@ -154,10 +155,25 @@ function UserMenu({ user }: { user: User }) {
   );
 }
 
+/** Follow the active company's procurement configuration and fail closed while it loads. */
+function usePurchaseRequisitionsEnabled(canViewPurchases: boolean) {
+  const { company } = useActiveCompany();
+  const getConfig = useServerFn(getOrganisationConfig);
+  const config = useQuery({
+    queryKey: ["organisation-config", company?.id, "purchases"],
+    queryFn: () => getConfig({ data: { companyId: company!.id, category: "purchases" } }),
+    enabled: Boolean(company?.id) && canViewPurchases,
+  });
+  return (
+    canViewPurchases && config.isSuccess && config.data.document["requisitions_enabled"] === true
+  );
+}
+
 function GroupedTopNavigation() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { can } = useCan();
-  const primaryMenus = visiblePrimaryNavigation(can);
+  const requisitionsEnabled = usePurchaseRequisitionsEnabled(can("purchases.view"));
+  const primaryMenus = visiblePrimaryNavigation(can, { requisitionsEnabled });
   const navRef = useRef<HTMLElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const moreMeasureRef = useRef<HTMLButtonElement>(null);
@@ -1086,7 +1102,8 @@ function NavList({
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { can } = useCan();
-  const primaryMenus = visiblePrimaryNavigation(can);
+  const requisitionsEnabled = usePurchaseRequisitionsEnabled(can("purchases.view"));
+  const primaryMenus = visiblePrimaryNavigation(can, { requisitionsEnabled });
   const brandingOrigin = useRouterState({
     select: (s) => (s.location.search as Record<string, unknown>)["from"],
   });

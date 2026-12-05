@@ -61,6 +61,7 @@ const currencySymbols: Record<string, string> = {
   "€": "EUR",
   "£": "GBP",
   "₹": "INR",
+  "¥": "JPY",
 };
 // Rely on the runtime's ISO currency data when available. The curated table is a
 // fallback for older runtimes; it also keeps extraction deterministic offline.
@@ -98,13 +99,25 @@ function fractionDigits(currency: string): number | null {
 const amountPattern =
   /(?:([A-Z]{3})\s*)?((-?\s*[$€£₹¥]?\s*\d[\d,.'’ ]*(?:[.,]\d{1,4})?\)?|\(\s*\d[\d,.'’ ]*(?:[.,]\d{1,4})?\s*\)))/;
 const kindPatterns: Array<[DocumentKind, RegExp]> = [
-  ["supplier_statement", /\b(statement of account|supplier statement|account statement)\b/i],
-  ["bank_statement", /\b(bank statement|account activity|transaction history)\b/i],
-  ["purchase_order", /\b(purchase order|p\.?o\.\s*(?:no|number|#))\b/i],
-  ["credit_note", /\b(credit note|credit memo|refund note)\b/i],
-  ["receipt", /\b(receipt|cash sale|thank you for your purchase)\b/i],
-  ["sales_invoice", /\b(sales invoice|tax invoice to|bill to customer)\b/i],
-  ["bill", /\b(invoice|tax invoice|bill to)\b/i],
+  [
+    "supplier_statement",
+    /\b(statement of account|supplier statement|account statement|extrato de conta|extrato de fornecedor)\b/i,
+  ],
+  [
+    "bank_statement",
+    /\b(bank statement|account activity|transaction history|extrato bancário|extrato bancario)\b/i,
+  ],
+  [
+    "purchase_order",
+    /\b(purchase order|p\.?o\.\s*(?:no|number|#)|ordem de compra|nota de encomenda)\b/i,
+  ],
+  ["credit_note", /\b(credit note|credit memo|refund note|nota de crédito|nota de credito)\b/i],
+  ["receipt", /\b(receipt|cash sale|thank you for your purchase|recibo|talão|talao)\b/i],
+  [
+    "sales_invoice",
+    /\b(sales invoice|tax invoice to|bill to customer|fatura de venda|factura de venda)\b/i,
+  ],
+  ["bill", /\b(invoice|tax invoice|bill to|fatura|factura)\b/i],
 ];
 
 function clamp(n: number): number {
@@ -191,7 +204,7 @@ function money(
     ? { minor, currency }
     : null;
 }
-function parseDate(line: string): string | null {
+function parseDate(line: string, preferDayFirst = false): string | null {
   const iso = /\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/.exec(line);
   const dmy = /\b(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})\b/.exec(line);
   let y: number, m: number, d: number;
@@ -202,7 +215,7 @@ function parseDate(line: string): string | null {
     y = Number(dmy[3]);
     // When both components can be a month and they differ, the source locale is
     // unknowable. Abstain instead of silently swapping day and month.
-    if (first <= 12 && second <= 12 && first !== second) return null;
+    if (first <= 12 && second <= 12 && first !== second && !preferDayFirst) return null;
     if (first > 12 && second > 12) return null;
     if (second > 12) [m, d] = [first, second];
     else [d, m] = [first, second];
@@ -252,8 +265,12 @@ export async function runOcrEnsemble(
 export function extractAccountingDocument(
   results: OcrResult[],
   profiles: SupplierProfile[] = [],
+  options: { languageHints?: string[] } = {},
 ): InvoiceExtraction {
   if (!results.length) throw new Error("OCR output is required.");
+  const dayFirst = (options.languageHints ?? []).some((language) =>
+    ["deu", "fra", "ita", "nld", "por", "spa"].includes(language.toLowerCase()),
+  );
   const all: Array<{ page: number; line: OcrLine; engines: string[] }> = [];
   for (const result of results)
     for (const page of result.pages)
@@ -287,7 +304,8 @@ export function extractAccountingDocument(
       message: "Document type needs human review.",
     });
 
-  const supplierPattern = /\b(?:supplier|vendor|sold by|from)\s*[:#-]?/i;
+  const supplierPattern =
+    /\b(?:supplier|vendor|sold by|from|fornecedor|vendedor|emitido por)\s*[:#-]?/i;
   const supplierLabelHit = candidateAfterLabel(
     all.map((item) => item.line),
     supplierPattern,
@@ -385,6 +403,52 @@ export function extractAccountingDocument(
       );
     }
   }
+  if (!supplier) {
+    const headerLines = all.slice(0, 12);
+    const legalEntity = headerLines.find(({ line }) =>
+      /\b(?:l\.?d\.?a\.?|unipessoal|s\.?a\.?|s\.?r\.?l\.?|s\.?l\.?|gmbh|sarl|bv|ltd\.?|limited|inc\.?|llc)\b/i.test(
+        line.text,
+      ),
+    );
+    const genericEntity = headerLines.find(({ line }) => {
+      const text = line.text.trim();
+      const words = text.match(/[\p{L}]{2,}/gu) ?? [];
+      const digits = (text.match(/\d/gu) ?? []).length;
+      return (
+        text.length >= 5 &&
+        text.length <= 100 &&
+        words.length >= 2 &&
+        digits / text.length < 0.2 &&
+        !/\d.*\d|[$€£₹¥]|\s{2,}/u.test(text) &&
+        !/\b(?:invoice|fatura|factura|receipt|recibo|tax|vat|iva|nif|tin|cif|date|data|total|subtotal|description|address|morada|street|rua|avenida|phone|tel|www|please|remit|payment|deliver|ship|bank|account)\b|[@:]/i.test(
+          text,
+        )
+      );
+    });
+    const headerEntity = legalEntity ?? genericEntity;
+    if (headerEntity) {
+      const value = safeText(
+        headerEntity.line.text.replace(/\s+(?:nif|vat|tin|cif)\b.*$/i, "").trim(),
+      );
+      if (value.length > 2 && value.length <= 120) {
+        const verifiedEntity = Boolean(legalEntity);
+        supplier = extracted(
+          value,
+          scoreEvidence(headerEntity.line) * (verifiedEntity ? 0.62 : 0.45),
+          [lineEvidence(headerEntity.line, headerEntity.page, headerEntity.engines)],
+          verifiedEntity ? "document-entity-header" : "document-header-candidate",
+        );
+        if (!verifiedEntity)
+          exceptions.push({
+            code: "supplier_header_candidate_unverified",
+            severity: "review",
+            message:
+              "The supplier suggestion came from an unlabelled document header and needs confirmation.",
+            fields: ["supplier"],
+          });
+      }
+    }
+  }
   const customerHit =
     kind.value === "sales_invoice"
       ? candidateAfterLabel(
@@ -411,10 +475,30 @@ export function extractAccountingDocument(
         "A billed customer could not be identified. Review the customer before matching this invoice.",
       fields: ["customer"],
     });
-  const refHit = candidateAfterLabel(
-    all.map((x) => x.line),
-    /\b(?:invoice|tax invoice|bill|credit note|reference)\s*(?:number|no\.?|#|ref\.?|id)\s*[:#-]?/i,
+  const referenceLines = all.map((x) => x.line);
+  const explicitRefHit = candidateAfterLabel(
+    referenceLines,
+    /\b(?:(?:invoice|tax invoice|bill|credit note|reference|fatura|factura|documento|nota de crédito|nota de credito)\s*(?:number|no\.?|#|ref\.?|id|número|numero|n[.º°]?\s*[º°]?)|(?:n[.º°]?\s*[º°]?\s*(?:invoice|fatura|factura|documento|reference)))\s*[:#-]?/i,
   );
+  const looseRefHit = explicitRefHit
+    ? null
+    : candidateAfterLabel(
+        referenceLines,
+        /\b(?:invoice|tax invoice|bill|credit note|reference|fatura|factura|documento|nota de crédito|nota de credito)\b\s*(?:(?:n[.º°]?\s*[º°]?|no\.?|number|ref\.?)\s*)?[:#-]?\s*/i,
+      );
+  const hasReferenceIdentifier = (value: string) =>
+    (value.match(/\b[\p{L}\d][\p{L}\d./_-]{2,}\b/gu) ?? []).some(
+      (token) =>
+        /\d/u.test(token) &&
+        (/[\p{L}]/u.test(token) || token.replace(/\D/gu, "").length >= 3) &&
+        !/^\d{1,4}[./-]\d{1,2}[./-]\d{2,4}$/u.test(token),
+    );
+  const refHit =
+    explicitRefHit && hasReferenceIdentifier(explicitRefHit.value)
+      ? explicitRefHit
+      : looseRefHit && hasReferenceIdentifier(looseRefHit.value)
+        ? looseRefHit
+        : null;
   const reference = refHit
     ? (() => {
         const x = all.find((v) => v.line === refHit.line)!;
@@ -428,16 +512,18 @@ export function extractAccountingDocument(
       })()
     : undefined;
   const dateCandidates = all.flatMap((x) => {
-    const date = parseDate(x.line.text);
+    const date = parseDate(x.line.text, dayFirst);
     return date ? [{ ...x, date }] : [];
   });
-  const ambiguousDateLines = all.filter((x) => {
-    const match = /\b(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})\b/.exec(x.line.text);
-    if (!match) return false;
-    const first = Number(match[1]);
-    const second = Number(match[2]);
-    return first >= 1 && first <= 12 && second >= 1 && second <= 12 && first !== second;
-  });
+  const ambiguousDateLines = dayFirst
+    ? []
+    : all.filter((x) => {
+        const match = /\b(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})\b/.exec(x.line.text);
+        if (!match) return false;
+        const first = Number(match[1]);
+        const second = Number(match[2]);
+        return first >= 1 && first <= 12 && second >= 1 && second <= 12 && first !== second;
+      });
   if (ambiguousDateLines.length)
     exceptions.push({
       code: "date_order_ambiguous",
@@ -448,12 +534,14 @@ export function extractAccountingDocument(
     });
   const issueLine = dateCandidates.find(
     (x) =>
-      /\b(invoice date|issue date|date)\b/i.test(x.line.text) &&
-      !/\b(due date|payment due)\b/i.test(x.line.text),
+      /\b(invoice date|issue date|date|data|emissão|emissao)\b/i.test(x.line.text) &&
+      !/\b(due date|payment due|data de vencimento|vencimento)\b/i.test(x.line.text),
   );
-  const dueLine = dateCandidates.find((x) => /\b(due date|payment due)\b/i.test(x.line.text));
+  const dueLine = dateCandidates.find((x) =>
+    /\b(due date|payment due|data de vencimento|vencimento)\b/i.test(x.line.text),
+  );
   const unlabelledIssueDate = dateCandidates.find(
-    (x) => !/\b(due date|payment due)\b/i.test(x.line.text),
+    (x) => !/\b(due date|payment due|data de vencimento|vencimento)\b/i.test(x.line.text),
   );
   const issueDate =
     (issueLine ?? unlabelledIssueDate)
@@ -516,14 +604,19 @@ export function extractAccountingDocument(
   });
   const totalHit = amounts.find(
     (x) =>
-      /\b(grand total|invoice total|total due|amount due|total)\b/i.test(x.line.text) &&
-      !/\b(subtotal|tax total|total tax)\b/i.test(x.line.text),
+      /\b(grand total|invoice total|total due|amount due|total|total a pagar|valor total|total da fatura|total da factura|total c\s*\/?\s*iva|montante total|importe total)\b/i.test(
+        x.line.text,
+      ) && !/\b(subtotal|tax total|total tax|total de iva|total iva)\b/i.test(x.line.text),
   );
   const subtotalHit = amounts.find((x) =>
-    /\b(subtotal|net total|taxable amount)\b/i.test(x.line.text),
+    /\b(subtotal|net total|taxable amount|valor sem iva|base tributável|base tributavel)\b/i.test(
+      x.line.text,
+    ),
   );
   const taxHit = amounts.find((x) =>
-    /\b(total tax|tax total|vat amount|gst amount)\b/i.test(x.line.text),
+    /\b(total tax|tax total|vat amount|gst amount|total (?:de )?iva|iva total|valor do iva|imposto total|iva inclu[ií]do|iva liquidado|tax amount)\b/i.test(
+      x.line.text,
+    ),
   );
   function amountField(
     hit: (typeof amounts)[number] | undefined,

@@ -115,6 +115,58 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     expect(dueOnly.dueDate?.value).toBe("2026-04-13");
   });
 
+  it("uses selected Portuguese locale to capture invoice headers, references, dates and tax", () => {
+    const result = extractAccountingDocument(
+      [
+        {
+          engine: "portuguese-fixture",
+          pages: [
+            {
+              page: 1,
+              lines: [
+                { text: "Fatura" },
+                { text: "Lojas Benfica Lda" },
+                { text: "Fatura n.º FT-2026-0081" },
+                { text: "Data da emissão: 04/05/2026" },
+                { text: "Total de IVA: 23,00 €" },
+                { text: "Total a pagar: 123,00 €" },
+              ],
+            },
+          ],
+        },
+      ],
+      [],
+      { languageHints: ["por"] },
+    );
+
+    expect(result.kind.value).toBe("bill");
+    expect(result.supplier?.value).toBe("Lojas Benfica Lda");
+    expect(result.reference?.value).toBe("FT-2026-0081");
+    expect(result.issueDate?.value).toBe("2026-05-04");
+    expect(result.total?.value).toEqual({ minor: 12300, currency: "EUR" });
+    expect(result.taxTotal?.value).toEqual({ minor: 2300, currency: "EUR" });
+    expect(result.exceptions.map((exception) => exception.code)).not.toContain(
+      "date_order_ambiguous",
+    );
+  });
+
+  it("accepts a Portuguese invoice label without a number marker and rejects non-ID candidates", () => {
+    const extractReference = (lines: string[]) =>
+      extractAccountingDocument(
+        [
+          {
+            engine: "portuguese-reference-fixture",
+            pages: [{ page: 1, lines: lines.map((text) => ({ text })) }],
+          },
+        ],
+        [],
+        { languageHints: ["por"] },
+      );
+
+    expect(extractReference(["Fatura: FT-2026-0081"]).reference?.value).toBe("FT-2026-0081");
+    expect(extractReference(["Fatura", "Lojas Benfica Lda"]).reference).toBeUndefined();
+  });
+
   it("extracts the billed customer separately for sales-invoice duplicate matching", () => {
     const result = extractAccountingDocument([
       {

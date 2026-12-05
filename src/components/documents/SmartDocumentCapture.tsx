@@ -14,6 +14,14 @@ import {
 import type { LocalCaptureResult } from "@/lib/documents/idp/local-capture";
 import type { SupplierProfile } from "@/lib/documents/idp/types";
 import type { IdpRule } from "@/lib/documents/idp/rules";
+import { LOCAL_OCR_LANGUAGES, type LocalOcrLanguage } from "@/lib/documents/idp/ocr-languages";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const MAX_CAPTURE_BYTES = 8 * 1024 * 1024;
 const ACCEPTED_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"]);
@@ -36,6 +44,7 @@ export function SmartDocumentCapture({
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<LocalCaptureResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [language, setLanguage] = useState<LocalOcrLanguage>("eng");
 
   async function inspect(next: File | undefined) {
     if (!next) return;
@@ -56,6 +65,7 @@ export function SmartDocumentCapture({
         contentType: type,
         supplierProfiles,
         rules,
+        languageHints: language === "eng" ? [] : [language],
       });
       setResult(captured);
     } catch (error) {
@@ -107,16 +117,34 @@ export function SmartDocumentCapture({
           event.currentTarget.value = "";
         }}
       />
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={disabled}
-        onClick={() => inputRef.current?.click()}
-      >
-        <FileScan className="mr-1.5 size-4" />
-        {label}
-      </Button>
+      <div className="inline-flex flex-wrap items-center gap-2">
+        <Select
+          value={language}
+          disabled={disabled}
+          onValueChange={(value: LocalOcrLanguage) => setLanguage(value)}
+        >
+          <SelectTrigger className="h-9 w-[132px]" aria-label="OCR document language">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {LOCAL_OCR_LANGUAGES.map((option) => (
+              <SelectItem key={option.code} value={option.code}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => inputRef.current?.click()}
+        >
+          <FileScan className="mr-1.5 size-4" />
+          {label}
+        </Button>
+      </div>
       <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>

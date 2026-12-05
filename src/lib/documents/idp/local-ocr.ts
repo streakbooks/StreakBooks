@@ -4,6 +4,7 @@ import { createWorker, type Worker as TesseractWorker } from "tesseract.js";
 import { isPdfTextPage, pdfTextItemsToOcrLines } from "./pdf-text";
 import { assertBoundedRasterDimensions, readBoundedRasterDimensions } from "./image-header";
 import type { OcrLine, OcrPage, OcrResult, Point, Region } from "./types";
+import { localTesseractEngineId, resolveTesseractLanguages } from "./ocr-languages";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_PDF_PAGES = 10;
@@ -19,6 +20,7 @@ export type LocalDocumentInput = {
   bytes: Uint8Array;
   fileName: string;
   contentType: string | null;
+  languageHints?: string[];
 };
 
 function normalizedType(contentType: string | null, fileName: string): string {
@@ -122,6 +124,55 @@ function localWorkerOptions() {
   };
 }
 
+// Reuse locally hosted OCR models during a short capture session. Calls are
+// serialized so the worker-backed runtimes never receive overlapping jobs.
+let sharedTesseract: { languages: string; worker: TesseractWorker } | undefined;
+let sharedPaddle: PaddleRunner | undefined;
+let paddleInitialization: Promise<PaddleRunner> | undefined;
+let localOcrQueue: Promise<void> = Promise.resolve();
+let modelIdleTimer: ReturnType<typeof setTimeout> | undefined;
+
+async function getTesseractWorker(languages: string): Promise<TesseractWorker> {
+  if (sharedTesseract?.languages === languages) return sharedTesseract.worker;
+  await sharedTesseract?.worker.terminate();
+  sharedTesseract = undefined;
+  const worker = await createWorker(languages, 1, {
+    ...localWorkerOptions(),
+    logger: () => undefined,
+  });
+  sharedTesseract = { languages, worker };
+  return worker;
+}
+
+async function getPaddleRunner(): Promise<PaddleRunner> {
+  if (sharedPaddle) return sharedPaddle;
+  paddleInitialization ??= createPaddleRunner();
+  try {
+    sharedPaddle = await paddleInitialization;
+    return sharedPaddle;
+  } finally {
+    paddleInitialization = undefined;
+  }
+}
+
+async function releaseCachedModels(): Promise<void> {
+  const tesseract = sharedTesseract?.worker;
+  const paddle = sharedPaddle;
+  sharedTesseract = undefined;
+  sharedPaddle = undefined;
+  paddleInitialization = undefined;
+  await Promise.allSettled([tesseract?.terminate(), paddle?.dispose()]);
+}
+
+function scheduleModelRelease(): void {
+  if (!sharedTesseract && !sharedPaddle) return;
+  if (modelIdleTimer) clearTimeout(modelIdleTimer);
+  modelIdleTimer = setTimeout(() => {
+    modelIdleTimer = undefined;
+    void releaseCachedModels();
+  }, 90_000);
+}
+
 async function recognizeRaster(
   input: HTMLCanvasElement,
   page: number,
@@ -202,6 +253,7 @@ async function recognizeWithPaddle(
 
 async function recognizePdf(
   bytes: Uint8Array,
+  languages: string,
 ): Promise<{ results: OcrResult[]; warnings: string[] }> {
   const task = pdfjs.getDocument({ data: bytes, isEvalSupported: false, enableXfa: false });
   const document = await task.promise;
@@ -241,10 +293,7 @@ async function recognizePdf(
         continue;
       }
 
-      worker ??= await createWorker("eng", 1, {
-        ...localWorkerOptions(),
-        logger: () => undefined,
-      });
+      worker ??= await getTesseractWorker(languages);
       const baseViewport = page.getViewport({ scale: 1 });
       const scale = Math.min(
         2,
@@ -263,10 +312,10 @@ async function recognizePdf(
         tesseractPages.push({ ...recognized, width: canvas.width, height: canvas.height });
         if (!paddle) {
           try {
-            paddle = await createPaddleRunner();
+            paddle = await getPaddleRunner();
           } catch (error) {
             warnings.push(
-              `The local PaddleOCR model could not initialize (${localEngineError(error)}); English Tesseract OCR was used.`,
+              `The local PaddleOCR model could not initialize (${localEngineError(error)}); local Tesseract OCR was used.`,
             );
           }
         }
@@ -288,19 +337,17 @@ async function recognizePdf(
     const results: OcrResult[] = [];
     if (pdfPages.length) results.push({ engine: "streakbooks-local-pdfjs-text", pages: pdfPages });
     if (tesseractPages.length)
-      results.push({ engine: "streakbooks-local-tesseract-eng", pages: tesseractPages });
+      results.push({ engine: localTesseractEngineId(languages), pages: tesseractPages });
     if (paddlePages.length)
       results.push({ engine: "streakbooks-local-paddleocr-ppocrv5", pages: paddlePages });
     return { results, warnings };
   } finally {
-    await paddle?.dispose();
-    await worker?.terminate();
     await document.destroy();
   }
 }
 
 /** Browser-only OCR and PDF parsing. Documents never go to a hosted OCR endpoint. */
-export async function recognizeDocumentLocally(input: LocalDocumentInput): Promise<OcrResult[]> {
+async function recognizeDocumentLocallyQueued(input: LocalDocumentInput): Promise<OcrResult[]> {
   if (
     !(input.bytes instanceof Uint8Array) ||
     input.bytes.byteLength < 4 ||
@@ -308,11 +355,12 @@ export async function recognizeDocumentLocally(input: LocalDocumentInput): Promi
   )
     throw new Error("Local capture supports documents up to 8 MB.");
   const mimeType = normalizedType(input.contentType, input.fileName);
+  const languages = resolveTesseractLanguages(input.languageHints);
   const started = performance.now();
   if (mimeType === "application/pdf") {
     if (new TextDecoder("ascii").decode(input.bytes.subarray(0, 5)) !== "%PDF-")
       throw new Error("The selected file is not a valid PDF.");
-    const result = await recognizePdf(input.bytes);
+    const result = await recognizePdf(input.bytes, languages);
     if (!result.results.length) throw new Error("No readable text was found in the PDF.");
     return result.results.map((ocr) => ({
       ...ocr,
@@ -322,61 +370,69 @@ export async function recognizeDocumentLocally(input: LocalDocumentInput): Promi
   }
   if (!SUPPORTED_IMAGE_TYPES.has(mimeType)) throw new Error("Unsupported local capture format.");
   readBoundedRasterDimensions(input.bytes, mimeType);
-  const worker = await createWorker("eng", 1, { ...localWorkerOptions(), logger: () => undefined });
+  const worker = await getTesseractWorker(languages);
   let paddle: PaddleRunner | undefined;
   const warnings: string[] = [];
+  const arrayBuffer = input.bytes.buffer.slice(
+    input.bytes.byteOffset,
+    input.bytes.byteOffset + input.bytes.byteLength,
+  ) as ArrayBuffer;
+  const blob = new Blob([arrayBuffer], { type: mimeType });
+  const bitmap = await createImageBitmap(blob);
   try {
-    const arrayBuffer = input.bytes.buffer.slice(
-      input.bytes.byteOffset,
-      input.bytes.byteOffset + input.bytes.byteLength,
-    ) as ArrayBuffer;
-    const blob = new Blob([arrayBuffer], { type: mimeType });
-    const bitmap = await createImageBitmap(blob);
+    assertBoundedRasterDimensions(bitmap.width, bitmap.height);
+    const scale = Math.min(1, MAX_RASTER_DIMENSION / Math.max(bitmap.width, bitmap.height));
+    const canvas = window.document.createElement("canvas");
+    canvas.width = Math.max(1, Math.ceil(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.ceil(bitmap.height * scale));
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("Could not prepare a private image canvas for OCR.");
     try {
-      assertBoundedRasterDimensions(bitmap.width, bitmap.height);
-      const scale = Math.min(1, MAX_RASTER_DIMENSION / Math.max(bitmap.width, bitmap.height));
-      const canvas = window.document.createElement("canvas");
-      canvas.width = Math.max(1, Math.ceil(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.ceil(bitmap.height * scale));
-      const context = canvas.getContext("2d", { alpha: false });
-      if (!context) throw new Error("Could not prepare a private image canvas for OCR.");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const results: OcrResult[] = [];
+      const primary = await recognizeRaster(canvas, 1, worker);
+      results.push({
+        engine: localTesseractEngineId(languages),
+        pages: [{ ...primary, width: canvas.width, height: canvas.height }],
+      });
       try {
-        context.fillStyle = "#ffffff";
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        const results: OcrResult[] = [];
-        const primary = await recognizeRaster(canvas, 1, worker);
+        paddle = await getPaddleRunner();
+        const secondary = await recognizeWithPaddle(canvas, 1, paddle);
         results.push({
-          engine: "streakbooks-local-tesseract-eng",
-          pages: [{ ...primary, width: canvas.width, height: canvas.height }],
+          engine: "streakbooks-local-paddleocr-ppocrv5",
+          pages: [{ ...secondary, width: canvas.width, height: canvas.height }],
         });
-        try {
-          paddle = await createPaddleRunner();
-          const secondary = await recognizeWithPaddle(canvas, 1, paddle);
-          results.push({
-            engine: "streakbooks-local-paddleocr-ppocrv5",
-            pages: [{ ...secondary, width: canvas.width, height: canvas.height }],
-          });
-        } catch (error) {
-          warnings.push(
-            `The second local OCR engine was unavailable (${localEngineError(error)}); English Tesseract OCR was used.`,
-          );
-        }
-        const elapsedMs = Math.round(performance.now() - started);
-        return results.map((ocr) => ({
-          ...ocr,
-          elapsedMs,
-          ...(warnings.length ? { warnings } : {}),
-        }));
-      } finally {
-        canvas.width = 0;
-        canvas.height = 0;
+      } catch (error) {
+        warnings.push(
+          `The second local OCR engine was unavailable (${localEngineError(error)}); local Tesseract OCR was used.`,
+        );
       }
+      const elapsedMs = Math.round(performance.now() - started);
+      return results.map((ocr) => ({
+        ...ocr,
+        elapsedMs,
+        ...(warnings.length ? { warnings } : {}),
+      }));
     } finally {
-      bitmap.close();
+      canvas.width = 0;
+      canvas.height = 0;
     }
   } finally {
-    await paddle?.dispose();
-    await worker.terminate();
+    bitmap.close();
   }
+}
+
+export function recognizeDocumentLocally(input: LocalDocumentInput): Promise<OcrResult[]> {
+  const task = localOcrQueue.then(async () => {
+    if (modelIdleTimer) clearTimeout(modelIdleTimer);
+    modelIdleTimer = undefined;
+    return recognizeDocumentLocallyQueued(input);
+  });
+  localOcrQueue = task.then(
+    () => undefined,
+    () => undefined,
+  );
+  return task.finally(scheduleModelRelease);
 }

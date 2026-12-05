@@ -38,6 +38,7 @@ import {
 import {
   GLOBAL_NAV_MENUS,
   groupWorkflowEntries,
+  groupWorkspaceItems,
   activeWorkflowEntry,
   navItems,
   visibleLauncherNavigation,
@@ -1106,7 +1107,7 @@ function NavList({
     !search || (item.label + " " + item.description).toLocaleLowerCase().includes(search);
   const matchesEntry = (label: string) => !search || label.toLocaleLowerCase().includes(search);
   const visibleWorkspaces = visibleLauncherNavigation(can);
-  const otherWorkspaceMatches = search ? visibleWorkspaces.filter(matches) : [];
+  const otherWorkspaceMatches = visibleWorkspaces.filter(matches);
   const routeActive = (path: string) =>
     path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(path + "/");
   const activeMenuIds = primaryMenus
@@ -1299,19 +1300,18 @@ function NavList({
               aria-label="Other workspaces"
               className="mt-3 border-t border-sidebar-border pt-2"
             >
-              <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/65">
-                Other workspaces
-              </div>
-              {otherWorkspaceMatches.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  aria-current={item.to === activeTo ? "page" : undefined}
-                  className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-sidebar-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                >
-                  <item.icon className="size-4 shrink-0" aria-hidden />
-                  <span className="truncate">{item.label}</span>
-                </Link>
+              {!collapsed && (
+                <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/65">
+                  Other workspaces
+                </div>
+              )}
+              {groupWorkspaceItems(otherWorkspaceMatches).map((group) => (
+                <div key={group.id} role="group" aria-label={group.label ?? "Other workspaces"}>
+                  {!collapsed && group.label && (
+                    <div className="px-3 pt-2 pb-1 text-xs text-sidebar-foreground/65">{group.label}</div>
+                  )}
+                  {group.entries.map(makeLink)}
+                </div>
               ))}
             </div>
           ) : null}

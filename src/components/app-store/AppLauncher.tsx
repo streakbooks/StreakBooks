@@ -19,7 +19,7 @@ import { useActiveCompany } from "@/hooks/use-active-company";
 import { useCan } from "@/hooks/use-can";
 import { listCompanyMarketplaceApps } from "@/lib/app-store/app-store.functions";
 import { connectorStatusLabel } from "@/lib/app-store/connector-status";
-import { visibleLauncherNavigation } from "@/lib/nav";
+import { groupWorkspaceItems, visibleLauncherNavigation } from "@/lib/nav";
 import type { Permission } from "@/lib/permissions";
 
 /**
@@ -73,8 +73,12 @@ export function AppLauncher({ showLabel = false }: { showLabel?: boolean }) {
         className="max-h-[min(75vh,42rem)] w-[min(92vw,38rem)] overflow-y-auto"
       >
         <DropdownMenuLabel>StreakBooks workspaces</DropdownMenuLabel>
-        <div className="grid grid-cols-2 gap-2 px-1 pb-2 sm:grid-cols-3">
-          {launcherItems.map((item) => (
+        {groupWorkspaceItems(launcherItems).map((group, index) => (
+          <div key={group.id}>
+            {index > 0 && <DropdownMenuSeparator />}
+            {group.label && <DropdownMenuLabel className="text-xs text-muted-foreground">{group.label}</DropdownMenuLabel>}
+            <div className="grid grid-cols-2 gap-2 px-1 pb-2 sm:grid-cols-3">
+              {group.entries.map((item) => (
             <DropdownMenuItem key={item.to} asChild>
               <Link
                 to={item.to}
@@ -84,8 +88,10 @@ export function AppLauncher({ showLabel = false }: { showLabel?: boolean }) {
                 <span className="truncate text-xs font-medium">{item.label}</span>
               </Link>
             </DropdownMenuItem>
-          ))}
-        </div>
+              ))}
+            </div>
+          </div>
+        ))}
         {canView ? <DropdownMenuSeparator /> : null}
         {canView ? (
           <>

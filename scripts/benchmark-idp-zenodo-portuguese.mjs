@@ -253,9 +253,39 @@ try {
         const fields = {};
         const fieldPresence = {};
         const fieldContainsExpected = {};
+        const extractionMethods = {};
+        const sourcePosition = {};
         for (const [key, expectedValue] of Object.entries(expected)) {
           fields[key] = actual[key] === expectedValue;
           fieldPresence[key] = extractedValues[key] !== undefined;
+          if (["supplier", "reference"].includes(key)) {
+            const extractedField = extraction[key];
+            extractionMethods[key] = extractedField?.method ?? "missing";
+            const matchingLines = ocrLines.flatMap((line, index) =>
+              normalized(line).includes(expectedValue) ? [index] : [],
+            );
+            const selectedEvidence = extractedField?.evidence?.[0]?.text;
+            const expectedLines = matchingLines.map((index) => ocrLines[index] ?? "");
+            const supplierLabel =
+              /\b(?:supplier|vendor|sold by|from|fornecedor|vendedor|emitido por|emitente|estabelecimento|comerciante|razao social|razão social|nome comercial)\b/i;
+            const referenceLabel =
+              /\b(?:invoice|fatura|factura|documento|reference|referencia|referência|n[.º°]?\s*(?:invoice|fatura|factura|doc))\b/i;
+            sourcePosition[key] = {
+              expectedInOcr: matchingLines.length > 0,
+              expectedNearHeader: matchingLines.some((index) => index < 12),
+              expectedAtPosition: matchingLines.map((index) =>
+                index < 3 ? "first3" : index < 8 ? "4to8" : index < 16 ? "9to16" : "17plus",
+              ),
+              expectedLineHasLabel: expectedLines.some((line) =>
+                (key === "supplier" ? supplierLabel : referenceLabel).test(line),
+              ),
+              expectedLineHasLegalSuffix: expectedLines.some((line) =>
+                /\b(?:ltda|l\.?d\.?a\.?|s\.?a\.?|s\.?r\.?l\.?|unipessoal|lda)\b/i.test(line),
+              ),
+              selectedEvidenceContainsExpected:
+                normalized(selectedEvidence).includes(expectedValue),
+            };
+          }
           if (["supplier", "reference"].includes(key))
             fieldContainsExpected[key] = normalized(extractedValues[key]).includes(expectedValue);
         }
@@ -273,6 +303,8 @@ try {
           fields,
           fieldPresence,
           fieldContainsExpected,
+          extractionMethods,
+          sourcePosition,
           rawOcrEvidence,
           confidences: {
             supplier: extraction.supplier?.confidence ?? 0,
@@ -297,6 +329,8 @@ try {
   const fieldPresenceStats = {};
   const fieldContainsStats = {};
   const rawOcrStats = {};
+  const extractionMethodStats = {};
+  const sourcePositionStats = {};
   for (const observation of observations) {
     for (const [field, correct] of Object.entries(observation.fields)) {
       const stat = (fieldStats[field] ??= { correct: 0, count: 0 });
@@ -318,6 +352,32 @@ try {
       stat.count++;
       stat.containsExpected += Number(contains);
     }
+    for (const [field, method] of Object.entries(observation.extractionMethods)) {
+      const stat = (extractionMethodStats[field] ??= {});
+      stat[method] = (stat[method] ?? 0) + 1;
+    }
+    for (const [field, evidence] of Object.entries(observation.sourcePosition)) {
+      const stat = (sourcePositionStats[field] ??= {
+        expectedInOcr: 0,
+        expectedNearHeader: 0,
+        selectedEvidenceContainsExpected: 0,
+        expectedLineHasLabel: 0,
+        expectedLineHasLegalSuffix: 0,
+        positions: {},
+        count: 0,
+      });
+      stat.count++;
+      for (const key of [
+        "expectedInOcr",
+        "expectedNearHeader",
+        "expectedLineHasLabel",
+        "expectedLineHasLegalSuffix",
+        "selectedEvidenceContainsExpected",
+      ])
+        stat[key] += Number(evidence[key]);
+      for (const position of evidence.expectedAtPosition)
+        stat.positions[position] = (stat.positions[position] ?? 0) + 1;
+    }
   }
   for (const stat of Object.values(fieldStats)) stat.ci95 = wilson(stat.correct, stat.count);
   for (const stat of Object.values(rawOcrStats)) stat.ci95 = wilson(stat.present, stat.count);
@@ -334,6 +394,8 @@ try {
     fields: fieldStats,
     fieldPresence: fieldPresenceStats,
     fieldContainsExpected: fieldContainsStats,
+    extractionMethods: extractionMethodStats,
+    sourcePositionDiagnostics: sourcePositionStats,
     rawOcrEvidenceCoverage: rawOcrStats,
     latencyMs: { ocr: percentiles(ocrTimes), fullLocalCapture: percentiles(fullTimes) },
     remoteRequests: remoteRequests.length,

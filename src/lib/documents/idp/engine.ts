@@ -228,6 +228,7 @@ function parseDate(line: string, preferDayFirst = false): string | null {
 function candidateAfterLabel(
   lines: OcrLine[],
   re: RegExp,
+  isValidCandidate: (value: string) => boolean = () => true,
 ): { value: string; line: OcrLine } | null {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
@@ -236,9 +237,12 @@ function candidateAfterLabel(
     const same = safeText(
       line.text.slice(match.index + match[0].length).replace(/^\s*[:#-]?\s*/, ""),
     );
-    if (same.length > 1) return { value: same, line };
+    if (same.length > 1 && isValidCandidate(same)) return { value: same, line };
     const next = lines[i + 1];
-    if (next && next.text.trim().length > 1) return { value: safeText(next.text), line: next };
+    if (next && next.text.trim().length > 1) {
+      const value = safeText(next.text);
+      if (isValidCandidate(value)) return { value, line: next };
+    }
   }
   return null;
 }
@@ -305,7 +309,7 @@ export function extractAccountingDocument(
     });
 
   const supplierPattern =
-    /\b(?:supplier|vendor|sold by|from|fornecedor|vendedor|emitido por)\s*[:#-]?/i;
+    /\b(?:supplier|vendor|sold by|issued by|from|company(?: name)?|merchant(?: name)?|fornecedor|vendedor|emitido por|emitente|estabelecimento|comerciante|raz[aã]o social|nome comercial)\s*[:#-]?/i;
   const supplierLabelHit = candidateAfterLabel(
     all.map((item) => item.line),
     supplierPattern,
@@ -405,11 +409,22 @@ export function extractAccountingDocument(
   }
   if (!supplier) {
     const headerLines = all.slice(0, 12);
-    const legalEntity = headerLines.find(({ line }) =>
-      /\b(?:l\.?d\.?a\.?|unipessoal|s\.?a\.?|s\.?r\.?l\.?|s\.?l\.?|gmbh|sarl|bv|ltd\.?|limited|inc\.?|llc)\b/i.test(
-        line.text,
-      ),
-    );
+    const firstPage = all.filter((item) => item.page === all[0]?.page).slice(0, 40);
+    const legalEntity = firstPage.find(({ line }, index) => {
+      const buyerContext = firstPage
+        .slice(Math.max(0, index - 2), index + 1)
+        .some(({ line: contextLine }) =>
+          /\b(?:bill\s+to|sold\s+to|customer|client|buyer|faturado\s+a|comprador|cliente)\b/i.test(
+            contextLine.text,
+          ),
+        );
+      return (
+        !buyerContext &&
+        /\b(?:l\.?d\.?a\.?|unipessoal|s\.?a\.?|s\.?r\.?l\.?|s\.?l\.?|gmbh|sarl|bv|ltd\.?|limited|inc\.?|llc)\b/i.test(
+          line.text,
+        )
+      );
+    });
     const genericEntity = headerLines.find(({ line }) => {
       const text = line.text.trim();
       const words = text.match(/[\p{L}]{2,}/gu) ?? [];
@@ -476,16 +491,6 @@ export function extractAccountingDocument(
       fields: ["customer"],
     });
   const referenceLines = all.map((x) => x.line);
-  const explicitRefHit = candidateAfterLabel(
-    referenceLines,
-    /\b(?:(?:invoice|tax invoice|bill|credit note|reference|fatura|factura|documento|nota de crédito|nota de credito)\s*(?:number|no\.?|#|ref\.?|id|número|numero|n[.º°]?\s*[º°]?)|(?:n[.º°]?\s*[º°]?\s*(?:invoice|fatura|factura|documento|reference)))\s*[:#-]?/i,
-  );
-  const looseRefHit = explicitRefHit
-    ? null
-    : candidateAfterLabel(
-        referenceLines,
-        /\b(?:invoice|tax invoice|bill|credit note|reference|fatura|factura|documento|nota de crédito|nota de credito)\b\s*(?:(?:n[.º°]?\s*[º°]?|no\.?|number|ref\.?)\s*)?[:#-]?\s*/i,
-      );
   const hasReferenceIdentifier = (value: string) =>
     (value.match(/\b[\p{L}\d][\p{L}\d./_-]{2,}\b/gu) ?? []).some(
       (token) =>
@@ -493,6 +498,18 @@ export function extractAccountingDocument(
         (/[\p{L}]/u.test(token) || token.replace(/\D/gu, "").length >= 3) &&
         !/^\d{1,4}[./-]\d{1,2}[./-]\d{2,4}$/u.test(token),
     );
+  const explicitRefHit = candidateAfterLabel(
+    referenceLines,
+    /\b(?:(?:invoice|tax invoice|bill|credit note|reference|fatura|factura|documento|nota de crédito|nota de credito)\s*(?:(?:da|de|do)\s*)?(?:number|no\.?|#|ref\.?|id|número|numero|n[.º°]?\s*[º°]?)|(?:n[.º°]?\s*[º°]?\s*(?:(?:da|de|do)\s*)?(?:invoice|fatura|factura|documento|reference)))\s*[:#-]?/i,
+    hasReferenceIdentifier,
+  );
+  const looseRefHit = explicitRefHit
+    ? null
+    : candidateAfterLabel(
+        referenceLines,
+        /\b(?:invoice|tax invoice|bill|credit note|reference|fatura|factura|documento|nota de crédito|nota de credito)\b\s*(?:(?:(?:da|de|do)\s*)?(?:n[.º°]?\s*[º°]?|no\.?|number|ref\.?)\s*)?[:#-]?\s*/i,
+        hasReferenceIdentifier,
+      );
   const refHit =
     explicitRefHit && hasReferenceIdentifier(explicitRefHit.value)
       ? explicitRefHit

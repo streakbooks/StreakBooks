@@ -68,6 +68,60 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     expect(result.exceptions.map((x) => x.code)).not.toContain("totals_do_not_balance");
   });
 
+  it("recognizes Portuguese supplier and invoice-reference labels", () => {
+    const result = extractAccountingDocument(
+      [
+        {
+          engine: "portuguese-label-fixture",
+          pages: [
+            {
+              page: 1,
+              lines: [
+                { text: "Fatura" },
+                { text: "Estabelecimento: Mercearia Estrela Lda" },
+                { text: "Número da fatura: FAT-7781" },
+                { text: "Data da fatura: 17/04/2026" },
+              ],
+            },
+          ],
+        },
+      ],
+      [],
+      { languageHints: ["por"] },
+    );
+
+    expect(result.supplier?.value).toBe("Mercearia Estrela Lda");
+    expect(result.supplier?.method).toBe("supplier-label");
+    expect(result.reference?.value).toBe("FAT-7781");
+    expect(result.reference?.method).toBe("reference-label");
+    expect(result.issueDate?.value).toBe("2026-04-17");
+  });
+
+  it("finds a legal supplier entity below the invoice header without selecting the buyer", () => {
+    const result = extractAccountingDocument([
+      {
+        engine: "lower-page-entity-fixture",
+        pages: [
+          {
+            page: 1,
+            lines: [
+              { text: "TAX INVOICE" },
+              { text: "Bill to" },
+              { text: "Customer GmbH" },
+              ...Array.from({ length: 12 }, (_, index) => ({
+                text: `Invoice details ${index + 1}`,
+              })),
+              { text: "Acme Retail Ltd" },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    expect(result.supplier?.value).toBe("Acme Retail Ltd");
+    expect(result.supplier?.method).toBe("document-entity-header");
+  });
+
   it("recognizes global ISO currency precision and abstains on ambiguous symbols", () => {
     const extractTotal = (text: string) =>
       extractAccountingDocument([

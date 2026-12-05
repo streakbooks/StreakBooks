@@ -121,13 +121,15 @@ images only in local Chromium, emits aggregate exact-match rates with Wilson 95%
 latency percentiles, and never logs or uploads document values. This one-company, Portuguese corpus
 is a language pilot, not a representative global benchmark and not a competitor comparison.
 
-The latest 10-document run completed locally with zero remote requests. Exact match was supplier
-0/10, reference 0/10, issue date 6/9, total 3/10 and tax 0/9. Raw OCR text contained the annotated
-supplier and reference strings in 8/10 documents each, while exact supplier/reference extraction
-remained 0/10. Fields were populated in 10/10 for supplier, 3/10 for reference, 7/9 for date,
-5/10 for total and 2/9 for tax. Full local capture latency was p50 13,375 ms and p95 17,923 ms.
-These results expose
-substantial extraction and speed gaps; they are recorded to prevent feature-parity or readiness
+The latest post-fix 10-document run completed locally with zero remote requests. Exact match was
+supplier 1/10, reference 1/10, issue date 6/9, total 3/10 and tax 0/9. Raw OCR text contained the
+annotated supplier and reference strings in 8/10 documents each. Supplier/reference fields were
+populated in 10/10 and 7/10 respectively, up from 10/10 and 3/10 before the latest parser changes;
+selected evidence contained the expected value in 1/10 supplier and 3/10 reference cases. Date, total
+and tax presence was 7/9, 5/10 and 2/9. Full local capture latency was p50 19,075 ms and p95
+31,313 ms on this Windows run. This small pilot shows a reference-field recovery and a small supplier
+improvement, but very low exact extraction accuracy and a high p95 latency. It exposes substantial
+extraction and speed gaps and does not support feature-parity, superiority, or production-readiness
 claims.
 
 ## Competitor benchmark (capabilities, not an accuracy contest)

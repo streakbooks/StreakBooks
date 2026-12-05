@@ -3,13 +3,22 @@ export type ProcurementProfile = "small_business" | "professional" | "advanced" 
 export type ProcurementProfileSettings = {
   requisitions_enabled: boolean;
   three_way_matching: boolean;
+  four_way_matching: boolean;
 };
 
 const PROFILE_PRESETS: Record<ProcurementProfile, ProcurementProfileSettings> = {
-  small_business: { requisitions_enabled: false, three_way_matching: false },
-  professional: { requisitions_enabled: true, three_way_matching: false },
-  advanced: { requisitions_enabled: true, three_way_matching: true },
-  enterprise: { requisitions_enabled: true, three_way_matching: true },
+  small_business: {
+    requisitions_enabled: false,
+    three_way_matching: false,
+    four_way_matching: false,
+  },
+  professional: {
+    requisitions_enabled: true,
+    three_way_matching: false,
+    four_way_matching: false,
+  },
+  advanced: { requisitions_enabled: true, three_way_matching: true, four_way_matching: false },
+  enterprise: { requisitions_enabled: true, three_way_matching: true, four_way_matching: true },
 };
 
 export function procurementProfilePreset(profile: ProcurementProfile): ProcurementProfileSettings {

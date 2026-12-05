@@ -163,6 +163,14 @@ describe("Settings capability coverage registry", () => {
         ?.status,
     ).toBe("complete");
     expect(
+      SETTING_CAPABILITY_REGISTRY.find((setting) => setting.key === "purchases.four_way_matching"),
+    ).toMatchObject({
+      moduleId: "purchases",
+      permission: expect.stringContaining("purchases.authorise"),
+      persistence: expect.stringContaining("organisation_config.purchases"),
+      audit: expect.stringContaining("purchase-order events"),
+    });
+    expect(
       SETTING_CAPABILITY_REGISTRY.find((setting) => setting.key === "purchases.three_way_matching"),
     ).toMatchObject({
       moduleId: "purchases",

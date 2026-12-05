@@ -41,6 +41,21 @@ test("receiving preserves order currency and exposes billable goods", async ({ p
   ).toBeVisible();
 });
 
+test("four-way receipt inspection records accepted and rejected quantities", async ({ page }) => {
+  await page.goto("/?state=sent&role=reviewer&fourway=on");
+  await page.getByRole("button", { name: "Record receipt", exact: true }).first().click();
+  const receiptDialog = page.getByRole("dialog");
+  await receiptDialog.locator('input[inputmode="decimal"]').fill("1");
+  await receiptDialog.getByRole("button", { name: "Record receipt", exact: true }).click();
+  await expect(receiptDialog).toBeHidden();
+  await page.getByRole("button", { name: "Inspect quality" }).click();
+  const inspectionDialog = page.getByRole("dialog");
+  await inspectionDialog.locator('input[inputmode="decimal"]').fill("0.5");
+  await inspectionDialog.getByRole("button", { name: "Record inspection" }).click();
+  await expect(inspectionDialog).toBeHidden();
+  await expect(page.getByText(/0\.5 accepted, 0\.5 rejected/)).toBeVisible();
+});
+
 test("viewer has no mutation controls and mobile layout contains horizontal tables", async ({
   page,
 }) => {

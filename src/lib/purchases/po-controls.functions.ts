@@ -33,6 +33,18 @@ export type PurchaseOrderActivity = {
     reversed_by: string | null;
     reversal_reason: string | null;
     lines: Array<{ line_id: string; quantity: number }>;
+    inspection: null | {
+      id: string;
+      created_at: string;
+      created_by: string;
+      reversed_at: string | null;
+      reversal_reason: string | null;
+      lines: Array<{
+        lineId: string;
+        acceptedQuantity: number;
+        rejectedQuantity: number;
+      }>;
+    };
   }>;
   returns: Array<{
     id: string;
@@ -202,6 +214,96 @@ export const reversePurchaseReceipt = createServerFn({ method: "POST" })
     return workflowRpc<{ id: string; status: string; version: number; receiptId: string }>(
       context.supabase,
       "reverse_purchase_receipt",
+      {
+        _company: data.companyId,
+        _order: data.orderId,
+        _receipt: data.receiptId,
+        _request: data.requestId,
+        _reason: data.reason,
+      },
+    );
+  });
+export const inspectPurchaseOrderReceipt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: {
+      companyId: string;
+      orderId: string;
+      receiptId: string;
+      requestId: string;
+      lines: Array<{ lineId: string; acceptedQuantity: number; rejectedQuantity: number }>;
+    }) => {
+      if (!Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > 200)
+        throw new Error("Inspect between 1 and 200 receipt lines");
+      const seen = new Set<string>();
+      const lines = input.lines.map((line) => {
+        const lineId = assertUuid(line.lineId, "receipt line");
+        if (seen.has(lineId)) throw new Error("Each receipt line can appear once");
+        seen.add(lineId);
+        const acceptedQuantity = Number(line.acceptedQuantity);
+        const rejectedQuantity = Number(line.rejectedQuantity);
+        for (const quantity of [acceptedQuantity, rejectedQuantity]) {
+          if (
+            !Number.isFinite(quantity) ||
+            quantity < 0 ||
+            quantity > 1e9 ||
+            quantity !== Number(quantity.toFixed(6))
+          )
+            throw new Error("Inspection quantities must be valid decimals with up to six places");
+        }
+        if (acceptedQuantity + rejectedQuantity <= 0)
+          throw new Error("Inspection must account for at least one received unit");
+        return { lineId, acceptedQuantity, rejectedQuantity };
+      });
+      return {
+        companyId: assertUuid(input.companyId),
+        orderId: assertUuid(input.orderId, "order"),
+        receiptId: assertUuid(input.receiptId, "receipt"),
+        requestId: assertUuid(input.requestId, "request"),
+        lines,
+      };
+    },
+  )
+  .handler(async ({ data, context }) => {
+    await assertCompanyPermission(context.supabase, data.companyId, "purchases.authorise");
+    return workflowRpc<{ id: string; receiptId: string }>(
+      context.supabase,
+      "inspect_purchase_order_receipt",
+      {
+        _company: data.companyId,
+        _order: data.orderId,
+        _receipt: data.receiptId,
+        _request: data.requestId,
+        _lines: data.lines,
+      },
+    );
+  });
+export const reversePurchaseOrderReceiptInspection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: {
+      companyId: string;
+      orderId: string;
+      receiptId: string;
+      requestId: string;
+      reason: string;
+    }) => {
+      const reason = text(input.reason, "Reason", 2000);
+      if (reason.length < 3) throw new Error("Enter a reason with at least three characters");
+      return {
+        companyId: assertUuid(input.companyId),
+        orderId: assertUuid(input.orderId, "order"),
+        receiptId: assertUuid(input.receiptId, "receipt"),
+        requestId: assertUuid(input.requestId, "request"),
+        reason,
+      };
+    },
+  )
+  .handler(async ({ data, context }) => {
+    await assertCompanyPermission(context.supabase, data.companyId, "purchases.authorise");
+    return workflowRpc<{ id: string; receiptId: string }>(
+      context.supabase,
+      "reverse_purchase_order_receipt_inspection",
       {
         _company: data.companyId,
         _order: data.orderId,

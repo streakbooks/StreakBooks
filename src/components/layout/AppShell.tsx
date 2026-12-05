@@ -192,26 +192,34 @@ function GroupedTopNavigation() {
     const module = navItems.find((candidate) => candidate.to === item.entries[0]?.to);
     const settings = workspaceSettingsFor(item.entries[0]?.to ?? "");
     const canOpenSettings =
-      settings && !item.entries.some((entry) => entry.to === settings.destination.to) && (!settings.destination.permission || can(settings.destination.permission));
+      settings &&
+      !item.entries.some((entry) => entry.to === settings.destination.to) &&
+      (!settings.destination.permission || can(settings.destination.permission));
 
     return (
       <>
         {groupWorkflowEntries(item.id, item.entries).map((group, index) => (
           <div key={group.label ?? "overview"}>
             {index > 0 && <DropdownMenuSeparator />}
-            {group.label && <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{group.label}</DropdownMenuLabel>}
+            {group.label && (
+              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+                {group.label}
+              </DropdownMenuLabel>
+            )}
             {group.entries.map((entry) => (
-          <DropdownMenuItem key={entry.to} asChild>
-            <Link
-              to={entry.to}
-              aria-current={activeWorkflowEntry(pathname, item.entries) === entry.to ? "page" : undefined}
-              className="gap-2"
-              onClick={() => setExpandedOverflowId(null)}
-            >
-              <item.icon className="size-4" aria-hidden />
-              <span>{entry.label}</span>
-            </Link>
-          </DropdownMenuItem>
+              <DropdownMenuItem key={entry.to} asChild>
+                <Link
+                  to={entry.to}
+                  aria-current={
+                    activeWorkflowEntry(pathname, item.entries) === entry.to ? "page" : undefined
+                  }
+                  className="gap-2"
+                  onClick={() => setExpandedOverflowId(null)}
+                >
+                  <item.icon className="size-4" aria-hidden />
+                  <span>{entry.label}</span>
+                </Link>
+              </DropdownMenuItem>
             ))}
           </div>
         ))}
@@ -371,16 +379,24 @@ function GroupedTopNavigation() {
           {groupWorkflowEntries(id, entries).map((group, index) => (
             <div key={group.label ?? "overview"}>
               {index > 0 && <DropdownMenuSeparator />}
-              {group.label && <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{group.label}</DropdownMenuLabel>}
+              {group.label && (
+                <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+                  {group.label}
+                </DropdownMenuLabel>
+              )}
               {group.entries.map((entry) => {
-            const selected = activeWorkflowEntry(pathname, entries) === entry.to;
-            return (
-              <DropdownMenuItem key={entry.to} asChild>
-                <Link to={entry.to} aria-current={selected ? "page" : undefined} className="gap-2">
-                  <span>{entry.label}</span>
-                </Link>
-              </DropdownMenuItem>
-            );
+                const selected = activeWorkflowEntry(pathname, entries) === entry.to;
+                return (
+                  <DropdownMenuItem key={entry.to} asChild>
+                    <Link
+                      to={entry.to}
+                      aria-current={selected ? "page" : undefined}
+                      className="gap-2"
+                    >
+                      <span>{entry.label}</span>
+                    </Link>
+                  </DropdownMenuItem>
+                );
               })}
             </div>
           ))}
@@ -1186,59 +1202,66 @@ function NavList({
           className={cn("space-y-0.5 pl-5 pt-0.5", !expanded && "hidden")}
         >
           {groupWorkflowEntries(menu.id, entries).map((group, groupIndex) => (
-            <div key={group.label ?? "overview"} className={cn(groupIndex > 0 && "mt-1 border-t border-sidebar-border pt-1")}>
-              {group.label && <div className="px-2 py-1 text-xs font-medium text-sidebar-foreground/65">{group.label}</div>}
+            <div
+              key={group.label ?? "overview"}
+              className={cn(groupIndex > 0 && "mt-1 border-t border-sidebar-border pt-1")}
+            >
+              {group.label && (
+                <div className="px-2 py-1 text-xs font-medium text-sidebar-foreground/65">
+                  {group.label}
+                </div>
+              )}
               {group.entries.map((entry) => {
-            const selected = activeWorkflowEntry(pathname, menu.entries) === entry.to;
-            const module = navItems.find((item) => item.to === entry.to);
-            return (
-              <div key={entry.to} className="group/nav flex items-center gap-1 rounded-md">
-                <Link
-                  to={entry.to}
-                  onClick={(event) => {
-                    if (
-                      event.button === 0 &&
-                      !event.ctrlKey &&
-                      !event.metaKey &&
-                      !event.shiftKey &&
-                      !event.altKey
-                    )
-                      onNavigate?.();
-                  }}
-                  aria-current={selected ? "page" : undefined}
-                  data-active={selected ? "true" : undefined}
-                  className={cn(
-                    "flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11",
-                    selected && "bg-sidebar-accent text-sidebar-accent-foreground font-medium",
-                  )}
-                >
-                  <menu.icon className="size-3.5 shrink-0 opacity-70" aria-hidden />
-                  <span className="truncate">{entry.label}</span>
-                </Link>
-                {module ? (
-                  <button
-                    type="button"
-                    onClick={() => togglePin(module.to)}
-                    aria-label={(pins.includes(module.to) ? "Unpin " : "Pin ") + module.label}
-                    aria-pressed={pins.includes(module.to)}
-                    title={
-                      pins.includes(module.to) ? "Remove from favourites" : "Add to favourites"
-                    }
-                    className={cn(
-                      "grid size-8 shrink-0 place-items-center rounded-md text-sidebar-foreground/65 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:size-11",
-                      pins.includes(module.to)
-                        ? "text-sidebar-primary"
-                        : "opacity-70 lg:opacity-0 lg:group-hover/nav:opacity-100 lg:focus:opacity-100",
-                    )}
-                  >
-                    <Star
-                      className={cn("size-3.5", pins.includes(module.to) && "fill-current")}
-                      aria-hidden
-                    />
-                  </button>
-                ) : null}
-              </div>
-            );
+                const selected = activeWorkflowEntry(pathname, menu.entries) === entry.to;
+                const module = navItems.find((item) => item.to === entry.to);
+                return (
+                  <div key={entry.to} className="group/nav flex items-center gap-1 rounded-md">
+                    <Link
+                      to={entry.to}
+                      onClick={(event) => {
+                        if (
+                          event.button === 0 &&
+                          !event.ctrlKey &&
+                          !event.metaKey &&
+                          !event.shiftKey &&
+                          !event.altKey
+                        )
+                          onNavigate?.();
+                      }}
+                      aria-current={selected ? "page" : undefined}
+                      data-active={selected ? "true" : undefined}
+                      className={cn(
+                        "flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11",
+                        selected && "bg-sidebar-accent text-sidebar-accent-foreground font-medium",
+                      )}
+                    >
+                      <menu.icon className="size-3.5 shrink-0 opacity-70" aria-hidden />
+                      <span className="truncate">{entry.label}</span>
+                    </Link>
+                    {module ? (
+                      <button
+                        type="button"
+                        onClick={() => togglePin(module.to)}
+                        aria-label={(pins.includes(module.to) ? "Unpin " : "Pin ") + module.label}
+                        aria-pressed={pins.includes(module.to)}
+                        title={
+                          pins.includes(module.to) ? "Remove from favourites" : "Add to favourites"
+                        }
+                        className={cn(
+                          "grid size-8 shrink-0 place-items-center rounded-md text-sidebar-foreground/65 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:size-11",
+                          pins.includes(module.to)
+                            ? "text-sidebar-primary"
+                            : "opacity-70 lg:opacity-0 lg:group-hover/nav:opacity-100 lg:focus:opacity-100",
+                        )}
+                      >
+                        <Star
+                          className={cn("size-3.5", pins.includes(module.to) && "fill-current")}
+                          aria-hidden
+                        />
+                      </button>
+                    ) : null}
+                  </div>
+                );
               })}
             </div>
           ))}
@@ -1308,7 +1331,9 @@ function NavList({
               {groupWorkspaceItems(otherWorkspaceMatches).map((group) => (
                 <div key={group.id} role="group" aria-label={group.label ?? "Other workspaces"}>
                   {!collapsed && group.label && (
-                    <div className="px-3 pt-2 pb-1 text-xs text-sidebar-foreground/65">{group.label}</div>
+                    <div className="px-3 pt-2 pb-1 text-xs text-sidebar-foreground/65">
+                      {group.label}
+                    </div>
                   )}
                   {group.entries.map(makeLink)}
                 </div>

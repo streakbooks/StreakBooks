@@ -379,7 +379,11 @@ export const GLOBAL_NAV_MENUS: readonly GlobalNavMenu[] = [
       { label: "Supplier statements", to: "/purchases/statements" },
       { label: "Suppliers", to: "/purchases/suppliers" },
       { label: "Supplier portal inbox", to: "/purchases/portal-inbox" },
-      { label: "Purchase settings", to: "/purchases/settings", permission: "company.settings.edit" },
+      {
+        label: "Purchase settings",
+        to: "/purchases/settings",
+        permission: "company.settings.edit",
+      },
     ],
   },
   {
@@ -473,15 +477,19 @@ export const GLOBAL_NAV_MENUS: readonly GlobalNavMenu[] = [
   },
 ];
 
-
-export type WorkflowNavGroup<T extends GlobalNavEntry = GlobalNavEntry> = { label: string | null; entries: T[] };
+export type WorkflowNavGroup<T extends GlobalNavEntry = GlobalNavEntry> = {
+  label: string | null;
+  entries: T[];
+};
 
 /**
  * Canonical workflow order for existing primary-menu destinations.
  * Grouping is presentation only: permission/feature filtering must happen first.
  * Unknown future routes are retained in an "Other" group, never silently dropped.
  */
-const WORKFLOW_GROUPS: Readonly<Record<string, readonly (readonly [string | null, readonly string[]])[]>> = {
+const WORKFLOW_GROUPS: Readonly<
+  Record<string, readonly (readonly [string | null, readonly string[]])[]>
+> = {
   home: [[null, ["/"]]],
   sales: [
     [null, ["/sales"]],
@@ -493,16 +501,37 @@ const WORKFLOW_GROUPS: Readonly<Record<string, readonly (readonly [string | null
   ],
   purchases: [
     [null, ["/purchases"]],
-    ["Procurement", ["/purchases/requisitions", "/purchases/rfqs", "/purchases/agreements", "/purchases/orders"]],
-    ["Bills & accounts payable", ["/purchases/bills", "/purchases/recurring", "/purchases/credit-notes"]],
-    ["Payments & expenses", ["/purchases/payments", "/purchases/expenses", "/purchases/employee-expenses"]],
-    ["Supplier management", ["/purchases/suppliers", "/purchases/statements", "/purchases/portal-inbox"]],
+    [
+      "Procurement",
+      ["/purchases/requisitions", "/purchases/rfqs", "/purchases/agreements", "/purchases/orders"],
+    ],
+    [
+      "Bills & accounts payable",
+      ["/purchases/bills", "/purchases/recurring", "/purchases/credit-notes"],
+    ],
+    [
+      "Payments & expenses",
+      ["/purchases/payments", "/purchases/expenses", "/purchases/employee-expenses"],
+    ],
+    [
+      "Supplier management",
+      ["/purchases/suppliers", "/purchases/statements", "/purchases/portal-inbox"],
+    ],
     ["Configuration", ["/purchases/settings"]],
   ],
   banking: [
     [null, ["/banking"]],
     ["Bank connections", ["/banking/feeds", "/banking/import"]],
-    ["Transactions", ["/banking/transactions", "/banking/receive-money", "/banking/spend-money", "/banking/transfers", "/banking/money-documents"]],
+    [
+      "Transactions",
+      [
+        "/banking/transactions",
+        "/banking/receive-money",
+        "/banking/spend-money",
+        "/banking/transfers",
+        "/banking/money-documents",
+      ],
+    ],
     ["Processing & automation", ["/banking/rules", "/banking/cash-coding"]],
     ["Reconciliation", ["/banking/reconcile"]],
   ],
@@ -530,83 +559,197 @@ const WORKFLOW_GROUPS: Readonly<Record<string, readonly (readonly [string | null
   ],
   expenses: [
     [null, ["/expense-management"]],
-    ["Capture & requests", ["/expense-management/receipts", "/expense-management/my-expenses", "/expense-management/spending-requests"]],
+    [
+      "Capture & requests",
+      [
+        "/expense-management/receipts",
+        "/expense-management/my-expenses",
+        "/expense-management/spending-requests",
+      ],
+    ],
     ["Claims & approvals", ["/expense-management/claims", "/expense-management/approvals"]],
     ["Travel & mileage", ["/expense-management/mileage", "/expense-management/travel"]],
-    ["Payments & settlements", ["/expense-management/reimbursements", "/expense-management/cash-advances", "/expense-management/corporate-cards", "/expense-management/petty-cash", "/expense-management/exit-settlement"]],
+    [
+      "Payments & settlements",
+      [
+        "/expense-management/reimbursements",
+        "/expense-management/cash-advances",
+        "/expense-management/corporate-cards",
+        "/expense-management/petty-cash",
+        "/expense-management/exit-settlement",
+      ],
+    ],
     ["Controls & insights", ["/expense-management/budgets", "/expense-management/reports"]],
     ["Configuration", ["/expense-management/settings"]],
   ],
   tax: [[null, ["/tax"]]],
-  "crm": [
+  crm: [
     [null, ["/crm"]],
-    ["Lead generation", ["/crm/campaigns","/crm/leads"]],
-    ["Pipeline", ["/crm/opportunities","/crm/pipelines","/crm/quotes","/crm/products"]],
-    ["Relationships", ["/crm/accounts","/crm/contacts","/crm/relationships"]],
-    ["Engagement", ["/crm/activities","/crm/tasks","/crm/calendar","/crm/communications"]],
-    ["Insights & automation", ["/crm/forecasting","/crm/automation","/crm/reports"]],
-    ["Administration", ["/crm/team","/crm/imports"]],
+    ["Lead generation", ["/crm/campaigns", "/crm/leads"]],
+    ["Pipeline", ["/crm/opportunities", "/crm/pipelines", "/crm/quotes", "/crm/products"]],
+    ["Relationships", ["/crm/accounts", "/crm/contacts", "/crm/relationships"]],
+    ["Engagement", ["/crm/activities", "/crm/tasks", "/crm/calendar", "/crm/communications"]],
+    ["Insights & automation", ["/crm/forecasting", "/crm/automation", "/crm/reports"]],
+    ["Administration", ["/crm/team", "/crm/imports"]],
     ["Configuration", ["/crm/settings"]],
   ],
-  "hr": [
-    [null, ["/hr","/hr/workforce-insights"]],
-    ["Recruitment & onboarding", ["/hr/recruitment","/hr/onboarding"]],
-    ["Employee management", ["/hr/employees","/hr/organization","/hr/documents","/hr/assets","/hr/self-service"]],
-    ["Workforce management", ["/hr/attendance","/hr/shifts","/hr/leave","/hr/holidays"]],
-    ["Development & compensation", ["/hr/performance","/hr/training","/hr/compensation","/hr/transfers","/hr/relations"]],
+  hr: [
+    [null, ["/hr", "/hr/workforce-insights"]],
+    ["Recruitment & onboarding", ["/hr/recruitment", "/hr/onboarding"]],
+    [
+      "Employee management",
+      ["/hr/employees", "/hr/organization", "/hr/documents", "/hr/assets", "/hr/self-service"],
+    ],
+    ["Workforce management", ["/hr/attendance", "/hr/shifts", "/hr/leave", "/hr/holidays"]],
+    [
+      "Development & compensation",
+      ["/hr/performance", "/hr/training", "/hr/compensation", "/hr/transfers", "/hr/relations"],
+    ],
     ["Offboarding", ["/hr/offboarding"]],
-    ["Controls & insights", ["/hr/manager","/hr/approvals","/hr/automations","/hr/reports","/hr/audit"]],
+    [
+      "Controls & insights",
+      ["/hr/manager", "/hr/approvals", "/hr/automations", "/hr/reports", "/hr/audit"],
+    ],
     ["Configuration", ["/hr/settings"]],
   ],
   "property-management": [
     [null, ["/property-management"]],
-    ["Portfolio", ["/property-management/properties","/property-management/units","/property-management/owners","/property-management/agreements"]],
-    ["Occupancy", ["/property-management/tenants-guests","/property-management/leases","/property-management/reservations","/property-management/calendar"]],
-    ["Rental accounting", ["/property-management/rent-charges","/property-management/collections","/property-management/expenses"]],
+    [
+      "Portfolio",
+      [
+        "/property-management/properties",
+        "/property-management/units",
+        "/property-management/owners",
+        "/property-management/agreements",
+      ],
+    ],
+    [
+      "Occupancy",
+      [
+        "/property-management/tenants-guests",
+        "/property-management/leases",
+        "/property-management/reservations",
+        "/property-management/calendar",
+      ],
+    ],
+    [
+      "Rental accounting",
+      [
+        "/property-management/rent-charges",
+        "/property-management/collections",
+        "/property-management/expenses",
+      ],
+    ],
     ["Operations", ["/property-management/maintenance"]],
-    ["Owner accounting", ["/property-management/management-fees","/property-management/owner-statements","/property-management/owner-payouts","/property-management/trust-accounting"]],
-    ["Portals", ["/property-management/owner-portal","/property-management/tenant-portal"]],
-    ["Insights", ["/property-management/reports","/property-management/integrations","/property-management/automation"]],
+    [
+      "Owner accounting",
+      [
+        "/property-management/management-fees",
+        "/property-management/owner-statements",
+        "/property-management/owner-payouts",
+        "/property-management/trust-accounting",
+      ],
+    ],
+    ["Portals", ["/property-management/owner-portal", "/property-management/tenant-portal"]],
+    [
+      "Insights",
+      [
+        "/property-management/reports",
+        "/property-management/integrations",
+        "/property-management/automation",
+      ],
+    ],
     ["Configuration", ["/property-management/settings"]],
   ],
-  "nonprofit": [
+  nonprofit: [
     [null, ["/nonprofit"]],
-    ["Fundraising", ["/nonprofit/campaigns","/nonprofit/donors","/nonprofit/pledges","/nonprofit/donations"]],
-    ["Grants & funds", ["/nonprofit/grants","/nonprofit/funds","/nonprofit/transfers"]],
-    ["Programmes & expenses", ["/nonprofit/programmes","/nonprofit/expenses"]],
-    ["People & governance", ["/nonprofit/people","/nonprofit/portals"]],
+    [
+      "Fundraising",
+      ["/nonprofit/campaigns", "/nonprofit/donors", "/nonprofit/pledges", "/nonprofit/donations"],
+    ],
+    ["Grants & funds", ["/nonprofit/grants", "/nonprofit/funds", "/nonprofit/transfers"]],
+    ["Programmes & expenses", ["/nonprofit/programmes", "/nonprofit/expenses"]],
+    ["People & governance", ["/nonprofit/people", "/nonprofit/portals"]],
     ["Reporting", ["/nonprofit/reports"]],
     ["Configuration", ["/nonprofit/settings"]],
   ],
   "app-store": [
     [null, ["/app-store"]],
-    ["Discover", ["/app-store/explore","/app-store/categories","/app-store/featured","/app-store/register","/app-store/reviews"]],
-    ["Manage", ["/app-store/my-apps","/app-store/connections","/app-store/privacy","/app-store/requests","/app-store/advisory"]],
-    ["Operations", ["/app-store/sync-activity","/app-store/exceptions"]],
-    ["Administration", ["/app-store/billing","/app-store/trust","/app-store/admin"]],
+    [
+      "Discover",
+      [
+        "/app-store/explore",
+        "/app-store/categories",
+        "/app-store/featured",
+        "/app-store/register",
+        "/app-store/reviews",
+      ],
+    ],
+    [
+      "Manage",
+      [
+        "/app-store/my-apps",
+        "/app-store/connections",
+        "/app-store/privacy",
+        "/app-store/requests",
+        "/app-store/advisory",
+      ],
+    ],
+    ["Operations", ["/app-store/sync-activity", "/app-store/exceptions"]],
+    ["Administration", ["/app-store/billing", "/app-store/trust", "/app-store/admin"]],
   ],
-  "developer": [
-    [null, ["/developer","/developer/publisher"]],
-    ["Application management", ["/developer/applications","/developer/register","/developer/submission","/developer/versions"]],
-    ["API & integrations", ["/developer/credentials","/developer/oauth","/developer/api-docs","/developer/webhooks"]],
-    ["Testing & monitoring", ["/developer/sandbox","/developer/analytics","/developer/usage"]],
-    ["Support", ["/developer/partner","/developer/support"]],
+  developer: [
+    [null, ["/developer", "/developer/publisher"]],
+    [
+      "Application management",
+      [
+        "/developer/applications",
+        "/developer/register",
+        "/developer/submission",
+        "/developer/versions",
+      ],
+    ],
+    [
+      "API & integrations",
+      ["/developer/credentials", "/developer/oauth", "/developer/api-docs", "/developer/webhooks"],
+    ],
+    ["Testing & monitoring", ["/developer/sandbox", "/developer/analytics", "/developer/usage"]],
+    ["Support", ["/developer/partner", "/developer/support"]],
   ],
   "advisors-admin": [
     [null, ["/advisors-admin"]],
-    ["Client acquisition", ["/advisors-admin/inquiries","/advisors-admin/conversations","/advisors-admin/clients","/advisors-admin/onboarding"]],
-    ["Service delivery", ["/advisors-admin/engagements","/advisors-admin/workspaces","/advisors-admin/appointments","/advisors-admin/documents"]],
+    [
+      "Client acquisition",
+      [
+        "/advisors-admin/inquiries",
+        "/advisors-admin/conversations",
+        "/advisors-admin/clients",
+        "/advisors-admin/onboarding",
+      ],
+    ],
+    [
+      "Service delivery",
+      [
+        "/advisors-admin/engagements",
+        "/advisors-admin/workspaces",
+        "/advisors-admin/appointments",
+        "/advisors-admin/documents",
+      ],
+    ],
     ["Billing", ["/advisors-admin/billing"]],
     ["Administration", ["/advisors-admin/staff"]],
     ["Configuration", ["/advisors-admin/settings/services-pricing"]],
   ],
   "advisors-portal": [
     [null, ["/advisors-portal"]],
-    ["Service delivery", ["/advisors-portal/appointments","/advisors-portal/tasks","/advisors-portal/documents"]],
+    [
+      "Service delivery",
+      ["/advisors-portal/appointments", "/advisors-portal/tasks", "/advisors-portal/documents"],
+    ],
     ["Communication", ["/advisors-portal/messages"]],
     ["Account", ["/advisors-portal/account"]],
   ],
-  "messages": [
+  messages: [
     [null, ["/messages"]],
     ["Configuration", ["/messages/settings"]],
   ],
@@ -637,9 +780,18 @@ export function groupWorkflowEntries<T extends GlobalNavEntry>(
 }
 
 /** The deepest matching route wins within a menu; a root must not mark all children active. */
-export function activeWorkflowEntry(pathname: string, entries: readonly GlobalNavEntry[]): string | undefined {
-  return entries.filter(({ to }) => to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(to + "/"))
-    .reduce<string | undefined>((active, entry) => !active || entry.to.length > active.length ? entry.to : active, undefined);
+export function activeWorkflowEntry(
+  pathname: string,
+  entries: readonly GlobalNavEntry[],
+): string | undefined {
+  return entries
+    .filter(({ to }) =>
+      to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(to + "/"),
+    )
+    .reduce<string | undefined>(
+      (active, entry) => (!active || entry.to.length > active.length ? entry.to : active),
+      undefined,
+    );
 }
 
 export function groupWorkspaceItems(items: readonly NavItem[]) {
@@ -669,6 +821,10 @@ export function visibleLauncherNavigation(can: (permission: Permission) => boole
   // A workspace linked from a primary menu is only covered if that menu and
   // its entry are visible to this user. Otherwise retain the permitted root
   // in the launcher (e.g. CRM without Contacts, or POS without Sales).
-  const covered = new Set(visiblePrimaryNavigation(can).flatMap((menu) => menu.entries.map((entry) => entry.to)));
-  return navItems.filter((item) => !covered.has(item.to) && (!item.permission || can(item.permission)));
+  const covered = new Set(
+    visiblePrimaryNavigation(can).flatMap((menu) => menu.entries.map((entry) => entry.to)),
+  );
+  return navItems.filter(
+    (item) => !covered.has(item.to) && (!item.permission || can(item.permission)),
+  );
 }

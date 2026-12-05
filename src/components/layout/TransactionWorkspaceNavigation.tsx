@@ -21,9 +21,9 @@ export function TransactionWorkspaceNavigation() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { can } = useCan();
   const current = activeNavItem(pathname)?.label ?? "Workspaces";
-  const modules = visiblePrimaryNavigation(can).filter(
-    (menu) => TRANSACTION_MENU_IDS.includes(menu.id),
-  ).map((menu) => ({ label: menu.label, to: menu.entries[0]?.to ?? "/" }));
+  const modules = visiblePrimaryNavigation(can)
+    .filter((menu) => TRANSACTION_MENU_IDS.includes(menu.id))
+    .map((menu) => ({ label: menu.label, to: menu.entries[0]?.to ?? "/" }));
 
   return (
     <>
@@ -72,21 +72,27 @@ export function TransactionWorkspaceNavigation() {
           >
             <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {groupWorkspaceItems(navItems.filter((item) => !item.permission || can(item.permission))).map((group, index) => (
+            {groupWorkspaceItems(
+              navItems.filter((item) => !item.permission || can(item.permission)),
+            ).map((group, index) => (
               <div key={group.id}>
                 {index > 0 && <DropdownMenuSeparator />}
-                {group.label && <DropdownMenuLabel className="text-xs text-muted-foreground">{group.label}</DropdownMenuLabel>}
+                {group.label && (
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">
+                    {group.label}
+                  </DropdownMenuLabel>
+                )}
                 {group.entries.map((item) => (
-              <DropdownMenuItem key={item.to} asChild>
-                <Link
-                  to={item.to}
-                  {...(item.to === "/settings" ? { search: { section: "overview" } } : {})}
-                  className="gap-2"
-                >
-                  <item.icon className="size-4" aria-hidden />
-                  <span>{item.label}</span>
-                </Link>
-              </DropdownMenuItem>
+                  <DropdownMenuItem key={item.to} asChild>
+                    <Link
+                      to={item.to}
+                      {...(item.to === "/settings" ? { search: { section: "overview" } } : {})}
+                      className="gap-2"
+                    >
+                      <item.icon className="size-4" aria-hidden />
+                      <span>{item.label}</span>
+                    </Link>
+                  </DropdownMenuItem>
                 ))}
               </div>
             ))}

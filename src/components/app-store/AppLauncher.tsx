@@ -76,18 +76,22 @@ export function AppLauncher({ showLabel = false }: { showLabel?: boolean }) {
         {groupWorkspaceItems(launcherItems).map((group, index) => (
           <div key={group.id}>
             {index > 0 && <DropdownMenuSeparator />}
-            {group.label && <DropdownMenuLabel className="text-xs text-muted-foreground">{group.label}</DropdownMenuLabel>}
+            {group.label && (
+              <DropdownMenuLabel className="text-xs text-muted-foreground">
+                {group.label}
+              </DropdownMenuLabel>
+            )}
             <div className="grid grid-cols-2 gap-2 px-1 pb-2 sm:grid-cols-3">
               {group.entries.map((item) => (
-            <DropdownMenuItem key={item.to} asChild>
-              <Link
-                to={item.to}
-                className="flex min-h-20 min-w-0 flex-col justify-center gap-2 rounded-lg border bg-card p-2 text-center"
-              >
-                <item.icon className="mx-auto size-5 shrink-0 text-primary" aria-hidden />
-                <span className="truncate text-xs font-medium">{item.label}</span>
-              </Link>
-            </DropdownMenuItem>
+                <DropdownMenuItem key={item.to} asChild>
+                  <Link
+                    to={item.to}
+                    className="flex min-h-20 min-w-0 flex-col justify-center gap-2 rounded-lg border bg-card p-2 text-center"
+                  >
+                    <item.icon className="mx-auto size-5 shrink-0 text-primary" aria-hidden />
+                    <span className="truncate text-xs font-medium">{item.label}</span>
+                  </Link>
+                </DropdownMenuItem>
               ))}
             </div>
           </div>

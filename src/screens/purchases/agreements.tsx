@@ -145,6 +145,7 @@ function AgreementsWorkspace({ companyId, currency }: { companyId: string; curre
     if (detailQuery.data)
       return (
         <AgreementDetail
+          companyId={companyId}
           agreement={detailQuery.data}
           suppliers={(suppliersQuery.data ?? []).map((supplier) => ({
             id: supplier.id,
@@ -444,6 +445,7 @@ function NewAgreementDialog({
 }
 
 function AgreementDetail({
+  companyId,
   agreement,
   suppliers,
   canDraft,
@@ -453,6 +455,7 @@ function AgreementDetail({
   onBack,
   onManage,
 }: {
+  companyId: string;
   agreement: PurchaseAgreement;
   suppliers: Array<{ id: string; name: string }>;
   canDraft: boolean;
@@ -654,12 +657,7 @@ function AgreementDetail({
                 ariaLabel="Release supplier"
                 value={supplierId}
                 onChange={setSupplierId}
-                contacts={
-                  suppliers.filter((supplier) => supplier.is_active) as Array<{
-                    id: string;
-                    name: string;
-                  }>
-                }
+                contacts={suppliers}
                 allowClear={false}
               />
             </div>

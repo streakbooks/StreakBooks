@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import {
   GLOBAL_NAV_MENUS,
+  groupWorkflowEntries,
   navItems,
   visibleLauncherNavigation,
   visiblePrimaryNavigation,
@@ -193,7 +194,11 @@ function GroupedTopNavigation() {
 
     return (
       <>
-        {item.entries.map((entry) => (
+        {groupWorkflowEntries(item.id, item.entries).map((group, index) => (
+          <div key={group.label ?? "overview"}>
+            {index > 0 && <DropdownMenuSeparator />}
+            {group.label && <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{group.label}</DropdownMenuLabel>}
+            {group.entries.map((entry) => (
           <DropdownMenuItem key={entry.to} asChild>
             <Link
               to={entry.to}
@@ -205,6 +210,8 @@ function GroupedTopNavigation() {
               <span>{entry.label}</span>
             </Link>
           </DropdownMenuItem>
+            ))}
+          </div>
         ))}
         {module ? (
           <>
@@ -359,7 +366,11 @@ function GroupedTopNavigation() {
         >
           <DropdownMenuLabel>{label}</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {entries.map((entry) => {
+          {groupWorkflowEntries(id, entries).map((group, index) => (
+            <div key={group.label ?? "overview"}>
+              {index > 0 && <DropdownMenuSeparator />}
+              {group.label && <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{group.label}</DropdownMenuLabel>}
+              {group.entries.map((entry) => {
             const selected = isActive(entry.to);
             return (
               <DropdownMenuItem key={entry.to} asChild>
@@ -368,7 +379,9 @@ function GroupedTopNavigation() {
                 </Link>
               </DropdownMenuItem>
             );
-          })}
+              })}
+            </div>
+          ))}
           {(() => {
             const module = navItems.find((item) => item.to === entries[0]?.to);
             return module ? (
@@ -1169,7 +1182,10 @@ function NavList({
           id={headingId + "-items"}
           className={cn("space-y-0.5 pl-5 pt-0.5", !expanded && "hidden")}
         >
-          {entries.map((entry) => {
+          {groupWorkflowEntries(menu.id, entries).map((group, groupIndex) => (
+            <div key={group.label ?? "overview"} className={cn(groupIndex > 0 && "mt-1 border-t border-sidebar-border pt-1")}>
+              {group.label && <div className="px-2 py-1 text-xs font-medium text-sidebar-foreground/65">{group.label}</div>}
+              {group.entries.map((entry) => {
             const selected = routeActive(entry.to);
             const module = navItems.find((item) => item.to === entry.to);
             return (
@@ -1220,7 +1236,9 @@ function NavList({
                 ) : null}
               </div>
             );
-          })}
+              })}
+            </div>
+          ))}
           {settings &&
           !search &&
           (!settings.destination.permission || can(settings.destination.permission)) ? (

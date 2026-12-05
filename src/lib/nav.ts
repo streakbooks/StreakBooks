@@ -666,5 +666,9 @@ export function visiblePrimaryNavigation(
 }
 
 export function visibleLauncherNavigation(can: (permission: Permission) => boolean): NavItem[] {
-  return LAUNCHER_NAV_ITEMS.filter((item) => !item.permission || can(item.permission));
+  // A workspace linked from a primary menu is only covered if that menu and
+  // its entry are visible to this user. Otherwise retain the permitted root
+  // in the launcher (e.g. CRM without Contacts, or POS without Sales).
+  const covered = new Set(visiblePrimaryNavigation(can).flatMap((menu) => menu.entries.map((entry) => entry.to)));
+  return navItems.filter((item) => !covered.has(item.to) && (!item.permission || can(item.permission)));
 }

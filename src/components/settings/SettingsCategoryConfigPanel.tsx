@@ -400,6 +400,7 @@ export function SettingsCategoryConfigPanel({
                                 const preset = procurementProfilePreset(selected);
                                 updateField("requisitions_enabled", preset.requisitions_enabled);
                                 updateField("three_way_matching", preset.three_way_matching);
+                                updateField("four_way_matching", preset.four_way_matching);
                               }
                             }}
                           >

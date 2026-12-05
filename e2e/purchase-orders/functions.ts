@@ -46,7 +46,7 @@ const state: PurchaseOrderDetail = {
     },
   ],
 };
-const activity: PurchaseOrderActivity = { receipts: [], history: [], bills: [] };
+const activity: PurchaseOrderActivity = { receipts: [], history: [], bills: [], returns: [] };
 const copy = <T>(value: T): T => structuredClone(value);
 export const getPurchaseOrder = async () => copy(state);
 export const getPurchaseOrderActivity = async () => copy(activity);
@@ -91,6 +91,9 @@ export const receivePurchaseOrder = async ({
 }) => {
   const quantity = data.lines.reduce((sum, line) => sum + line.receiveQuantity, 0);
   state.purchase_order_lines[0].quantity_received = quantity;
+  const fourWay = new URLSearchParams(location.search).get("fourway") === "on";
+  state.purchase_order_lines[0].quantity_inspected = fourWay ? 0 : quantity;
+  state.purchase_order_lines[0].quantity_accepted = fourWay ? 0 : quantity;
   state.status = "partially_received";
   state.version++;
   activity.receipts.push({
@@ -103,6 +106,7 @@ export const receivePurchaseOrder = async ({
     reversed_by: null,
     reversal_reason: null,
     lines: [{ line_id: "line", quantity }],
+    inspection: null,
   });
   return { id: state.id, status: state.status, receiptId: "receipt", updated: 1 };
 };
@@ -110,6 +114,47 @@ export const reversePurchaseReceipt = async () => {
   state.purchase_order_lines[0].quantity_received = 0;
   activity.receipts[0].reversed_at = new Date().toISOString();
   return { id: state.id };
+};
+export const inspectPurchaseOrderReceipt = async ({
+  data,
+}: {
+  data: {
+    receiptId: string;
+    lines: Array<{ lineId: string; acceptedQuantity: number; rejectedQuantity: number }>;
+  };
+}) => {
+  const receipt = activity.receipts.find((item) => item.id === data.receiptId);
+  if (!receipt) throw new Error("Receipt not found");
+  receipt.inspection = {
+    id: "inspection",
+    created_at: new Date().toISOString(),
+    created_by: "reviewer",
+    reversed_at: null,
+    reversal_reason: null,
+    lines: data.lines,
+  };
+  state.purchase_order_lines[0].quantity_inspected = data.lines.reduce(
+    (total, line) => total + line.acceptedQuantity + line.rejectedQuantity,
+    0,
+  );
+  state.purchase_order_lines[0].quantity_accepted = data.lines.reduce(
+    (total, line) => total + line.acceptedQuantity,
+    0,
+  );
+  return { id: "inspection", receiptId: data.receiptId };
+};
+export const reversePurchaseOrderReceiptInspection = async ({
+  data,
+}: {
+  data: { receiptId: string; reason: string };
+}) => {
+  const receipt = activity.receipts.find((item) => item.id === data.receiptId);
+  if (!receipt?.inspection) throw new Error("Inspection not found");
+  receipt.inspection.reversed_at = new Date().toISOString();
+  receipt.inspection.reversal_reason = data.reason;
+  state.purchase_order_lines[0].quantity_inspected = 0;
+  state.purchase_order_lines[0].quantity_accepted = 0;
+  return { id: receipt.inspection.id, receiptId: data.receiptId };
 };
 export const convertPurchaseOrderToBill = async () => ({ billId: "bill" });
 export const savePurchaseOrder = async () => ({

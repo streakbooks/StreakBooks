@@ -135,6 +135,11 @@ const FIELDS: Record<string, SettingsFieldPresentation> = {
     label: "Enable three-way matching",
     description: "Use purchase-order, receipt and bill matching where implemented.",
   },
+  "purchases.four_way_matching": {
+    label: "Require quality inspection before billing",
+    description:
+      "Require accepted inspection quantities in addition to order, receipt and bill matching.",
+  },
   "purchases.contractor_1099_tracking": {
     label: "Track contractor 1099 details",
     description: "Enable contractor-tracking preferences for relevant US organisations.",

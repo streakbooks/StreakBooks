@@ -399,26 +399,37 @@ export const salesConfigSchema = z.object({
   retainers_enabled: z.boolean().default(false),
 });
 
-export const purchasesConfigSchema = z.object({
-  procurement_profile: z
-    .enum(["small_business", "professional", "advanced", "enterprise"])
-    .default("small_business"),
-  requisitions_enabled: z.boolean().default(false),
-  show_supplier_summary_default: z.boolean().default(true),
-  bills_inbox_enabled: z.boolean().default(false),
-  approval_threshold_minor: z.number().int().min(0).nullable().default(null),
-  duplicate_detection: z.boolean().default(true),
-  three_way_matching: z.boolean().default(false),
-  contractor_1099_tracking: z.boolean().default(false),
-  idp_rules_json: z
-    .string()
-    .max(16_000)
-    .default("[]")
-    .superRefine((value, context) => {
-      const result = parseIdpRulesJson(value);
-      if (result.error) context.addIssue({ code: "custom", message: result.error });
-    }),
-});
+export const purchasesConfigSchema = z
+  .object({
+    procurement_profile: z
+      .enum(["small_business", "professional", "advanced", "enterprise"])
+      .default("small_business"),
+    requisitions_enabled: z.boolean().default(false),
+    show_supplier_summary_default: z.boolean().default(true),
+    bills_inbox_enabled: z.boolean().default(false),
+    approval_threshold_minor: z.number().int().min(0).nullable().default(null),
+    duplicate_detection: z.boolean().default(true),
+    three_way_matching: z.boolean().default(false),
+    four_way_matching: z.boolean().default(false),
+    contractor_1099_tracking: z.boolean().default(false),
+    idp_rules_json: z
+      .string()
+      .max(16_000)
+      .default("[]")
+      .superRefine((value, context) => {
+        const result = parseIdpRulesJson(value);
+        if (result.error) context.addIssue({ code: "custom", message: result.error });
+      }),
+  })
+  .superRefine((value, context) => {
+    if (value.four_way_matching && !value.three_way_matching) {
+      context.addIssue({
+        code: "custom",
+        path: ["four_way_matching"],
+        message: "Four-way matching requires three-way matching.",
+      });
+    }
+  });
 
 export const bankingConfigSchema = z.object({
   auto_apply_rules: z.boolean().default(false),

@@ -656,6 +656,25 @@ export const SETTING_CAPABILITY_REGISTRY: readonly SettingCapability[] = [
     test: "src/lib/purchases/po-three-way-match.load.test.ts and src/lib/purchases/po-three-way-match.test.ts",
   },
   {
+    key: "purchases.four_way_matching",
+    label: "Require accepted inspection before purchase-order bill authorisation",
+    moduleId: "purchases",
+    route: "/settings/purchases/overview",
+    scope: "company",
+    defaultValue: "disabled",
+    validation:
+      "Shared purchases settings schema and database policy require four-way matching to imply three-way matching",
+    permission:
+      "company.settings.edit to configure; purchases.authorise to inspect; purchase bill authorisation remains database-enforced",
+    entitlement: null,
+    persistence: "organisation_config.purchases through the version-checked settings RPC",
+    audit:
+      "Settings change is recorded in settings_change_log; receipt inspections and reversals are recorded in purchase-order events and audit events",
+    consumer:
+      "Receipt inspection records accepted and rejected quantities; order-linked bills cannot exceed cumulatively accepted quantities",
+    test: "tests/integration/procurement-four-way-matching.sql and purchase-order browser inspection flow",
+  },
+  {
     key: "purchases.idp_rules_json",
     label: "Intelligent document capture rules",
     moduleId: "purchases",
@@ -1040,7 +1059,7 @@ export const MODULE_SETTINGS_COVERAGE: readonly ModuleSettingsCoverage[] = [
     moduleId: "purchases",
     status: "partial",
     expected:
-      "Profile presets, independently configurable requisitions and three-way matching; RFQs, agreements and returns use dedicated workflows; multi-level approvals, four-way matching, budget enforcement and multi-entity policy controls remain unavailable",
+      "Profile presets, independently configurable requisitions, three-way matching and Enterprise four-way inspection matching; RFQs, agreements and returns use dedicated workflows; multi-level approvals, budget commitments and multi-entity policy controls remain unavailable",
   },
   {
     moduleId: "expense-management",

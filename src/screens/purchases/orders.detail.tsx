@@ -15,12 +15,15 @@ import {
   managePurchaseOrder,
   receivePurchaseOrder,
   reversePurchaseReceipt,
+  inspectPurchaseOrderReceipt,
+  reversePurchaseOrderReceiptInspection,
 } from "@/lib/purchases/po-controls.functions";
 import {
   createPurchaseOrderReturn,
   reversePurchaseOrderReturn,
 } from "@/lib/purchases/returns.functions";
 import { friendlyAuthError } from "@/lib/auth-helpers";
+import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
 import { impliedDiscountMinor } from "@/lib/purchases/po-convert";
 import { remainingToReceive } from "@/lib/purchases/po-receipt";
 import { billableQuantity } from "@/lib/purchases/po-partial-bill";
@@ -94,12 +97,19 @@ export function PurchaseOrderDetailScreen({
   const save = useServerFn(savePurchaseOrder);
   const receive = useServerFn(receivePurchaseOrder);
   const reverse = useServerFn(reversePurchaseReceipt);
+  const inspect = useServerFn(inspectPurchaseOrderReceipt);
+  const reverseInspection = useServerFn(reversePurchaseOrderReceiptInspection);
+  const getConfig = useServerFn(getOrganisationConfig);
   const createReturn = useServerFn(createPurchaseOrderReturn);
   const reverseReturn = useServerFn(reversePurchaseOrderReturn);
   const [action, setAction] = useState<OrderAction | null>(null);
   const [comment, setComment] = useState("");
   const [metadataOpen, setMetadataOpen] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [inspectionReceiptId, setInspectionReceiptId] = useState<string | null>(null);
+  const [inspectionAccepted, setInspectionAccepted] = useState<Record<string, string>>({});
+  const [inspectionReversalId, setInspectionReversalId] = useState<string | null>(null);
+  const [inspectionReversalReason, setInspectionReversalReason] = useState("");
   const [returnOpen, setReturnOpen] = useState(false);
   const [receiptDate, setReceiptDate] = useState(todayDate);
   const [reference, setReference] = useState("");
@@ -110,6 +120,8 @@ export function PurchaseOrderDetailScreen({
   const [returnReason, setReturnReason] = useState("");
   const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
   const receiptRequest = useRef(crypto.randomUUID());
+  const inspectionRequest = useRef(crypto.randomUUID());
+  const inspectionReversalRequest = useRef(crypto.randomUUID());
   const duplicateRequest = useRef(crypto.randomUUID());
   const reversalRequest = useRef(crypto.randomUUID());
   const [reversalId, setReversalId] = useState<string | null>(null);
@@ -126,6 +138,13 @@ export function PurchaseOrderDetailScreen({
     queryKey: ["purchase-order-activity", companyId, orderId],
     queryFn: () => fetchActivity({ data: { companyId, orderId } }),
   });
+  const purchasesConfig = useQuery({
+    queryKey: ["organisation-config", companyId, "purchases"],
+    queryFn: () => getConfig({ data: { companyId, category: "purchases" } }),
+  });
+  const fourWayMatching =
+    purchasesConfig.data?.document["four_way_matching"] === true &&
+    purchasesConfig.data?.document["three_way_matching"] === true;
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["purchase-order", companyId, orderId] }),
@@ -232,6 +251,56 @@ export function PurchaseOrderDetailScreen({
     },
     onError: failure,
   });
+  const inspectionMutation = useMutation({
+    mutationFn: () => {
+      const receipt = activity.data?.receipts.find((item) => item.id === inspectionReceiptId);
+      if (!receipt) throw new Error("Receipt not found. Reload the order and try again.");
+      return inspect({
+        data: {
+          companyId,
+          orderId,
+          receiptId: receipt.id,
+          requestId: inspectionRequest.current,
+          lines: receipt.lines.map((line) => {
+            const acceptedQuantity = Number(inspectionAccepted[line.line_id] ?? line.quantity);
+            return {
+              lineId: line.line_id,
+              acceptedQuantity,
+              rejectedQuantity: Number(line.quantity) - acceptedQuantity,
+            };
+          }),
+        },
+      });
+    },
+    onSuccess: async () => {
+      setInspectionReceiptId(null);
+      setInspectionAccepted({});
+      inspectionRequest.current = crypto.randomUUID();
+      await refresh();
+      toast.success("Quality inspection recorded");
+    },
+    onError: failure,
+  });
+  const reverseInspectionMutation = useMutation({
+    mutationFn: () =>
+      reverseInspection({
+        data: {
+          companyId,
+          orderId,
+          receiptId: inspectionReversalId!,
+          requestId: inspectionReversalRequest.current,
+          reason: inspectionReversalReason,
+        },
+      }),
+    onSuccess: async () => {
+      setInspectionReversalId(null);
+      setInspectionReversalReason("");
+      inspectionReversalRequest.current = crypto.randomUUID();
+      await refresh();
+      toast.success("Quality inspection reversed");
+    },
+    onError: failure,
+  });
   const returnMutation = useMutation({
     mutationFn: () =>
       createReturn({
@@ -306,6 +375,8 @@ export function PurchaseOrderDetailScreen({
     convertMutation.isPending ||
     receiveMutation.isPending ||
     reverseMutation.isPending ||
+    inspectionMutation.isPending ||
+    reverseInspectionMutation.isPending ||
     returnMutation.isPending ||
     reverseReturnMutation.isPending ||
     duplicateMutation.isPending;
@@ -325,7 +396,9 @@ export function PurchaseOrderDetailScreen({
       total +
       billableQuantity({
         orderedQuantity: Number(line.quantity),
-        quantityReceived: Number(line.quantity_received ?? 0),
+        quantityReceived: fourWayMatching
+          ? Number(line.quantity_accepted ?? 0)
+          : Number(line.quantity_received ?? 0),
         quantityBilled: Number(line.quantity_billed ?? 0),
       }),
     0,
@@ -360,6 +433,22 @@ export function PurchaseOrderDetailScreen({
           })
       );
     });
+  const selectedInspectionReceipt = (activity.data?.receipts ?? []).find(
+    (receipt) => receipt.id === inspectionReceiptId,
+  );
+  const inspectionValid = Boolean(
+    selectedInspectionReceipt &&
+    selectedInspectionReceipt.lines.length > 0 &&
+    selectedInspectionReceipt.lines.every((line) => {
+      const accepted = Number(inspectionAccepted[line.line_id] ?? line.quantity);
+      return (
+        Number.isFinite(accepted) &&
+        accepted >= 0 &&
+        accepted <= Number(line.quantity) &&
+        accepted === Number(accepted.toFixed(6))
+      );
+    }),
+  );
   const receiptsAvailableForReturn = (activity.data?.receipts ?? []).filter(
     (receipt) => !receipt.reversed_at,
   );
@@ -816,6 +905,51 @@ export function PurchaseOrderDetailScreen({
                             Reverse receipt
                           </Button>
                         ) : null}
+                        {fourWayMatching &&
+                        can("purchases.authorise") &&
+                        !receipt.reversed_at &&
+                        !receipt.inspection ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={pending || inspectionMutation.isPending}
+                            onClick={() => {
+                              inspectionRequest.current = crypto.randomUUID();
+                              setInspectionAccepted(
+                                Object.fromEntries(
+                                  receipt.lines.map((line) => [
+                                    line.line_id,
+                                    String(line.quantity),
+                                  ]),
+                                ),
+                              );
+                              setInspectionReceiptId(receipt.id);
+                            }}
+                          >
+                            Inspect quality
+                          </Button>
+                        ) : null}
+                        {receipt.inspection ? (
+                          <>
+                            <StatusBadge
+                              status={receipt.inspection.reversed_at ? "reversed" : "inspected"}
+                            />
+                            {!receipt.inspection.reversed_at && can("purchases.authorise") ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={pending || reverseInspectionMutation.isPending}
+                                onClick={() => {
+                                  inspectionReversalRequest.current = crypto.randomUUID();
+                                  setInspectionReversalReason("");
+                                  setInspectionReversalId(receipt.id);
+                                }}
+                              >
+                                Reverse inspection
+                              </Button>
+                            ) : null}
+                          </>
+                        ) : null}
                       </div>
                       <ul className="mt-2 text-sm text-muted-foreground">
                         {receipt.lines.map((line) => (
@@ -826,6 +960,18 @@ export function PurchaseOrderDetailScreen({
                           </li>
                         ))}
                       </ul>
+                      {receipt.inspection && !receipt.inspection.reversed_at ? (
+                        <ul className="mt-2 text-sm text-muted-foreground">
+                          {receipt.inspection.lines.map((line) => (
+                            <li key={line.lineId}>
+                              {lines.find((row) => row.id === line.lineId)?.description ??
+                                "Order line"}
+                              : {formatQuantity(Number(line.acceptedQuantity))} accepted,{" "}
+                              {formatQuantity(Number(line.rejectedQuantity))} rejected
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                       {receipt.reversal_reason ? (
                         <p className="mt-2 text-sm">Reason: {receipt.reversal_reason}</p>
                       ) : null}
@@ -1129,6 +1275,104 @@ export function PurchaseOrderDetailScreen({
               onClick={() => reverseMutation.mutate()}
             >
               {reverseMutation.isPending ? "Reversing…" : "Reverse receipt"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={inspectionReceiptId !== null}
+        onOpenChange={(open) => {
+          if (!open && !inspectionMutation.isPending) setInspectionReceiptId(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Inspect received goods</DialogTitle>
+            <DialogDescription>
+              Record the accepted quantity for every receipt line. The remainder is recorded as
+              rejected. Accepted quantities become eligible for purchase-order bills.
+            </DialogDescription>
+          </DialogHeader>
+          <fieldset disabled={inspectionMutation.isPending} className="space-y-4">
+            {selectedInspectionReceipt?.lines.map((line) => (
+              <div key={line.line_id} className="grid grid-cols-[1fr_8rem] items-center gap-3">
+                <Label htmlFor={`inspection-${line.line_id}`}>
+                  {lines.find((row) => row.id === line.line_id)?.description ?? "Order line"}
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {formatQuantity(Number(line.quantity))} received; accepted + rejected must equal
+                    receipt
+                  </span>
+                </Label>
+                <Input
+                  id={`inspection-${line.line_id}`}
+                  inputMode="decimal"
+                  value={inspectionAccepted[line.line_id] ?? String(line.quantity)}
+                  onChange={(event) => {
+                    inspectionRequest.current = crypto.randomUUID();
+                    setInspectionAccepted((current) => ({
+                      ...current,
+                      [line.line_id]: event.target.value,
+                    }));
+                  }}
+                />
+              </div>
+            ))}
+          </fieldset>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={inspectionMutation.isPending}
+              onClick={() => setInspectionReceiptId(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={pending || !inspectionValid}
+              onClick={() => inspectionMutation.mutate()}
+            >
+              {inspectionMutation.isPending ? "Saving…" : "Record inspection"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={inspectionReversalId !== null}
+        onOpenChange={(open) => {
+          if (!open && !reverseInspectionMutation.isPending) setInspectionReversalId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reverse quality inspection</DialogTitle>
+            <DialogDescription>
+              Reversal is audited. Void or correct any linked bill first, then reverse the receipt
+              if needed.
+            </DialogDescription>
+          </DialogHeader>
+          <Label htmlFor="inspection-reversal-reason">Reason</Label>
+          <Textarea
+            id="inspection-reversal-reason"
+            maxLength={2000}
+            disabled={reverseInspectionMutation.isPending}
+            value={inspectionReversalReason}
+            onChange={(event) => {
+              inspectionReversalRequest.current = crypto.randomUUID();
+              setInspectionReversalReason(event.target.value);
+            }}
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={reverseInspectionMutation.isPending}
+              onClick={() => setInspectionReversalId(null)}
+            >
+              Keep inspection
+            </Button>
+            <Button
+              disabled={pending || inspectionReversalReason.trim().length < 3}
+              onClick={() => reverseInspectionMutation.mutate()}
+            >
+              {reverseInspectionMutation.isPending ? "Reversing…" : "Reverse inspection"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MODULE_REGISTRY } from "@/lib/modules/registry";
-import { activeWorkflowEntry, GLOBAL_NAV_MENUS, groupWorkflowEntries, groupWorkspaceItems, navItems, visiblePrimaryNavigation } from "@/lib/nav";
+import { activeWorkflowEntry, GLOBAL_NAV_MENUS, groupWorkflowEntries, groupWorkspaceItems, navItems, visiblePrimaryNavigation, visibleLauncherNavigation } from "@/lib/nav";
 
 describe("workflow navigation", () => {
   it("retains every existing primary destination exactly once", () => {
@@ -65,6 +65,20 @@ describe("workflow navigation", () => {
   it("preserves newly added routes without exposing empty groups", () => {
     const entry = { label: "Future route", to: "/future" };
     expect(groupWorkflowEntries("sales", [entry])).toEqual([{ label: null, entries: [entry] }]);
+  });
+
+  it("keeps permitted workspaces reachable when their parent menu is denied", () => {
+    const crmOnly = visibleLauncherNavigation(permission => permission === "crm.view");
+    expect(crmOnly.map(item => item.to)).toContain("/crm");
+    const posOnly = visibleLauncherNavigation(permission => permission === "pos.view");
+    expect(posOnly.map(item => item.to)).toContain("/pos");
+    expect(posOnly.map(item => item.to)).not.toContain("/sales");
+  });
+
+  it("does not duplicate launcher destinations already reachable through permitted menus", () => {
+    const all = visibleLauncherNavigation(() => true);
+    const primary = new Set(visiblePrimaryNavigation(() => true).flatMap(menu => menu.entries.map(entry => entry.to)));
+    expect(all.every(item => !primary.has(item.to))).toBe(true);
   });
 
   it("groups all supplied workspace items without introducing new items", () => {

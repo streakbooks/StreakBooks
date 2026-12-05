@@ -121,15 +121,17 @@ images only in local Chromium, emits aggregate exact-match rates with Wilson 95%
 latency percentiles, and never logs or uploads document values. This one-company, Portuguese corpus
 is a language pilot, not a representative global benchmark and not a competitor comparison.
 
-The latest post-fix 10-document run completed locally with zero remote requests. Exact match was
-supplier 1/10, reference 1/10, issue date 6/9, total 3/10 and tax 0/9. Raw OCR text contained the
-annotated supplier and reference strings in 8/10 documents each. Supplier/reference fields were
-populated in 10/10 and 7/10 respectively, up from 10/10 and 3/10 before the latest parser changes;
-selected evidence contained the expected value in 1/10 supplier and 3/10 reference cases. Date, total
-and tax presence was 7/9, 5/10 and 2/9. Full local capture latency was p50 19,075 ms and p95
-31,313 ms on this Windows run. This small pilot shows a reference-field recovery and a small supplier
-improvement, but very low exact extraction accuracy and a high p95 latency. It exposes substantial
-extraction and speed gaps and does not support feature-parity, superiority, or production-readiness
+The latest complete 10-document run (before the VAT amount refinement) completed locally with zero
+remote requests. Exact match was supplier 0/10, reference 1/10, issue date 6/9, total 3/10 and tax
+0/9. Raw OCR text contained the annotated supplier and reference strings in 8/10 documents each, and
+the expected total/tax amounts in 10/10 and 9/9. Supplier/reference fields were populated in 10/10
+and 7/10; the selected evidence contained the expected supplier in 0/10 and reference in 3/10 cases.
+Date, total and tax presence was 7/9, 5/10 and 2/9. Full local capture latency was p50 33,997 ms and
+p95 61,929 ms on this Windows run. A subsequent IVA-percentage parser refinement passes its unit
+fixture, but a same-size corpus rerun did not complete: Chrome exited before scoring; a single
+document Edge smoke passed with 74,265 ms local capture latency. Treat the 10-document numbers as the
+last complete corpus result, not evidence for the later refinement. These results expose substantial
+accuracy and speed gaps and do not support feature-parity, superiority, or production-readiness
 claims.
 
 ## Competitor benchmark (capabilities, not an accuracy contest)

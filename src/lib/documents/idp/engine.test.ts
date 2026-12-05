@@ -122,6 +122,32 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     expect(result.supplier?.method).toBe("document-entity-header");
   });
 
+  it("does not parse a Portuguese VAT rate as money and extracts the IVA amount", () => {
+    const result = extractAccountingDocument(
+      [
+        {
+          engine: "portuguese-iva-fixture",
+          pages: [
+            {
+              page: 1,
+              lines: [
+                { text: "Fatura" },
+                { text: "IVA 23%: EUR 4,50" },
+                { text: "Total a pagar: EUR 23,98" },
+              ],
+            },
+          ],
+        },
+      ],
+      [],
+      { languageHints: ["por"] },
+    );
+
+    expect(result.taxTotal?.value).toEqual({ minor: 450, currency: "EUR" });
+    expect(result.total?.value).toEqual({ minor: 2398, currency: "EUR" });
+    expect(result.taxRates.map((rate) => rate.value)).toContain(23);
+  });
+
   it("recognizes global ISO currency precision and abstains on ambiguous symbols", () => {
     const extractTotal = (text: string) =>
       extractAccountingDocument([

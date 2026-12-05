@@ -97,7 +97,7 @@ function fractionDigits(currency: string): number | null {
   }
 }
 const amountPattern =
-  /(?:([A-Z]{3})\s*)?((-?\s*[$€£₹¥]?\s*\d[\d,.'’ ]*(?:[.,]\d{1,4})?\)?|\(\s*\d[\d,.'’ ]*(?:[.,]\d{1,4})?\s*\)))/;
+  /(?:([A-Z]{3})\s*)?((-?\s*[$€£₹¥]?\s*\d[\d,.'’ ]*(?:[.,]\d{1,4})?\)?|\(\s*\d[\d,.'’ ]*(?:[.,]\d{1,4})?\s*\)))(?![\d.,]|\s*%)/;
 const kindPatterns: Array<[DocumentKind, RegExp]> = [
   [
     "supplier_statement",
@@ -630,11 +630,19 @@ export function extractAccountingDocument(
       x.line.text,
     ),
   );
-  const taxHit = amounts.find((x) =>
-    /\b(total tax|tax total|vat amount|gst amount|total (?:de )?iva|iva total|valor do iva|imposto total|iva inclu[ií]do|iva liquidado|tax amount)\b/i.test(
-      x.line.text,
-    ),
-  );
+  const taxHit =
+    amounts.find((x) =>
+      /\b(total tax|tax total|vat amount|gst amount|total (?:de )?iva|iva total|valor do iva|imposto total|iva inclu[ií]do|iva liquidado|tax amount)\b/i.test(
+        x.line.text,
+      ),
+    ) ??
+    amounts.find(
+      (x) =>
+        /\b(?:iva|vat|gst|sales tax|tax|imposto)\b/i.test(x.line.text) &&
+        !/\b(?:grand total|invoice total|total due|amount due|subtotal|total a pagar|valor total|montante total)\b/i.test(
+          x.line.text,
+        ),
+    );
   function amountField(
     hit: (typeof amounts)[number] | undefined,
   ): Extracted<{ minor: number; currency: string }> | undefined {
@@ -663,7 +671,7 @@ export function extractAccountingDocument(
   const taxRates: Extracted<number>[] = [];
   for (const x of all)
     for (const m of x.line.text.matchAll(
-      /\b(?:GST|VAT|sales tax|tax)\s*(?:@|rate)?\s*[:=]?\s*(\d{1,2}(?:[.,]\d+)?)\s*%/gi,
+      /\b(?:GST|VAT|IVA|sales tax|tax|imposto)\s*(?:@|rate)?\s*[:=]?\s*(\d{1,2}(?:[.,]\d+)?)\s*%/gi,
     )) {
       const value = Number(m[1]!.replace(",", "."));
       if (value >= 0 && value <= 100 && !taxRates.some((t) => t.value === value))

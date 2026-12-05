@@ -232,6 +232,24 @@ try {
             .replace(/[\u0300-\u036f]/gu, "")
             .toLocaleLowerCase("pt-PT")
             .replace(/[^\p{L}\p{N}]+/gu, "");
+        const euroMinor = (value) => {
+          let text = String(value ?? "")
+            .replace(/[()\s€EUR]/giu, "")
+            .replace(/[’']/gu, "");
+          const negative = text.startsWith("-") || (value.includes("(") && value.includes(")"));
+          text = text.replace(/-/gu, "");
+          const comma = text.lastIndexOf(",");
+          const dot = text.lastIndexOf(".");
+          if (comma >= 0 && dot >= 0)
+            text =
+              comma > dot ? text.replace(/\./gu, "").replace(",", ".") : text.replace(/,/gu, "");
+          else if (comma >= 0) text = text.replace(/\./gu, "").replace(",", ".");
+          else if ((text.match(/\./gu) ?? []).length > 1) text = text.replace(/\./gu, "");
+          const amount = Number(text);
+          return Number.isFinite(amount)
+            ? Math.round(Math.abs(amount) * 100) * (negative ? -1 : 1)
+            : undefined;
+        };
         const ocrLines = ocr.flatMap((result) =>
           result.pages.flatMap((page) => page.lines.map((line) => line.text)),
         );
@@ -299,6 +317,48 @@ try {
             line.replace(/\D/gu, "").includes(dateDigits),
           );
         }
+        const ocrMoneyLines = ocrLines.map((line) =>
+          [...line.matchAll(/\(?-?\d[\d.,'’]*(?:\s+\d{3})*(?:[.,]\d{1,4})?\)?/gu)]
+            .map((match) => euroMinor(match[0]))
+            .filter((value) => value !== undefined),
+        );
+        const ocrMoneyValues = ocrMoneyLines.flat();
+        for (const key of ["totalMinor", "taxTotalMinor"])
+          if (expected[key] !== undefined)
+            rawOcrEvidence[key] = ocrMoneyValues.includes(expected[key]);
+        for (const key of ["totalMinor", "taxTotalMinor"]) {
+          const extractedField =
+            key === "totalMinor"
+              ? extraction.total
+              : key === "taxTotalMinor"
+                ? extraction.taxTotal
+                : extraction[key];
+          extractionMethods[key] = extractedField?.method ?? "missing";
+          const expectedValue = expected[key];
+          if (expectedValue !== undefined) {
+            const evidenceText = extractedField?.evidence?.[0]?.text;
+            const matchingLineIndexes = ocrMoneyLines.flatMap((values, index) =>
+              values.includes(expectedValue) ? [index] : [],
+            );
+            const accountingLabel =
+              key === "totalMinor"
+                ? /\b(?:grand total|invoice total|total due|amount due|total|total a pagar|valor total|total da fatura|total da factura|montante total|importe total)\b/i
+                : /\b(?:iva|imposto|tax|vat|gst|sales tax)\b/i;
+            sourcePosition[key] = {
+              expectedInOcr: rawOcrEvidence[key] ?? false,
+              expectedOnLabeledLine: matchingLineIndexes.some((index) =>
+                accountingLabel.test(ocrLines[index] ?? ""),
+              ),
+              expectedWithinTwoLinesOfLabel: matchingLineIndexes.some((index) =>
+                ocrLines
+                  .slice(Math.max(0, index - 2), Math.min(ocrLines.length, index + 3))
+                  .some((line) => accountingLabel.test(line)),
+              ),
+              selectedEvidenceHasLabel: accountingLabel.test(evidenceText ?? ""),
+              selectedEvidenceContainsExpected: extractedField?.value?.minor === expectedValue,
+            };
+          }
+        }
         return {
           fields,
           fieldPresence,
@@ -359,24 +419,29 @@ try {
     for (const [field, evidence] of Object.entries(observation.sourcePosition)) {
       const stat = (sourcePositionStats[field] ??= {
         expectedInOcr: 0,
-        expectedNearHeader: 0,
         selectedEvidenceContainsExpected: 0,
-        expectedLineHasLabel: 0,
-        expectedLineHasLegalSuffix: 0,
-        positions: {},
         count: 0,
       });
       stat.count++;
-      for (const key of [
-        "expectedInOcr",
-        "expectedNearHeader",
-        "expectedLineHasLabel",
-        "expectedLineHasLegalSuffix",
-        "selectedEvidenceContainsExpected",
-      ])
+      for (const key of ["expectedInOcr", "selectedEvidenceContainsExpected"])
         stat[key] += Number(evidence[key]);
-      for (const position of evidence.expectedAtPosition)
-        stat.positions[position] = (stat.positions[position] ?? 0) + 1;
+      for (const key of [
+        "expectedOnLabeledLine",
+        "expectedWithinTwoLinesOfLabel",
+        "selectedEvidenceHasLabel",
+      ])
+        if (evidence[key] !== undefined) stat[key] = (stat[key] ?? 0) + Number(evidence[key]);
+      if (evidence.expectedNearHeader !== undefined)
+        stat.expectedNearHeader =
+          (stat.expectedNearHeader ?? 0) + Number(evidence.expectedNearHeader);
+      if (evidence.expectedLineHasLabel !== undefined)
+        stat.expectedLineHasLabel =
+          (stat.expectedLineHasLabel ?? 0) + Number(evidence.expectedLineHasLabel);
+      if (evidence.expectedLineHasLegalSuffix !== undefined)
+        stat.expectedLineHasLegalSuffix =
+          (stat.expectedLineHasLegalSuffix ?? 0) + Number(evidence.expectedLineHasLegalSuffix);
+      for (const position of evidence.expectedAtPosition ?? [])
+        (stat.positions ??= {})[position] = ((stat.positions ??= {})[position] ?? 0) + 1;
     }
   }
   for (const stat of Object.values(fieldStats)) stat.ci95 = wilson(stat.correct, stat.count);

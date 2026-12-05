@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MODULE_REGISTRY } from "@/lib/modules/registry";
 import { GLOBAL_NAV_MENUS, groupWorkflowEntries, groupWorkspaceItems, navItems, visiblePrimaryNavigation } from "@/lib/nav";
 
 describe("workflow navigation", () => {
@@ -23,6 +24,26 @@ describe("workflow navigation", () => {
       expect(groupWorkflowEntries(menu.id, menu.entries).flatMap(group => group.entries)).toEqual(menu.entries);
     }
     expect(groupWorkflowEntries("purchases", [])).toEqual([]);
+  });
+
+  it("preserves subnavigation metadata and permissions supplied by callers", () => {
+    const entries = [
+      { to: "/sales/invoices", label: "Invoices", exact: true, search: { tab: "draft" } },
+      { to: "/sales/quotes", label: "Quotes", exact: false },
+    ];
+    const grouped = groupWorkflowEntries("sales", entries).flatMap(group => group.entries);
+    expect(grouped).toEqual([entries[1], entries[0]]);
+    expect(grouped[1]).toBe(entries[0]);
+  });
+
+  it("keeps all registered subnavigation destinations without duplicates", () => {
+    for (const module of MODULE_REGISTRY) {
+      if (!module.subnav) continue;
+      const key = module.id === "expense-management" ? "expenses" : module.id;
+      const entries = groupWorkflowEntries(key, module.subnav).flatMap(group => group.entries);
+      expect(entries).toEqual(module.subnav);
+      expect(new Set(entries.map(entry => entry.to)).size).toBe(entries.length);
+    }
   });
 
   it("preserves newly added routes without exposing empty groups", () => {

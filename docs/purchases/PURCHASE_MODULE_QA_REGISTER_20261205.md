@@ -2,7 +2,7 @@
 
 **Review date:** 5 Dec 2026
 **Repository:** [streakbooks/StreakBooks](https://github.com/streakbooks/StreakBooks)
-**Release branch:** `codex/purchase-qa-security`, based on merged `main` at `351ce675c1a0771186a96eebc4f3b76a4ed67c14`
+**Implementation branch:** `codex/purchase-qa-security`, based on `main` at `351ce675c1a0771186a96eebc4f3b76a4ed67c14`; merged to `main` as `1f0b32e2ee605f8aae9247f20f84ef33eda144e0`
 **Scope:** Purchase settings and requisitions, purchase orders, goods receipts, bill matching and conversion, RFQs/tenders, agreements, supplier returns, database controls, and release evidence.
 **Evidence boundary:** synthetic local PostgreSQL fixtures and mock-backed browser tests only. No supplier, payment, authenticated staging, hosted migration, or production workflow was executed. The user-referenced Master Test Suite was not present in the checkout or attachments available for this review.
 
@@ -67,4 +67,4 @@ The product benchmark in [`docs/engineering/PURCHASES-COMPETITIVE-FEATURE-MATRIX
 
 - PR #211 feature head: [`df5c07ec76511d96a276e729517312c4bba52cf7`](https://github.com/streakbooks/StreakBooks/commit/df5c07ec76511d96a276e729517312c4bba52cf7), merged via [PR #211](https://github.com/streakbooks/StreakBooks/pull/211).
 - Verified current `main` base: [`351ce675c1a0771186a96eebc4f3b76a4ed67c14`](https://github.com/streakbooks/StreakBooks/commit/351ce675c1a0771186a96eebc4f3b76a4ed67c14).
-- Verified GitHub merge commit for PR #211: [`351ce675c1a0771186a96eebc4f3b76a4ed67c14`](https://github.com/streakbooks/StreakBooks/commit/351ce675c1a0771186a96eebc4f3b76a4ed67c14). Follow-up QA/security commit [`ee977b91e2c0d6d953db03382130c7af12e017dc`](https://github.com/streakbooks/StreakBooks/commit/ee977b91e2c0d6d953db03382130c7af12e017dc) is proposed in [PR #214](https://github.com/streakbooks/StreakBooks/pull/214); CI run [#47469863171](https://github.com/streakbooks/StreakBooks/actions/runs/47469863171) started but all jobs failed before steps. The register is this file and is part of PR #214.
+- Verified GitHub merge commit for PR #211: [`351ce675c1a0771186a96eebc4f3b76a4ed67c14`](https://github.com/streakbooks/StreakBooks/commit/351ce675c1a0771186a96eebc4f3b76a4ed67c14). Follow-up QA/security changes were merged through [PR #214](https://github.com/streakbooks/StreakBooks/pull/214), squash commit [`1f0b32e2ee605f8aae9247f20f84ef33eda144e0`](https://github.com/streakbooks/StreakBooks/commit/1f0b32e2ee605f8aae9247f20f84ef33eda144e0). PR run [#47469863171](https://github.com/streakbooks/StreakBooks/actions/runs/47469863171) created 20 jobs but each failed before any step; the API exposed no step records or logs. No push-triggered run was returned for the merge SHA. The register was included in the merge.

@@ -1,7 +1,7 @@
 -- Isolated fixture additions to the shared workflow baseline. These reproduce the
 -- existing PO/bill columns, cascade actions and tenant policies used by this suite;
 -- they do not stand in for applying the full production migration history.
-INSERT INTO auth.users VALUES('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002');
+INSERT INTO auth.users VALUES('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002') ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.companies(id,name,base_currency,timezone) VALUES('10000000-0000-4000-8000-000000000001','Purchase fixture A','GBP','UTC'),('10000000-0000-4000-8000-000000000002','Purchase fixture B','GBP','UTC');
 INSERT INTO public.test_permissions SELECT '10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001',unnest(ARRAY['purchases.draft','purchases.view']);
 INSERT INTO public.test_permissions SELECT '10000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000002',unnest(ARRAY['purchases.draft','purchases.view','purchases.authorise']);

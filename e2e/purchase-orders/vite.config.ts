@@ -3,6 +3,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
 const file = (name: string) => path.resolve(import.meta.dirname, name);
+const port = Number(process.env.PURCHASE_E2E_PORT || "8097");
 export default defineConfig({
   root: import.meta.dirname,
   cacheDir: file("../../node_modules/.vite-purchase-orders"),
@@ -27,5 +28,5 @@ export default defineConfig({
       { find: "@", replacement: file("../../src") },
     ],
   },
-  server: { host: "127.0.0.1", port: 8097, strictPort: true },
+  server: { host: "127.0.0.1", port, strictPort: true },
 });

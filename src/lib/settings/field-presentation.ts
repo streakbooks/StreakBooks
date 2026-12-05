@@ -105,6 +105,15 @@ const FIELDS: Record<string, SettingsFieldPresentation> = {
     label: "Show supplier summary by default",
     description: "Display supplier details when opening purchase workflows.",
   },
+  "purchases.procurement_profile": {
+    label: "Procurement profile",
+    description:
+      "Choose a starting point. The supported controls remain individually customizable.",
+  },
+  "purchases.requisitions_enabled": {
+    label: "Purchase requisitions",
+    description: "Allow employees to request purchases for review before orders are raised.",
+  },
   "purchases.bills_inbox_enabled": {
     label: "Enable bills inbox",
     description: "Enable the document inbox preference; email delivery requires setup.",

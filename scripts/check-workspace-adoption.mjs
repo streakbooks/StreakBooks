@@ -78,7 +78,7 @@ const required = [
   ["src/routes/_authenticated/purchases/credit-notes.index.tsx", "QueryErrorState"],
   ["src/routes/_authenticated/sales/index.tsx", "QueryErrorState"],
   ["src/routes/_authenticated/purchases/orders.index.tsx", "QueryErrorState"],
-  ["src/routes/_authenticated/purchases/suppliers.tsx", "QueryErrorState"],
+  ["src/screens/purchases/suppliers.tsx", "QueryErrorState"],
   ["src/routes/_authenticated/purchases/expenses.index.tsx", "QueryErrorState"],
   ["src/routes/_authenticated/purchases/index.tsx", "QueryErrorState"],
   ["src/routes/_authenticated/banking/index.tsx", "QueryErrorState"],

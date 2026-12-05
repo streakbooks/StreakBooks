@@ -34,6 +34,18 @@ export type PurchaseOrderActivity = {
     reversal_reason: string | null;
     lines: Array<{ line_id: string; quantity: number }>;
   }>;
+  returns: Array<{
+    id: string;
+    return_date: string;
+    reference: string | null;
+    reason: string;
+    created_at: string;
+    created_by: string;
+    reversed_at: string | null;
+    reversed_by: string | null;
+    reversal_reason: string | null;
+    lines: Array<{ line_id: string; receipt_id: string; quantity: number }>;
+  }>;
   history: Array<{
     id: string;
     action: string;

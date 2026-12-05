@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useActiveCompany } from "@/hooks/use-active-company";
+import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
 import { useCan } from "@/hooks/use-can";
 import { useFormat } from "@/hooks/use-format";
 import { friendlyAuthError } from "@/lib/auth-helpers";
@@ -100,6 +101,11 @@ function RequisitionsWorkspace({
   onCreateClosed?: () => void;
 }) {
   const { can } = useCan();
+  const getConfig = useServerFn(getOrganisationConfig);
+  const configQuery = useQuery({
+    queryKey: ["organisation-config", companyId, "purchases"],
+    queryFn: () => getConfig({ data: { companyId, category: "purchases" } }),
+  });
   const fmt = useFormat();
   const client = useQueryClient();
   const fetch = useServerFn(listPurchaseRequisitions);
@@ -111,6 +117,8 @@ function RequisitionsWorkspace({
   const [editor, setEditor] = useState<Requisition | "new" | null>(null);
   const [comment, setComment] = useState("");
   const canDraft = can("purchases.draft");
+  const requisitionsEnabled =
+    configQuery.isSuccess && configQuery.data.document["requisitions_enabled"] === true;
   useEffect(() => {
     if (!forceCreate || !canDraft) return;
     setEditor("new");
@@ -123,7 +131,7 @@ function RequisitionsWorkspace({
   }
   const query = useQuery({
     queryKey: ["purchase-requisitions", companyId, status, search, page],
-    enabled: can("purchases.view"),
+    enabled: can("purchases.view") && requisitionsEnabled,
     queryFn: () => fetch({ data: { companyId, status, search, page } }),
   });
   const mutation = useMutation({
@@ -140,6 +148,16 @@ function RequisitionsWorkspace({
     },
     onError: (e) => toast.error(friendlyAuthError(e)),
   });
+  if (configQuery.isPending) return <LoadingState />;
+  if (configQuery.isError)
+    return <QueryErrorState queries={[configQuery]} title="Could not load procurement policy" />;
+  if (!requisitionsEnabled)
+    return (
+      <EmptyState
+        title="Purchase requisitions are turned off"
+        description="An organisation settings editor can enable requisitions in Purchases settings."
+      />
+    );
   if (!can("purchases.view"))
     return (
       <EmptyState

@@ -1,8 +1,10 @@
 import { execFileSync, execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import os from "node:os";
+import net from "node:net";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const env = { ...process.env };
@@ -16,6 +18,39 @@ for (const key of [
   delete env[key];
 const name = `streakbooks-purchase-orders-${process.pid}`;
 const prefix = ["--host=unix:///var/run/docker.sock"];
+const postgresBins = [
+  process.env.PG_BIN,
+  "C:/Program Files/PostgreSQL/19/bin",
+  "C:/Program Files/PostgreSQL/18/bin",
+  "C:/Program Files/PostgreSQL/17/bin",
+].filter(Boolean);
+const localPostgresBin = postgresBins.find((candidate) =>
+  ["initdb.exe", "pg_ctl.exe", "psql.exe"].every((executable) =>
+    existsSync(path.join(candidate, executable)),
+  ),
+);
+let useDocker = false;
+try {
+  execFileSync("docker", [...prefix, "info"], { stdio: "ignore" });
+  useDocker = true;
+} catch {
+  useDocker = false;
+}
+let localClusterDir;
+let localPort;
+let localPsqlArgs;
+const localEnv = { ...process.env };
+for (const key of [
+  "PGHOST",
+  "PGPORT",
+  "PGDATABASE",
+  "PGUSER",
+  "PGPASSWORD",
+  "PGSERVICE",
+  "PGSERVICEFILE",
+])
+  delete localEnv[key];
+localEnv.PGCONNECT_TIMEOUT = "5";
 const docker = (args, input) =>
   execFileSync("docker", [...prefix, ...args], {
     env,
@@ -24,7 +59,7 @@ const docker = (args, input) =>
     maxBuffer: 8 * 1024 * 1024,
     stdio: ["pipe", "pipe", "pipe"],
   });
-const sqlArgs = [
+const dockerSqlArgs = [
   "exec",
   "-i",
   name,
@@ -40,7 +75,41 @@ const sqlArgs = [
   "-v",
   "ON_ERROR_STOP=1",
 ];
-const sql = (input) => docker(sqlArgs, input);
+const sql = (input) =>
+  useDocker
+    ? docker(dockerSqlArgs, input)
+    : execFileSync(path.join(localPostgresBin, "psql.exe"), localPsqlArgs, {
+        env: localEnv,
+        input,
+        encoding: "utf8",
+        maxBuffer: 8 * 1024 * 1024,
+        timeout: 120_000,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+function localCommand(executable, args, options = {}) {
+  if (!localPostgresBin)
+    throw Error("Docker is unavailable and PostgreSQL binaries were not found; set PG_BIN.");
+  return execFileSync(path.join(localPostgresBin, executable), args, {
+    env: localEnv,
+    encoding: "utf8",
+    maxBuffer: 8 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+    ...options,
+  });
+}
+async function reserveLocalPort() {
+  const server = net.createServer();
+  await new Promise((resolve, reject) =>
+    server.once("error", reject).listen(0, "127.0.0.1", resolve),
+  );
+  const address = server.address();
+  if (!address || typeof address === "string") throw Error("Could not reserve a PostgreSQL port");
+  const port = address.port;
+  await new Promise((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+  return port;
+}
 const read = (file) => readFileSync(path.join(root, file), "utf8");
 function fn(file, functionName) {
   const source = read(file);
@@ -59,28 +128,92 @@ function migration(suffix) {
   sql(read(`supabase/migrations/${nonempty[0]}`));
 }
 try {
-  docker([
-    "run",
-    "--detach",
-    "--rm",
-    "--name",
-    name,
-    "--network",
-    "none",
-    "--cpus",
-    "2",
-    "--memory",
-    "768m",
-    "-e",
-    "POSTGRES_HOST_AUTH_METHOD=trust",
-    "postgres:17",
-  ]);
-  let ready = false;
-  for (let attempt = 0; attempt < 120; attempt++) {
+  if (useDocker) {
+    docker([
+      "run",
+      "--detach",
+      "--rm",
+      "--name",
+      name,
+      "--network",
+      "none",
+      "--cpus",
+      "2",
+      "--memory",
+      "768m",
+      "-e",
+      "POSTGRES_HOST_AUTH_METHOD=trust",
+      "postgres:17",
+    ]);
+    let ready = false;
+    for (let attempt = 0; attempt < 120; attempt++) {
+      try {
+        docker(["exec", name, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]);
+        ready = true;
+        break;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    }
+    if (!ready) throw Error("Isolated Postgres did not become ready");
+  } else {
+    if (!localPostgresBin)
+      throw Error("Docker is unavailable and PostgreSQL binaries were not found; set PG_BIN.");
+    localClusterDir = mkdtempSync(path.join(os.tmpdir(), "streakbooks-purchase-orders-"));
+    localPort = await reserveLocalPort();
+    console.log(
+      `Starting isolated local PostgreSQL ${path.basename(localPostgresBin)} on port ${localPort}`,
+    );
+    localCommand("initdb.exe", [
+      "-D",
+      localClusterDir,
+      "-U",
+      "postgres",
+      "--auth-local=trust",
+      "--auth-host=trust",
+      "--no-locale",
+    ]);
+    localCommand(
+      "pg_ctl.exe",
+      [
+        "-D",
+        localClusterDir,
+        "-l",
+        path.join(localClusterDir, "postgres.log"),
+        "-o",
+        `-h 127.0.0.1 -p ${localPort}`,
+        "-w",
+        "start",
+      ],
+      { stdio: "ignore", timeout: 60_000 },
+    );
+    console.log("Isolated local PostgreSQL is ready");
+    localPsqlArgs = [
+      "-h",
+      "127.0.0.1",
+      "-p",
+      String(localPort),
+      "-U",
+      "postgres",
+      "-d",
+      "postgres",
+      "-X",
+      "-q",
+      "-A",
+      "-t",
+      "-v",
+      "ON_ERROR_STOP=1",
+    ];
+  }
+  const readyArgs = ["-h", "127.0.0.1", "-p", String(localPort), "-U", "postgres"];
+  // pg_ctl -w already waited for the local server to become ready. Avoid a
+  // second TCP readiness loop because restricted Windows sandboxes can bind
+  // loopback successfully but deny the probe itself.
+  let ready = useDocker || Boolean(localClusterDir);
+  for (let attempt = 0; !ready && attempt < 120; attempt++) {
     try {
-      docker(["exec", name, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]);
+      localCommand("pg_isready.exe", readyArgs);
       ready = true;
-      break;
     } catch {
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
@@ -88,6 +221,7 @@ try {
   if (!ready) throw Error("Isolated Postgres did not become ready");
   sql(read("tests/fixtures/workflows/baseline.sql"));
   sql(read("tests/fixtures/workflows/purchase-orders-baseline.sql"));
+  sql(read("tests/fixtures/workflows/organisation-config-baseline.sql"));
   sql(
     fn(
       "supabase/migrations/20261019200000_cross_cutting_settings_fx_demo.sql",
@@ -141,6 +275,17 @@ try {
     console.log(`Applying isolated migration: ${file}`);
     sql(read(`supabase/migrations/${file}`));
   }
+  migration("_purchase_rfq_tenders.sql");
+  migration("_purchase_agreements.sql");
+  migration("_purchase_order_returns.sql");
+  migration("_procurement_profiles_and_requisition_policy.sql");
+  migration("_remove_duplicate_purchase_bill_index.sql");
+  sql(
+    "SELECT public.po_test_assert(to_regclass('public.purchase_bills_company_status_idx') IS NOT NULL AND to_regclass('public.purchase_bills_company_status_due_idx') IS NULL, 'duplicate purchase bill index is removed and the canonical index is retained');",
+  );
+  sql(
+    "INSERT INTO public.organisation_config(company_id,category,document) VALUES ('10000000-0000-4000-8000-000000000001','purchases','{\"requisitions_enabled\":true}'::jsonb);",
+  );
   console.log(sql(read("tests/integration/purchase-orders.sql")).trim());
   console.log(sql(read("tests/integration/purchase-orders-billing.sql")).trim());
   console.log(sql(read("tests/integration/purchase-orders-journal-security.sql")).trim());
@@ -157,13 +302,24 @@ try {
   for (const scenario of scenarios) {
     const raceSource = read(`tests/integration/${scenario}.sql`);
     const race = () =>
-      promisify(execFile)("docker", [...prefix, ...sqlArgs, "-c", raceSource], {
-        env,
-        maxBuffer: 1024 * 1024,
-      });
+      useDocker
+        ? promisify(execFile)("docker", [...prefix, ...dockerSqlArgs, "-c", raceSource], {
+            env,
+            maxBuffer: 1024 * 1024,
+          })
+        : promisify(execFile)(
+            path.join(localPostgresBin, "psql.exe"),
+            [...localPsqlArgs, "-c", raceSource],
+            {
+              env: localEnv,
+              maxBuffer: 1024 * 1024,
+            },
+          );
     await Promise.all([race(), race(), race()]);
     console.log(sql(read(`tests/integration/${scenario}-check.sql`)).trim());
   }
+  console.log(sql(read("tests/integration/purchase-agreements.sql")).trim());
+  console.log(sql(read("tests/integration/procurement-controls.sql")).trim());
   console.log(sql(read("tests/integration/purchase-orders-reset.sql")).trim());
   console.log(
     `Purchase order integration suite passed: ${sql("SELECT count(*) FROM public.po_test_results;").trim()} SQL assertions, including ${scenarios.length} races of three real concurrent transactions. Isolated fixtures only; no live/staging database or external delivery was tested.`,
@@ -173,9 +329,27 @@ try {
   if (output) console.error(output);
   throw error;
 } finally {
-  try {
-    docker(["rm", "--force", name]);
-  } catch {
-    /* Startup may have failed before a container existed. */
+  if (useDocker) {
+    try {
+      docker(["rm", "--force", name]);
+    } catch {
+      /* Startup may have failed before a container existed. */
+    }
+  } else if (localClusterDir) {
+    try {
+      localCommand("pg_ctl.exe", ["-D", localClusterDir, "-m", "fast", "-w", "stop"], {
+        stdio: "ignore",
+        timeout: 30_000,
+      });
+    } catch {
+      /* Startup may have failed before the local server became ready. */
+    }
+    const tempRoot = path.resolve(os.tmpdir());
+    const target = path.resolve(localClusterDir);
+    const relative = path.relative(tempRoot, target);
+    if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
+      throw Error(`Refusing to remove unexpected temporary PostgreSQL path: ${target}`);
+    }
+    rmSync(target, { recursive: true, force: true });
   }
 }

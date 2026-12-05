@@ -28,6 +28,10 @@ import {
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import { settingsFieldPresentation } from "@/lib/settings/field-presentation";
 import { isSettingsFieldComplete } from "@/lib/settings/capability-registry";
+import {
+  isProcurementProfile,
+  procurementProfilePreset,
+} from "@/lib/purchases/procurement-profiles";
 import { IdpRulesEditor } from "@/components/documents/IdpRulesEditor";
 import { CheckCircle2, CircleAlert, Loader2 } from "lucide-react";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
@@ -70,6 +74,7 @@ type DraftState = {
 };
 
 const ENUM_OPTIONS: Record<string, readonly string[]> = {
+  "purchases.procurement_profile": ["small_business", "professional", "advanced", "enterprise"],
   "accounting.reporting_basis": ["accrual", "cash"],
   "sales.late_fee_type": ["fixed", "percentage"],
   "reports.default_comparison": ["none", "prior_period", "prior_year"],
@@ -385,7 +390,18 @@ export function SettingsCategoryConfigPanel({
                           <Select
                             value={value}
                             disabled={fieldDisabled}
-                            onValueChange={(selected) => updateField(key, selected)}
+                            onValueChange={(selected) => {
+                              updateField(key, selected);
+                              if (
+                                category === "purchases" &&
+                                key === "procurement_profile" &&
+                                isProcurementProfile(selected)
+                              ) {
+                                const preset = procurementProfilePreset(selected);
+                                updateField("requisitions_enabled", preset.requisitions_enabled);
+                                updateField("three_way_matching", preset.three_way_matching);
+                              }
+                            }}
                           >
                             {/* lookup-fixed-enum: Settings values come from the fixed ENUM_OPTIONS schema. */}
 

@@ -127,6 +127,7 @@ export function SmartDocumentCapture({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
+            {/* lookup-fixed-enum: Supported OCR language choices are a small fixed list. */}
             {LOCAL_OCR_LANGUAGES.map((option) => (
               <SelectItem key={option.code} value={option.code}>
                 {option.label}

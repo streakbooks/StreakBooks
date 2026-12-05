@@ -54,6 +54,8 @@ export function SettingsNav({ section, embedded = false, showDemo, filter }: Pro
 
   const q = (filter ?? "").trim().toLowerCase();
   const matches = new Set(searchSettings(q).map((item) => item.id));
+  const shortcutMatch = !q || "keyboard shortcuts hotkeys keybindings".includes(q);
+  if (shortcutMatch) matches.add("personal");
   const hasVisibleMatches = categoryMeta.some(
     (item) => matches.has(item.id) && (item.id !== "demo" || showDemo),
   );
@@ -87,8 +89,8 @@ export function SettingsNav({ section, embedded = false, showDemo, filter }: Pro
             </CollapsibleTrigger>
             <CollapsibleContent className="space-y-0.5 pb-2">
               {items.map((c) => (
+                <div key={c.id}>
                 <Link
-                  key={c.id}
                   to={embedded ? pathname : "/settings/$group/$page"}
                   {...(embedded ? {} : { params: settingsRouteForSection(c.id) })}
                   search={
@@ -97,7 +99,7 @@ export function SettingsNav({ section, embedded = false, showDemo, filter }: Pro
                           openSettingsPanel(previous, `category:${c.id}` as SettingsPanelId)
                       : { section: c.id, ...(returnTo ? { returnTo } : {}) }
                   }
-                  aria-current={section === c.id ? "page" : undefined}
+                  aria-current={section === c.id && !(c.id === "personal" && (pathname === "/settings/personal/keyboard-shortcuts" || routeSearch["settingsPanel"] === "keyboard-shortcuts")) ? "page" : undefined}
                   className={cn(
                     "flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm transition-colors",
                     section === c.id
@@ -112,6 +114,20 @@ export function SettingsNav({ section, embedded = false, showDemo, filter }: Pro
                     </Badge>
                   ) : null}
                 </Link>
+                {c.id === "personal" && shortcutMatch ? (
+                  <Link
+                    to={embedded ? pathname : "/settings/$group/$page"}
+                    {...(embedded ? {} : { params: { group: "personal", page: "keyboard-shortcuts" } })}
+                    search={embedded
+                      ? (previous: Record<string, unknown>) => openSettingsPanel(previous, "keyboard-shortcuts")
+                      : { section: "personal", ...(returnTo ? { returnTo } : {}) }}
+                    aria-current={pathname === "/settings/personal/keyboard-shortcuts" || routeSearch["settingsPanel"] === "keyboard-shortcuts" ? "page" : undefined}
+                    className={cn("ml-3 block rounded-md px-2 py-1.5 text-sm hover:bg-muted", (pathname === "/settings/personal/keyboard-shortcuts" || routeSearch["settingsPanel"] === "keyboard-shortcuts") && "bg-accent text-accent-foreground")}
+                  >
+                    Keyboard shortcuts
+                  </Link>
+                ) : null}
+                </div>
               ))}
             </CollapsibleContent>
           </Collapsible>

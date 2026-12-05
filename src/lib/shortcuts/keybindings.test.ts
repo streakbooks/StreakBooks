@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectiveBindings, normalizeBinding, validatePreferences, exportShortcuts, importShortcuts, resetCategory } from "./keybindings";
+import { editShortcutBinding, effectiveBindings, normalizeBinding, validatePreferences, exportShortcuts, importShortcuts, resetCategory } from "./keybindings";
 
 describe("keyboard shortcut preferences", () => {
   it("preserves existing default search shortcuts", () => {
@@ -37,5 +37,22 @@ describe("portable keyboard preferences", () => {
   });
   it("resets only the selected category", () => {
     expect(resetCategory({ "global.search": [], "settings.search": [] }, "Global")).toEqual({ "settings.search": [] });
+  });
+});
+
+describe("editing a shortcut", () => {
+  it("replaces one binding without removing the other", () => {
+    expect(editShortcutBinding({}, "global.search", "Ctrl+K", "Alt+Shift+B")).toEqual({
+      "global.search": ["Alt+Shift+B", "Meta+K"],
+    });
+  });
+  it("rejects a conflicting edit and preserves the previous preferences", () => {
+    const prefs = { "global.search": ["Alt+Shift+B"] };
+    expect(() => editShortcutBinding(prefs, "global.search", "Alt+Shift+B", "Ctrl+Shift+K")).toThrow(/assigned/);
+    expect(prefs).toEqual({ "global.search": ["Alt+Shift+B"] });
+  });
+  it("rejects a stale binding and sparse arrays", () => {
+    expect(() => editShortcutBinding({}, "global.search", "Alt+Shift+B", "Alt+Shift+I")).toThrow(/changed/);
+    expect(() => validatePreferences({ "global.search": new Array(1) })).toThrow();
   });
 });

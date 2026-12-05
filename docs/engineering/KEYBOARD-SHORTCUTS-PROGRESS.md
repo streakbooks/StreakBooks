@@ -69,3 +69,13 @@ pastes instead of silently spilling amounts into other columns. Single-line
 comma-separated CSV is intentionally treated as a scalar; explicit CSV import
 belongs to import workflows. Strict compile and 9 isolated assertions passed
 on the new numeric clipboard parser. Full form/browser tests remain pending.
+
+## Release follow-up
+Added atomic editing (replace a single binding without removing its alternative),
+strict sparse-array validation, explicit recovery from unreadable saved preferences,
+direct searchable Settings sidebar entry, and canonical route regression tests.
+Latest full CI run 47383212598 failed 20 jobs without validation step records;
+the main branch's push run 47363871881 also failed. Terminal git ls-remote returned
+exit 128 because github.com cannot be resolved. These facts establish a release
+blocker, not the cause of the GitHub runner failures. Full integration tests and
+production approval are still required. No release bypass or hosted changes.

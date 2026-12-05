@@ -39,6 +39,18 @@ describe("canonical Settings routes", () => {
     expect(resolveSettingsRoute("../../auth", "overview")).toBeUndefined();
   });
 
+  it("resolves the keyboard shortcut settings deep link", () => {
+    expect(resolveSettingsRoute("personal", "keyboard-shortcuts")).toMatchObject({
+      section: "personal",
+      panel: "keyboard-shortcuts",
+      pageLabel: "Keyboard shortcuts",
+    });
+    expect(settingsRouteForPanel("keyboard-shortcuts")).toEqual({
+      group: "personal",
+      page: "keyboard-shortcuts",
+    });
+  });
+
   it("maps existing in-place panels to canonical routes", () => {
     expect(settingsRouteForPanel("bank-feeds")).toEqual({ group: "banking", page: "feeds" });
     expect(settingsRouteForPanel("category:users")).toEqual({

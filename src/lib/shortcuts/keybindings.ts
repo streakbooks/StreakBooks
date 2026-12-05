@@ -60,7 +60,9 @@ export function validatePreferences(input: unknown): ShortcutPreferences {
     if (!SHORTCUT_ACTIONS.some((action) => action.id === id) || !Array.isArray(values) || values.length > 4) {
       throw new Error("Unknown shortcut action or too many bindings.");
     }
-    const bindings = values.map(normalizeBinding);
+    const bindings = Array.from(values, (value, index) =>
+      Object.prototype.hasOwnProperty.call(values, index) ? normalizeBinding(value) : null,
+    );
     if (bindings.some((binding) => binding === null)) throw new Error("Unsupported or reserved shortcut.");
     if (new Set(bindings).size !== bindings.length) throw new Error("Duplicate shortcut.");
     result[id as ShortcutId] = bindings as string[];
@@ -74,6 +76,23 @@ export function validatePreferences(input: unknown): ShortcutPreferences {
   }
   return result;
 }
+/** Replace a binding atomically, without losing the previous binding on conflict. */
+export function editShortcutBinding(
+  preferences: ShortcutPreferences,
+  id: ShortcutId,
+  previous: string | null,
+  next: string,
+): ShortcutPreferences {
+  const current = effectiveBindings(preferences, id);
+  if (previous !== null && !current.includes(previous)) {
+    throw new Error("The original shortcut has changed. Refresh and try again.");
+  }
+  const bindings = previous === null
+    ? [...current, next]
+    : current.map((binding) => binding === previous ? next : binding);
+  return validatePreferences({ ...preferences, [id]: bindings });
+}
+
 export function bindingFromEvent(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey" | "isComposing" | "getModifierState">): string | null {
   if (event.isComposing || event.getModifierState("AltGraph")) return null;
   return normalizeBinding([

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import { shortcutQueryKey, useShortcutPreferences } from "@/hooks/use-keyboard-shortcuts";
 import { saveShortcutPreferences } from "@/lib/shortcuts/preferences.functions";
-import { bindingFromEvent, effectiveBindings, exportShortcuts, importShortcuts, resetCategory, SHORTCUT_ACTIONS, validatePreferences, type ShortcutId, type ShortcutPreferences } from "@/lib/shortcuts/keybindings";
+import { bindingFromEvent, editShortcutBinding, effectiveBindings, exportShortcuts, importShortcuts, resetCategory, SHORTCUT_ACTIONS, validatePreferences, type ShortcutId, type ShortcutPreferences } from "@/lib/shortcuts/keybindings";
 
 export function KeyboardShortcutsCard({ userId }: { userId: string }) {
   const query = useShortcutPreferences(userId);
@@ -17,7 +17,7 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
   const save = useServerFn(saveShortcutPreferences);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
-  const [recording, setRecording] = useState<ShortcutId | null>(null);
+  const [recording, setRecording] = useState<{ id: ShortcutId; previous: string | null } | null>(null);
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const mutation = useMutation({
@@ -28,8 +28,8 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
     },
     onError: (err) => setError(friendlyAuthError(err)),
   });
-  function update(next: ShortcutPreferences) {
-    if (!query.isSuccess || mutation.isPending) return;
+  function update(next: ShortcutPreferences, recover = false) {
+    if ((!query.isSuccess && !recover) || mutation.isPending) return;
     setError("");
     try {
       mutation.mutate(validatePreferences(next));
@@ -51,7 +51,15 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {query.isPending ? <p role="status">Loading shortcuts…</p> : null}
-        {query.isError ? <div role="alert">Could not load shortcuts. <Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div> : null}
+        {query.isError ? (
+          <div role="alert" className="flex flex-wrap items-center gap-2">
+            Could not load saved shortcuts.
+            <Button variant="outline" onClick={() => void query.refetch()}>Retry</Button>
+            <Button variant="outline" disabled={mutation.isPending} onClick={() => {
+              if (window.confirm("Replace your saved shortcut preferences with defaults?")) update({}, true);
+            }}>Restore defaults</Button>
+          </div>
+        ) : null}
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         <div className="flex flex-wrap items-center gap-2">
           <Input aria-label="Search keyboard shortcuts" placeholder="Search shortcuts…" value={search} onChange={(event) => setSearch(event.target.value)} className="max-w-sm" />
@@ -95,13 +103,16 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 {bindings.length === 0 ? <span className="text-sm text-muted-foreground">Unassigned / disabled</span> : null}
                 {bindings.map((binding) => (
-                  <Button key={binding} variant="outline" size="sm" disabled={disabled} aria-label={`Remove ${binding} for ${action.label}`} onClick={() => update({ ...prefs, [action.id]: bindings.filter((item) => item !== binding) })}>{binding} ×</Button>
+                  <div key={binding} className="inline-flex items-center gap-1">
+                    <Button variant="outline" size="sm" disabled={disabled} aria-label={`Edit ${binding} for ${action.label}`} onClick={() => { setRecording({ id: action.id, previous: binding }); setError(""); }}>{binding}</Button>
+                    <Button variant="ghost" size="sm" disabled={disabled} aria-label={`Remove ${binding} for ${action.label}`} onClick={() => update({ ...prefs, [action.id]: bindings.filter((item) => item !== binding) })}>×</Button>
+                  </div>
                 ))}
-                <Button variant="outline" size="sm" disabled={disabled || bindings.length >= 4} onClick={() => { setRecording(action.id); setError(""); }}>Add shortcut</Button>
+                <Button variant="outline" size="sm" disabled={disabled || bindings.length >= 4} onClick={() => { setRecording({ id: action.id, previous: null }); setError(""); }}>Add shortcut</Button>
                 <Button variant="ghost" size="sm" disabled={disabled} onClick={() => { const next = { ...prefs }; delete next[action.id]; update(next); }}>Reset</Button>
                 <Button variant="ghost" size="sm" disabled={disabled || !bindings.length} onClick={() => update({ ...prefs, [action.id]: [] })}>Disable</Button>
               </div>
-              {recording === action.id ? (
+              {recording?.id === action.id ? (
                 <div className="flex items-center gap-2">
                   <Input autoFocus readOnly data-shortcut-recorder="" aria-label={`Record shortcut for ${action.label}`} placeholder="Press a key combination…" onKeyDown={(event) => {
                     if (event.key === "Tab") return;
@@ -111,7 +122,11 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
                     if (["Control", "Alt", "Shift", "Meta"].includes(event.key)) return;
                     const binding = bindingFromEvent(event.nativeEvent);
                     if (!binding) { setError("Choose a supported, non-reserved modified letter shortcut."); return; }
-                    update({ ...prefs, [action.id]: [...bindings, binding] });
+                    try {
+                      update(editShortcutBinding(prefs, action.id, recording.previous, binding));
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Invalid shortcut.");
+                    }
                   }} />
                   <Button variant="outline" onClick={() => setRecording(null)}>Cancel</Button>
                 </div>

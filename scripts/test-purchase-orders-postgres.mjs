@@ -221,6 +221,7 @@ try {
   if (!ready) throw Error("Isolated Postgres did not become ready");
   sql(read("tests/fixtures/workflows/baseline.sql"));
   sql(read("tests/fixtures/workflows/purchase-orders-baseline.sql"));
+  sql(read("tests/fixtures/workflows/organisation-config-baseline.sql"));
   sql(
     fn(
       "supabase/migrations/20261019200000_cross_cutting_settings_fx_demo.sql",
@@ -277,6 +278,10 @@ try {
   migration("_purchase_rfq_tenders.sql");
   migration("_purchase_agreements.sql");
   migration("_purchase_order_returns.sql");
+  migration("_procurement_profiles_and_requisition_policy.sql");
+  sql(
+    "INSERT INTO public.organisation_config(company_id,category,document) VALUES ('10000000-0000-4000-8000-000000000001','purchases','{\"requisitions_enabled\":true}'::jsonb);",
+  );
   console.log(sql(read("tests/integration/purchase-orders.sql")).trim());
   console.log(sql(read("tests/integration/purchase-orders-billing.sql")).trim());
   console.log(sql(read("tests/integration/purchase-orders-journal-security.sql")).trim());
@@ -310,6 +315,7 @@ try {
     console.log(sql(read(`tests/integration/${scenario}-check.sql`)).trim());
   }
   console.log(sql(read("tests/integration/purchase-agreements.sql")).trim());
+  console.log(sql(read("tests/integration/procurement-controls.sql")).trim());
   console.log(sql(read("tests/integration/purchase-orders-reset.sql")).trim());
   console.log(
     `Purchase order integration suite passed: ${sql("SELECT count(*) FROM public.po_test_results;").trim()} SQL assertions, including ${scenarios.length} races of three real concurrent transactions. Isolated fixtures only; no live/staging database or external delivery was tested.`,

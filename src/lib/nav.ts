@@ -473,6 +473,102 @@ export const GLOBAL_NAV_MENUS: readonly GlobalNavMenu[] = [
   },
 ];
 
+
+export type WorkflowNavGroup = { label: string | null; entries: GlobalNavEntry[] };
+
+/**
+ * Canonical workflow order for existing primary-menu destinations.
+ * Grouping is presentation only: permission/feature filtering must happen first.
+ * Unknown future routes are retained in an "Other" group, never silently dropped.
+ */
+const WORKFLOW_GROUPS: Readonly<Record<string, readonly (readonly [string | null, readonly string[]])[]>> = {
+  home: [[null, ["/"]]],
+  sales: [
+    [null, ["/sales"]],
+    ["Pre-sales", ["/sales/quotes", "/sales/orders"]],
+    ["Invoicing", ["/sales/invoices", "/sales/recurring", "/sales/credit-notes"]],
+    ["Collections", ["/sales/receipts", "/sales/statements", "/sales/reminders"]],
+    ["Sales management", ["/sales/customers", "/products-services", "/pos"]],
+    ["Configuration", ["/sales/settings"]],
+  ],
+  purchases: [
+    [null, ["/purchases"]],
+    ["Procurement", ["/purchases/requisitions", "/purchases/rfqs", "/purchases/agreements", "/purchases/orders"]],
+    ["Bills & accounts payable", ["/purchases/bills", "/purchases/recurring", "/purchases/credit-notes"]],
+    ["Payments & expenses", ["/purchases/payments", "/purchases/expenses", "/purchases/employee-expenses"]],
+    ["Supplier management", ["/purchases/suppliers", "/purchases/statements", "/purchases/portal-inbox"]],
+    ["Configuration", ["/purchases/settings"]],
+  ],
+  banking: [
+    [null, ["/banking"]],
+    ["Bank connections", ["/banking/feeds", "/banking/import"]],
+    ["Transactions", ["/banking/transactions", "/banking/receive-money", "/banking/spend-money", "/banking/transfers", "/banking/money-documents"]],
+    ["Processing & automation", ["/banking/rules", "/banking/cash-coding"]],
+    ["Reconciliation", ["/banking/reconcile"]],
+  ],
+  accounting: [
+    [null, ["/accounting"]],
+    ["Journals & posting", ["/recurring-journals"]],
+    ["Financial management", ["/fixed-assets", "/budgets", "/projects"]],
+    ["Period-end review", ["/accountant"]],
+  ],
+  reporting: [
+    [null, ["/reports"]],
+    ["Operational reports", ["/expense-management/reports"]],
+  ],
+  contacts: [
+    [null, ["/contacts"]],
+    ["Relationships", ["/sales/customers", "/purchases/suppliers", "/crm"]],
+  ],
+  payroll: [
+    [null, ["/payroll"]],
+    ["Employees & pay setup", ["/payroll/employees", "/payroll/salary-structures", "/hr"]],
+    ["Payroll processing", ["/payroll/runs", "/payroll/payslips"]],
+    ["Payments", ["/payroll/payments"]],
+    ["Compliance & reporting", ["/payroll/reports"]],
+    ["Configuration", ["/payroll/settings"]],
+  ],
+  expenses: [
+    [null, ["/expense-management"]],
+    ["Capture & requests", ["/expense-management/receipts", "/expense-management/my-expenses"]],
+    ["Claims & approvals", ["/expense-management/claims", "/expense-management/approvals"]],
+    ["Travel & mileage", ["/expense-management/mileage"]],
+    ["Payments & settlements", ["/expense-management/reimbursements"]],
+  ],
+  tax: [[null, ["/tax"]]],
+};
+
+export function groupWorkflowEntries(
+  menuId: string,
+  entries: readonly GlobalNavEntry[],
+): WorkflowNavGroup[] {
+  const remaining = [...entries];
+  const groups: WorkflowNavGroup[] = [];
+  for (const [label, paths] of WORKFLOW_GROUPS[menuId] ?? []) {
+    const selected: GlobalNavEntry[] = [];
+    for (const path of paths) {
+      const index = remaining.findIndex((entry) => entry.to === path);
+      if (index >= 0) selected.push(...remaining.splice(index, 1));
+    }
+    if (selected.length) groups.push({ label, entries: selected });
+  }
+  if (remaining.length) {
+    const configuration = groups.findIndex((group) => group.label === "Configuration");
+    groups.splice(configuration < 0 ? groups.length : configuration, 0, {
+      label: groups.length ? "Other" : null,
+      entries: remaining,
+    });
+  }
+  return groups;
+}
+
+export function groupWorkspaceItems(items: readonly NavItem[]) {
+  return NAV_GROUPS.flatMap(({ id, label }) => {
+    const entries = items.filter((item) => item.group === id);
+    return entries.length ? [{ id, label, entries }] : [];
+  });
+}
+
 /** Core modules have a primary menu; all other workspaces remain in the launcher. */
 export const LAUNCHER_NAV_ITEMS = navItems.filter(
   (item) => !GLOBAL_NAV_MENUS.some((menu) => menu.entries.some((entry) => entry.to === item.to)),

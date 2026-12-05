@@ -279,6 +279,10 @@ try {
   migration("_purchase_agreements.sql");
   migration("_purchase_order_returns.sql");
   migration("_procurement_profiles_and_requisition_policy.sql");
+  migration("_remove_duplicate_purchase_bill_index.sql");
+  sql(
+    "SELECT public.po_test_assert(to_regclass('public.purchase_bills_company_status_idx') IS NOT NULL AND to_regclass('public.purchase_bills_company_status_due_idx') IS NULL, 'duplicate purchase bill index is removed and the canonical index is retained');",
+  );
   sql(
     "INSERT INTO public.organisation_config(company_id,category,document) VALUES ('10000000-0000-4000-8000-000000000001','purchases','{\"requisitions_enabled\":true}'::jsonb);",
   );

@@ -47,6 +47,11 @@ CREATE TABLE public.document_attachments (
 CREATE UNIQUE INDEX purchase_bills_supplier_invoice_uidx
   ON public.purchase_bills(company_id,contact_id,lower(supplier_invoice_number))
   WHERE supplier_invoice_number IS NOT NULL AND status <> 'void';
+-- Reproduce the duplicate production indexes removed by the cleanup migration.
+CREATE INDEX purchase_bills_company_status_idx
+  ON public.purchase_bills (company_id, status, due_date);
+CREATE INDEX purchase_bills_company_status_due_idx
+  ON public.purchase_bills (company_id, status, due_date);
 ALTER TABLE public.purchase_bills ADD CONSTRAINT purchase_bills_totals CHECK(total_minor=subtotal_minor+tax_minor);
 ALTER TABLE public.purchase_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.purchase_order_lines ENABLE ROW LEVEL SECURITY;

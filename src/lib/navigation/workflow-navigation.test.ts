@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MODULE_REGISTRY } from "@/lib/modules/registry";
-import { GLOBAL_NAV_MENUS, groupWorkflowEntries, groupWorkspaceItems, navItems, visiblePrimaryNavigation } from "@/lib/nav";
+import { activeWorkflowEntry, GLOBAL_NAV_MENUS, groupWorkflowEntries, groupWorkspaceItems, navItems, visiblePrimaryNavigation } from "@/lib/nav";
 
 describe("workflow navigation", () => {
   it("retains every existing primary destination exactly once", () => {
@@ -24,6 +24,22 @@ describe("workflow navigation", () => {
       expect(groupWorkflowEntries(menu.id, menu.entries).flatMap(group => group.entries)).toEqual(menu.entries);
     }
     expect(groupWorkflowEntries("purchases", [])).toEqual([]);
+  });
+
+  it("selects the deepest active destination", () => {
+    const entries = [
+      { to: "/purchases", label: "Overview" },
+      { to: "/purchases/bills", label: "Bills" },
+    ];
+    expect(activeWorkflowEntry("/purchases/bills/123", entries)).toBe("/purchases/bills");
+    expect(activeWorkflowEntry("/purchases/orders", entries)).toBe("/purchases");
+    expect(activeWorkflowEntry("/sales", entries)).toBeUndefined();
+  });
+
+  it("hides settings from users without the corresponding permission", () => {
+    const menus = visiblePrimaryNavigation(permission => permission === "purchases.view" || permission === "payroll.view");
+    expect(menus.flatMap(menu => menu.entries).map(entry => entry.to)).not.toContain("/purchases/settings");
+    expect(menus.flatMap(menu => menu.entries).map(entry => entry.to)).not.toContain("/payroll/settings");
   });
 
   it("preserves subnavigation metadata and permissions supplied by callers", () => {

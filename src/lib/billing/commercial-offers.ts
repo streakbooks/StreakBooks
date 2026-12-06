@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatFeatureLimit } from "@/lib/platform/limit-format";
 
 /**
  * Customer-authorised commercial offers. Accepting an offer records the customer's authorisation
@@ -147,8 +148,7 @@ export function offerCheckoutSearch(
 }
 
 export function describeFeatureChange(change: FeatureChange): string {
-  const limit = (value: number | null) =>
-    value == null ? "unlimited" : value.toLocaleString("en-GB");
+  const limit = (value: number | null) => formatFeatureLimit(change.featureKey, value);
   if (change.change === "added") {
     return change.toLimit != null
       ? `Adds ${change.label} (${limit(change.toLimit)})`

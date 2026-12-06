@@ -4,6 +4,8 @@ import {
   featureDelta,
   industryFit,
   parseMajorToMinor,
+  yearlyPriceHint,
+  yearlyPriceProblem,
   parsePlanDetailSearch,
   parsePlanListSearch,
   planCreateInput,
@@ -182,5 +184,26 @@ describe("inputs and URLs", () => {
     });
     expect(parsePlanDetailSearch({ tab: "pricing" })).toEqual({ tab: "pricing" });
     expect(parsePlanDetailSearch({ tab: "overview" })).toEqual({ tab: undefined });
+  });
+});
+
+describe("yearlyPriceProblem", () => {
+  it("accepts an empty yearly price or a sensible discount", () => {
+    expect(yearlyPriceProblem(1000, null)).toBeNull();
+    expect(yearlyPriceProblem(1000, 10000)).toBeNull();
+    expect(yearlyPriceProblem(1000, 12000)).toBeNull();
+  });
+  it("flags a yearly price below one month or above twelve", () => {
+    expect(yearlyPriceProblem(1000, 2900)).toBeNull();
+    expect(yearlyPriceProblem(1000, 900)).toMatch(/lower than one month/);
+    expect(yearlyPriceProblem(1000, 12001)).toMatch(/more than twelve/);
+  });
+});
+
+describe("yearlyPriceHint", () => {
+  it("makes an unusual yearly price obvious", () => {
+    expect(yearlyPriceHint(1000, 2900)).toBe("Equal to 2.9 months of the monthly price (76% off).");
+    expect(yearlyPriceHint(2900, 29000)).toBe("Equal to 10 months of the monthly price (17% off).");
+    expect(yearlyPriceHint(1000, null)).toBeNull();
   });
 });

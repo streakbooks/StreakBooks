@@ -117,6 +117,35 @@ export type PlanCreateInput = z.infer<typeof planCreateInput>;
 export type PlanEditInput = z.infer<typeof planEditInput>;
 
 /** "12.50" → 1250. Money is entered in major units and stored as integer minor units. */
+/**
+ * A yearly price below one month's price is almost certainly a typing or autofill slip (QA found
+ * $10 a month with $29 a year). Returns a message to show, or null when the pair is sensible.
+ */
+export function yearlyPriceProblem(
+  monthlyMinor: number,
+  yearlyMinor: number | null,
+): string | null {
+  if (yearlyMinor == null) return null;
+  if (yearlyMinor < monthlyMinor)
+    return "The yearly price is lower than one month's price. Check it, or leave it empty for monthly only.";
+  if (yearlyMinor > monthlyMinor * 12)
+    return "The yearly price is more than twelve monthly payments. Check it, or leave it empty.";
+  return null;
+}
+
+/** "Equal to 2.9 months of the monthly price (76% off)": shown live under the yearly price. */
+export function yearlyPriceHint(
+  monthlyMinor: number | null,
+  yearlyMinor: number | null,
+): string | null {
+  if (monthlyMinor == null || monthlyMinor < 1 || yearlyMinor == null || yearlyMinor < 1)
+    return null;
+  const months = Math.round((yearlyMinor / monthlyMinor) * 10) / 10;
+  const off = Math.round((1 - yearlyMinor / (monthlyMinor * 12)) * 100);
+  const saving = off > 0 ? `${off}% off` : off < 0 ? `${-off}% more than monthly` : "no discount";
+  return `Equal to ${months.toLocaleString("en-GB")} months of the monthly price (${saving}).`;
+}
+
 export function parseMajorToMinor(text: string): number | null {
   const value = text.trim();
   if (!/^\d{1,8}(\.\d{1,2})?$/.test(value)) return null;

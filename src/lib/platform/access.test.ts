@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  accessHistoryTitle,
+  auditActionLabel,
+  auditChangeSummary,
+  auditLoadErrorMessage,
   auditRange,
   groupCatalogue,
   parseAccessSearch,
@@ -66,5 +70,59 @@ describe("audit search", () => {
   it("parses access tabs", () => {
     expect(parseAccessSearch({ tab: "roles" })).toEqual({ tab: "roles" });
     expect(parseAccessSearch({ tab: "staff" })).toEqual({});
+  });
+});
+
+describe("audit log readability", () => {
+  it("turns action keys into words", () => {
+    expect(auditActionLabel("role.save")).toBe("Role saved");
+    expect(auditActionLabel("addon.cancelled")).toBe("Add-on ended");
+    expect(auditActionLabel("offer.rejected")).toBe("Offer declined by customer");
+    expect(auditActionLabel("subscription.extend_trial")).toBe("Subscription trial extended");
+    expect(auditActionLabel("mystery.thing_done")).toBe("Mystery thing done");
+  });
+
+  it("summarises what changed between snapshots", () => {
+    const before = { name: "QA", permissions: ["a.view", "a.manage"], updated_at: "x" };
+    const after = { name: "QA", permissions: ["a.view", "b.view"], updated_at: "y" };
+    expect(auditChangeSummary(before, after)).toEqual([
+      "permissions added: b.view",
+      "permissions removed: a.manage",
+    ]);
+    expect(auditChangeSummary({ status: "active" }, { status: "suspended" })).toEqual([
+      "status: active → suspended",
+    ]);
+    expect(auditChangeSummary(null, { a: 1 })).toEqual(["Created"]);
+    expect(auditChangeSummary({ a: 1 }, { a: 1 })).toEqual([]);
+  });
+
+  it("never shows raw database errors", () => {
+    expect(
+      auditLoadErrorMessage(new Error("canceling statement due to statement timeout")),
+    ).toMatch(/shorter date range/);
+    expect(auditLoadErrorMessage(new Error("relation x does not exist"))).not.toMatch(/relation/);
+  });
+
+  it("describes role changes in the access history", () => {
+    const base = { id: 1, entityId: "r", reason: "x", actor: "A", at: "2026-12-06T00:00:00Z" };
+    expect(
+      accessHistoryTitle({
+        ...base,
+        action: "role.save",
+        entityLabel: "QA Read Only",
+        changes: { added: ["a", "b", "c"], removed: [], created: true },
+      }),
+    ).toBe("Role 'QA Read Only' created: 3 permissions");
+    expect(
+      accessHistoryTitle({
+        ...base,
+        action: "role.save",
+        entityLabel: "QA Read Only",
+        changes: { added: [], removed: ["businesses.manage"], created: false },
+      }),
+    ).toBe("Role 'QA Read Only' updated: removed businesses.manage");
+    expect(accessHistoryTitle({ ...base, action: "role.assign", entityLabel: "Gulshan" })).toBe(
+      "Role assigned to Gulshan",
+    );
   });
 });

@@ -141,6 +141,11 @@ RESET ROLE;
 SELECT pg_temp.ok((SELECT plan_code = (SELECT plan_a FROM pick) AND provider = 'none' FROM public.company_subscriptions
   WHERE company_id = 'd8000000-0000-4000-8000-00000000c00a'),
   'Accepting does not change the subscription or access');
+SELECT pg_temp.ok(EXISTS (SELECT 1 FROM public.platform_audit WHERE action = 'offer.rejected' AND reason = 'Not this year'
+    AND actor_user_id = 'd8000000-0000-4000-8000-0000000000b1')
+  AND EXISTS (SELECT 1 FROM public.platform_audit WHERE action = 'offer.accepted' AND reason = 'Customer decision'
+    AND actor_user_id = 'd8000000-0000-4000-8000-0000000000a1'),
+  'Customer decisions on offers are recorded in the platform audit log');
 
 -- Completion only from provider-confirmed state on the offered plan.
 SELECT set_config('linkbooks.trusted', 'on', false);

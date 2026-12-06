@@ -2,7 +2,12 @@ import { CREATE_ACTIONS } from "@/lib/create-new/registry";
 import { createNavTarget } from "@/lib/create-new/menu";
 import type { Permission } from "@/lib/permissions";
 import { REPORT_CATALOG } from "@/lib/reports/catalog";
-import { GLOBAL_NAV_MENUS, navItems } from "@/lib/nav";
+import {
+  destinationEnabled,
+  visiblePrimaryNavigation,
+  visibleLauncherNavigation,
+  type NavigationFeatures,
+} from "@/lib/nav";
 
 export type PaletteAction = {
   id: string;
@@ -40,23 +45,26 @@ const CREATE: PaletteAction[] = CREATE_ACTIONS.flatMap((action) => {
   ];
 });
 
-function buildNavigationActions(): PaletteAction[] {
+function buildNavigationActions(
+  can: (permission: Permission) => boolean,
+  options: NavigationFeatures,
+): PaletteAction[] {
   const byPath = new Map<string, PaletteAction>();
-  for (const menu of GLOBAL_NAV_MENUS) {
+  for (const menu of visiblePrimaryNavigation(can, options)) {
     for (const entry of menu.entries) {
       const permission = entry.permission ?? menu.permission;
       if (!byPath.has(entry.to))
         byPath.set(entry.to, {
           id: `nav-${entry.to}`,
           group: "Go to",
-          label: entry.label,
+          label: entry.label === "Overview" ? `${menu.label} overview` : entry.label,
           keywords: `${menu.label} ${entry.label}`,
           href: entry.to,
           ...(permission ? { permission } : {}),
         });
     }
   }
-  for (const item of navItems) {
+  for (const item of visibleLauncherNavigation(can)) {
     if (!byPath.has(item.to))
       byPath.set(item.to, {
         id: `nav-${item.to}`,
@@ -76,7 +84,7 @@ function buildNavigationActions(): PaletteAction[] {
     href: "/sales/orders",
     permission: "sales.view",
   });
-  byPath.set("/accounting", {
+  byPath.set("/accounting?tab=deferrals", {
     id: "nav-deferrals",
     group: "Go to",
     label: "Prepayments & deferred income",
@@ -88,10 +96,13 @@ function buildNavigationActions(): PaletteAction[] {
   return [...byPath.values()];
 }
 
-export function buildPaletteActions(): PaletteAction[] {
+export function buildPaletteActions(
+  can: (permission: Permission) => boolean,
+  options: NavigationFeatures = {},
+): PaletteAction[] {
   return [
     ...CREATE,
-    ...buildNavigationActions(),
+    ...buildNavigationActions(can, options),
     ...REPORT_CATALOG.filter((r) => r.status === "ready" && r.runner !== "link").map<PaletteAction>(
       (r) => ({
         id: `report-${r.id}`,
@@ -102,14 +113,10 @@ export function buildPaletteActions(): PaletteAction[] {
         permission: "reports.view",
       }),
     ),
-  ];
-}
-
-export function filterPalettePermissions(
-  actions: PaletteAction[],
-  can: (permission: Permission) => boolean,
-): PaletteAction[] {
-  return actions.filter((action) => !action.permission || can(action.permission));
+  ].filter(
+    (action) =>
+      (!action.permission || can(action.permission)) && destinationEnabled(action.href, options),
+  );
 }
 
 /** Case-insensitive match on label and keywords; all words must appear. Empty query returns nothing. */

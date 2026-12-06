@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   buildPaletteActions,
   filterPaletteActions,
-  filterPalettePermissions,
   suggestedPaletteActions,
 } from "./palette-items";
 import { CREATE_ACTIONS } from "@/lib/create-new/registry";
@@ -10,7 +9,20 @@ import { createNavTarget } from "@/lib/create-new/menu";
 import { sanitiseSearchTerm } from "./sanitise";
 
 describe("command palette (U-07)", () => {
-  const actions = buildPaletteActions();
+  const actions = buildPaletteActions(() => true, { requisitionsEnabled: true });
+  it("checks parent permissions and keeps separate overview and tab targets", () => {
+    const settingsOnly = buildPaletteActions((p) => p === "company.settings.edit");
+    expect(settingsOnly.some((a) => a.href === "/purchases/settings")).toBe(false);
+    expect(settingsOnly.some((a) => a.href === "/settings")).toBe(true);
+    expect(actions.filter((a) => a.href === "/accounting")).toHaveLength(2);
+    expect(actions.some((a) => a.label === "Purchases overview")).toBe(true);
+  });
+  it("hides both requisition destinations until enabled", () => {
+    const requests = (items: typeof actions) =>
+      items.filter((a) => a.href.startsWith("/purchases/requisitions"));
+    expect(requests(buildPaletteActions(() => true))).toHaveLength(0);
+    expect(requests(actions)).toHaveLength(2);
+  });
   it("offers create shortcuts, pages and ready reports", () => {
     expect(actions.some((a) => a.id === "new-invoice" && a.href === "/sales/invoices/new")).toBe(
       true,
@@ -57,7 +69,7 @@ describe("command palette (U-07)", () => {
   });
 
   it("hides command actions without the user's permission", () => {
-    const visible = filterPalettePermissions(actions, (permission) =>
+    const visible = buildPaletteActions((permission) =>
       ["purchases.view", "reports.view"].includes(permission),
     );
     expect(visible.some((item) => item.id === "new-bill")).toBe(false);
@@ -76,7 +88,7 @@ describe("command palette (U-07)", () => {
 
 describe("palette suggestions", () => {
   it("offers create shortcuts and pages before anything is typed", () => {
-    const s = suggestedPaletteActions(buildPaletteActions());
+    const s = suggestedPaletteActions(buildPaletteActions(() => true));
     expect(s.some((a) => a.group === "Create")).toBe(true);
     expect(s.some((a) => a.group === "Go to")).toBe(true);
     expect(s.every((a) => a.group !== "Reports")).toBe(true);

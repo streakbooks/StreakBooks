@@ -114,3 +114,25 @@ test("command palette follows keyboard navigation and hides unauthorised create 
   await viewerPalette.getByRole("combobox").fill("purchase bill");
   await expect(viewerPalette.getByRole("option", { name: /New Bill/ })).toHaveCount(0);
 });
+
+test("purchase request commands follow company configuration and draft permission", async ({
+  page,
+}) => {
+  for (const [query, list, create] of [
+    ["role=maker", 1, 1],
+    ["role=reader", 1, 0],
+    ["role=maker&requests=off", 0, 0],
+  ] as const) {
+    await page.goto("/?" + query);
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog");
+    const input = dialog.getByRole("combobox");
+    await input.fill("purchase orders");
+    await expect(dialog.getByRole("option", { name: /Purchase orders/i }).first()).toBeVisible();
+    await input.fill("purchase request");
+    await expect(dialog.getByRole("option", { name: /Purchase requests/i })).toHaveCount(list);
+    await expect(dialog.getByRole("option", { name: /New Purchase requisition/i })).toHaveCount(
+      create,
+    );
+  }
+});

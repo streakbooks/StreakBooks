@@ -14,7 +14,6 @@ import {
 } from "@/lib/search/global-search.functions";
 import {
   buildPaletteActions,
-  filterPalettePermissions,
   filterPaletteActions,
   type PaletteAction,
 } from "@/lib/search/palette-items";
@@ -106,14 +105,16 @@ export function GlobalSearch({ className }: { className?: string }) {
     enabled: Boolean(companyId),
   });
 
-  const allActions = useMemo(() => filterPalettePermissions(buildPaletteActions(), can), [can]);
+  const requisitionsEnabled =
+    purchasesConfig.isSuccess && purchasesConfig.data.document["requisitions_enabled"] === true;
+  const allActions = useMemo(
+    () => buildPaletteActions(can, { requisitionsEnabled }),
+    [can, requisitionsEnabled],
+  );
   const actions = useMemo(() => {
     if (category !== "all" || q.trim() === "") return [];
-    const requisitionsEnabled = purchasesConfig.data?.document["requisitions_enabled"] === true;
-    return filterPaletteActions(allActions, q).filter(
-      (action) => action.id !== "new-purchase-requisition" || requisitionsEnabled,
-    );
-  }, [allActions, q, category, purchasesConfig.data]);
+    return filterPaletteActions(allActions, q);
+  }, [allActions, q, category]);
   const [isMac, setIsMac] = useState(false);
   useEffect(() => {
     setIsMac(/mac|iphone|ipad/i.test(navigator.platform));

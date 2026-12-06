@@ -7,7 +7,7 @@ export const getOrganisationConfig = async ({
   return {
     category: data.category,
     document: {
-      requisitions_enabled: true,
+      requisitions_enabled: new URLSearchParams(location.search).get("requests") !== "off",
       three_way_matching: fourWay,
       four_way_matching: fourWay,
     },

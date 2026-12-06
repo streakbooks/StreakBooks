@@ -41,6 +41,19 @@ test("receiving preserves order currency and exposes billable goods", async ({ p
   ).toBeVisible();
 });
 
+test("supplier confirmation captures line quantities, dates and activity", async ({ page }) => {
+  await page.goto("/?state=sent");
+  await page.getByRole("button", { name: "Record supplier confirmation", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Supplier confirmation reference").fill("ACK-PO-42");
+  await dialog.getByLabel("Office chairs confirmed quantity").fill("8");
+  await dialog.getByLabel("Office chairs promised delivery date").fill("2026-12-20");
+  await dialog.getByRole("button", { name: "Record confirmation", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(/Supplier confirmation · ACK-PO-42/)).toBeVisible();
+  await expect(page.getByText("Office chairs: 8 confirmed · due 2026-12-20")).toBeVisible();
+});
+
 test("four-way receipt inspection records accepted and rejected quantities", async ({ page }) => {
   await page.goto("/?state=sent&role=reviewer&fourway=on");
   await page.getByRole("button", { name: "Record receipt", exact: true }).first().click();

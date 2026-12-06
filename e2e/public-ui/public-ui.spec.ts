@@ -1,5 +1,51 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { createHash } from "node:crypto";
+
+test("official wordmark preserves approved pixels and proportions at every breakpoint", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/auth", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Welcome back", exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
+  const logo = page.locator('img[alt="StreakBooks"]:visible').first();
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveAttribute("src", "/brand/streakbooks-logo.png");
+  const servedLogo = await page.request.get("/brand/streakbooks-logo.png");
+  expect(servedLogo.ok()).toBe(true);
+  expect(
+    createHash("sha256")
+      .update(await servedLogo.body())
+      .digest("hex"),
+  ).toBe("40ed9a7a43e9ca88453671a49061909a818421823c064bef9f617ff3d930d04c");
+  await expect
+    .poll(() => logo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth))
+    .toBe(1100);
+  expect(
+    await logo.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight]),
+  ).toEqual([1100, 230]);
+
+  for (const width of [375, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const visibleLogo = page.locator('img[alt="StreakBooks"]:visible').first();
+    await expect(visibleLogo).toBeVisible();
+    const dimensions = await visibleLogo.evaluate((image: HTMLImageElement) => {
+      const box = image.getBoundingClientRect();
+      return {
+        width: box.width,
+        height: box.height,
+        ratio: box.width / box.height,
+        objectFit: getComputedStyle(image).objectFit,
+      };
+    });
+    expect(dimensions.width).toBeGreaterThan(0);
+    expect(dimensions.height).toBeGreaterThan(0);
+    expect(dimensions.ratio).toBeCloseTo(1100 / 230, 1);
+    expect(dimensions.objectFit).toBe("contain");
+  }
+});
 
 // Real app/router/components, anonymous contexts, no authentication or financial mutations.
 for (const mode of ["light", "dark"]) {

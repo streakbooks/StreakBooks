@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
+import { STREAKBOOKS_BRAND } from "@/lib/brand-identity";
 
 type StreakBooksBrandProps = {
+  /** Compact presentation for narrow headers and collapsed navigation. */
   collapsed?: boolean;
   /** Marketing-style tagline (sign-in panel). */
   showTagline?: boolean;
@@ -9,7 +11,7 @@ type StreakBooksBrandProps = {
   className?: string;
 };
 
-/** Wordmark on a white plate so navy/green reads on dark sidebars and headers. */
+/** The shared official wordmark. Every size uses the same source pixels and aspect ratio. */
 export function StreakBooksBrand({
   collapsed = false,
   showTagline = false,
@@ -19,33 +21,23 @@ export function StreakBooksBrand({
   const plate = (
     <span
       className={cn(
-        "inline-flex flex-col items-stretch rounded-lg bg-white",
-        collapsed ? "p-1.5" : showTagline ? "px-2.5 py-1.5" : "px-1.5 py-1",
+        "inline-flex min-w-0 flex-col items-start rounded-lg bg-white",
+        collapsed ? "p-1" : showTagline ? "px-2.5 py-1.5" : "px-1.5 py-1",
         className,
       )}
     >
       <img
-        src={
-          collapsed
-            ? "/brand/streakbooks-mark.png"
-            : showTagline
-              ? "/brand/streakbooks-logo.png"
-              : "/brand/streakbooks-compact.svg"
-        }
-        alt="StreakBooks"
-        width={collapsed ? 32 : showTagline ? 152 : 59}
-        height={collapsed ? 32 : 30}
+        src={STREAKBOOKS_BRAND.logoSrc}
+        alt={STREAKBOOKS_BRAND.logoAlt}
+        width={STREAKBOOKS_BRAND.logoWidth}
+        height={STREAKBOOKS_BRAND.logoHeight}
         className={cn(
-          "shrink-0 object-contain object-left",
-          collapsed
-            ? "size-8"
-            : showTagline
-              ? "h-7 w-[9.25rem] max-w-full"
-              : "h-8 w-auto max-w-full",
+          "h-auto max-w-full shrink-0 object-contain",
+          collapsed ? "w-12" : showTagline ? "w-40" : "w-36",
         )}
       />
       {showTagline && !collapsed ? (
-        <span className="mt-1 text-center text-[0.5rem] font-semibold tracking-[0.2em] text-[#1a7a52]">
+        <span className="mt-1 w-full text-center text-[0.5rem] font-semibold tracking-[0.2em] text-[#1a7a52]">
           CLOUD ACCOUNTING SOFTWARE
         </span>
       ) : null}

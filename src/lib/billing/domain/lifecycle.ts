@@ -3,13 +3,7 @@
  * sweep) is the authority; this mirror lets the UI explain the outcome before the customer confirms.
  */
 export type SubscriptionStatus =
-  | "trialing"
-  | "active"
-  | "past_due"
-  | "paused"
-  | "cancelled"
-  | "expired"
-  | "complimentary";
+  "trialing" | "active" | "past_due" | "paused" | "cancelled" | "expired" | "complimentary";
 
 export type LifecycleSubscription = {
   status: SubscriptionStatus | string;
@@ -20,8 +14,7 @@ export type LifecycleSubscription = {
 };
 
 export type CancellationEligibility =
-  | { allowed: true; effectiveAt: string }
-  | { allowed: false; reason: string };
+  { allowed: true; effectiveAt: string } | { allowed: false; reason: string };
 
 export const CANCELLATION_REASONS = [
   { id: "too_expensive", label: "Too expensive" },

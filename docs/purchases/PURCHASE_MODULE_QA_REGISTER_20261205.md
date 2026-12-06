@@ -19,7 +19,7 @@ Added a local, uncommitted supplier confirmation capture flow to sent/partially 
 | Migration identity | **441 unique versions** and **8 migration-history tests passed**. |
 | Hosted DB, CI, deployment | No migration applied to Supabase; no backup or authenticated staging evidence; no new CI run or production deployment. These remain open. |
 
-PUR-GAP-007 therefore advances to **partially implemented locally** for internal confirmation capture. Supplier portal submissions, provider delivery/acknowledgement, payment integrations, retries/webhooks, and external outcome reconciliation remain open. The change is still only in this attached worktree and is not committed or in GitHub `main`.
+PUR-GAP-007 therefore advances to **partially implemented locally** for internal confirmation capture. Supplier portal submissions, provider delivery/acknowledgement, payment integrations, retries/webhooks, and external outcome reconciliation remain open. Draft [PR #228](https://github.com/streakbooks/StreakBooks/pull/228) carries the work from the current main checkpoint `5c6f756`; it is not merged. No hosted migration or deployment has occurred.
 
 ## Resume checkpoint — 6 Dec 2026
 

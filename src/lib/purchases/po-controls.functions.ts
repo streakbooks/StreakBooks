@@ -22,6 +22,11 @@ export type PurchaseOrderActionResult = {
   approval_state: string;
   version: number;
 };
+export type SupplierConfirmationInput = {
+  lineId: string;
+  confirmedQuantity: number;
+  deliveryDate?: string | null;
+};
 export type PurchaseOrderActivity = {
   receipts: Array<{
     id: string;
@@ -222,6 +227,69 @@ export const reversePurchaseReceipt = createServerFn({ method: "POST" })
         _reason: data.reason,
       },
     );
+  });
+export const recordPurchaseOrderSupplierConfirmation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: {
+      companyId: string;
+      orderId: string;
+      requestId: string;
+      acknowledgedOn: string;
+      supplierReference?: string;
+      lines: SupplierConfirmationInput[];
+    }) => {
+      if (!Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > 200)
+        throw new Error("Add between 1 and 200 confirmed order lines");
+      const seen = new Set<string>();
+      const lines = input.lines.map((line) => {
+        const lineId = assertUuid(line.lineId, "order line");
+        if (seen.has(lineId)) throw new Error("Each order line can appear once in a confirmation");
+        seen.add(lineId);
+        const confirmedQuantity = Number(line.confirmedQuantity);
+        if (
+          !Number.isFinite(confirmedQuantity) ||
+          confirmedQuantity <= 0 ||
+          confirmedQuantity > 1e9 ||
+          confirmedQuantity !== Number(confirmedQuantity.toFixed(6))
+        )
+          throw new Error("Enter a positive confirmed quantity with up to six decimal places");
+        return {
+          lineId,
+          confirmedQuantity,
+          deliveryDate:
+            line.deliveryDate == null || line.deliveryDate === ""
+              ? null
+              : assertOrderDate(line.deliveryDate),
+        };
+      });
+      const supplierReference = text(input.supplierReference ?? "", "Supplier reference", 200);
+      return {
+        companyId: assertUuid(input.companyId),
+        orderId: assertUuid(input.orderId, "order"),
+        requestId: assertUuid(input.requestId, "request"),
+        acknowledgedOn: assertOrderDate(input.acknowledgedOn),
+        supplierReference,
+        lines,
+      };
+    },
+  )
+  .handler(async ({ data, context }) => {
+    await assertCompanyPermission(context.supabase, data.companyId, "purchases.draft");
+    return workflowRpc<{
+      id: string;
+      orderId: string;
+      status: string;
+      version: number;
+      replayed: boolean;
+    }>(context.supabase, "record_purchase_order_supplier_confirmation", {
+      _company: data.companyId,
+      _order: data.orderId,
+      _request: data.requestId,
+      _acknowledged: data.acknowledgedOn,
+      _reference: data.supplierReference,
+      _lines: data.lines,
+    });
   });
 export const inspectPurchaseOrderReceipt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

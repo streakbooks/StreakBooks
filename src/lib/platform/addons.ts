@@ -25,7 +25,7 @@ export const assignmentStatusLabels: Record<AssignmentStatus, string> = {
   active: "Active",
   scheduled: "Starts later",
   expired: "Expired",
-  cancelled: "Cancelled",
+  cancelled: "Ended",
 };
 export const assignmentStatusBadge: Record<AssignmentStatus, string> = {
   active: "active",

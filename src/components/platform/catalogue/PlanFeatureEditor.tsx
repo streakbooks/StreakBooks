@@ -33,6 +33,7 @@ import {
   versionIssues,
   type CataloguePlan,
 } from "@/lib/platform/plan-catalogue";
+import { formatFeatureLimit, isByteMetered } from "@/lib/platform/limit-format";
 import { featureRelations } from "@/lib/platform/product-catalogue";
 
 /**
@@ -74,6 +75,10 @@ export function PlanFeatureEditor({
   const issues = versionIssues(working, matrix);
   const delta = featureDelta(live?.limits ?? {}, working, matrix.features);
   const labelOf = (key: string) => matrix.features.find((f) => f.key === key)?.label ?? key;
+  const limitedFeatures = Object.entries(working)
+    .filter(([key, cell]) => included.has(key) && cell?.limit != null)
+    .map(([key, cell]) => [key, cell!.limit as number] as const)
+    .sort(([a], [b]) => labelOf(a).localeCompare(labelOf(b)));
   const canSave = canManage && (target !== null || live !== null);
   const destination = target
     ? `your ${target.status === "review" ? "review" : "draft"} version v${target.versionNo}`
@@ -145,29 +150,50 @@ export function PlanFeatureEditor({
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Panel title="Effect for new subscribers" description="Compared with the live version.">
-          {delta.added.length + delta.removed.length + delta.limitChanges.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No change from the live version.</p>
-          ) : (
-            <ul className="space-y-1 text-sm">
-              {delta.added.map((k) => (
-                <li key={k} className="text-success-ink">
-                  + {labelOf(k)}
-                </li>
-              ))}
-              {delta.removed.map((k) => (
-                <li key={k} className="text-destructive-ink">
-                  − {labelOf(k)}
-                </li>
-              ))}
-              {delta.limitChanges.map((c) => (
-                <li key={c.key}>
-                  {labelOf(c.key)}: limit {c.from ?? "none"} → {c.to ?? "none"}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
+        {live ? (
+          <Panel title="Effect for new subscribers" description="Compared with the live version.">
+            {delta.added.length + delta.removed.length + delta.limitChanges.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No change from the live version.</p>
+            ) : (
+              <ul className="space-y-1 text-sm">
+                {delta.added.map((k) => (
+                  <li key={k} className="text-success-ink">
+                    + {labelOf(k)}
+                  </li>
+                ))}
+                {delta.removed.map((k) => (
+                  <li key={k} className="text-destructive-ink">
+                    − {labelOf(k)}
+                  </li>
+                ))}
+                {delta.limitChanges.map((c) => (
+                  <li key={c.key}>
+                    {labelOf(c.key)}: {formatFeatureLimit(c.key, c.from)} →{" "}
+                    {formatFeatureLimit(c.key, c.to)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        ) : (
+          <Panel
+            title="What this first version includes"
+            description="The plan has no live version yet, so there is nothing to compare with."
+          >
+            <p className="text-sm">
+              {included.size} feature{included.size === 1 ? "" : "s"} included.
+            </p>
+            {limitedFeatures.length > 0 ? (
+              <ul className="mt-1 space-y-1 text-sm" aria-label="Limits in this version">
+                {limitedFeatures.map(([key, value]) => (
+                  <li key={key}>
+                    {labelOf(key)}: {formatFeatureLimit(key, value)}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </Panel>
+        )}
         <Panel
           title="Publishing check"
           description="The server refuses to publish while any problem remains."
@@ -238,7 +264,7 @@ export function PlanFeatureEditor({
       {[...modules.entries()]
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([module, list]) => (
-          <Panel key={module} title={module.replaceAll("_", " ")}>
+          <Panel key={module} title={moduleTitle(module)}>
             <TableCard>
               <Table aria-label={`${module} plan features`}>
                 <TableHeader>
@@ -304,7 +330,16 @@ export function PlanFeatureEditor({
                                   set(feature.key, { enabled: true, limit: Number(raw) });
                               }}
                             />
-                          ) : (
+                          ) : null}
+                          {feature.metering !== "none" &&
+                          on &&
+                          limit != null &&
+                          isByteMetered(feature.key) ? (
+                            <span className="mt-0.5 block text-xs text-muted-foreground">
+                              = {formatFeatureLimit(feature.key, limit)} (bytes)
+                            </span>
+                          ) : null}
+                          {feature.metering !== "none" && on ? null : (
                             <span className="text-xs text-muted-foreground">
                               {on
                                 ? feature.metering === "none"
@@ -375,4 +410,10 @@ export function PlanFeatureEditor({
       ) : null}
     </div>
   );
+}
+
+/** "accounting" → "Accounting", "sales_receivables" → "Sales receivables". */
+function moduleTitle(module: string): string {
+  const words = module.replaceAll("_", " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }

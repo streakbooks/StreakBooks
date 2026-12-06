@@ -36,3 +36,21 @@ export function formatPrice(
   if (money === "—") return money;
   return `${money} / ${interval === "year" ? "yr" : "mo"}`;
 }
+
+/**
+ * The price line under the plan name. A trial or complimentary subscription has no charged price
+ * yet, so say why instead of showing a bare dash.
+ */
+export function subscriptionPriceLine(sub: {
+  unitAmountMinor: number | null;
+  currency: string | null;
+  billingInterval: string | null;
+  status: string;
+  complimentaryGrant: boolean;
+}): string {
+  const price = formatPrice(sub.unitAmountMinor, sub.currency, sub.billingInterval);
+  if (price !== "—") return price;
+  if (sub.complimentaryGrant) return "Complimentary: no charge";
+  if (sub.status === "trialing") return "Free trial: price is set when they subscribe";
+  return "No price recorded";
+}

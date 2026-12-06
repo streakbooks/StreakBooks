@@ -78,6 +78,11 @@ const EVENT_LABELS: Record<string, string> = {
   resumed: "Resumed by StreakBooks",
   downgrade_applied: "Plan change applied",
   past_due_alert: "Payment overdue",
+  trial_extended: "Free trial extended",
+  offer_received: "Offer received",
+  offer_accepted: "Offer accepted",
+  offer_declined: "Offer declined",
+  offer_withdrawn: "Offer withdrawn",
 };
 
 export function lifecycleEventLabel(type: string): string {

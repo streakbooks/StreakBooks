@@ -335,7 +335,11 @@ export function PlatformPlanDetailScreen({ planCode, tab }: { planCode: string; 
               <Fact label="Audience">{current.audience || "—"}</Fact>
               <Fact label="Tier rank">{current.rank}</Fact>
               <Fact label="Sales">
-                {current.isActive ? "Available for sale" : "Not sold to new customers"}
+                {!current.isActive
+                  ? "Not sold to new customers"
+                  : live
+                    ? "Available for sale"
+                    : "Not on sale until a version is published"}
               </Fact>
               <Fact label="Public price list">{current.isPublic ? "Listed" : "Not listed"}</Fact>
               <Fact label="Live version">

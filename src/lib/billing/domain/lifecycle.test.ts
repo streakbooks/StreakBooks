@@ -61,5 +61,7 @@ describe("cancellationEligibility", () => {
   it("labels history events", () => {
     expect(lifecycleEventLabel("cancellation_scheduled")).toBe("Cancellation scheduled");
     expect(lifecycleEventLabel("something_new")).toBe("something new");
+    expect(lifecycleEventLabel("trial_extended")).toBe("Free trial extended");
+    expect(lifecycleEventLabel("offer_declined")).toBe("Offer declined");
   });
 });

@@ -23,6 +23,7 @@ import {
 import { ListWorkspace } from "@/components/workspace/ListWorkspace";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import {
+  accessHistoryTitle,
   builtinRoleLabels,
   groupCatalogue,
   saveRoleInput,
@@ -158,7 +159,7 @@ export function PlatformAccessScreen({ tab }: { tab: AccessTab }) {
                     className="absolute -left-[21px] top-1.5 size-2.5 rounded-full border-2 border-background bg-primary"
                     aria-hidden
                   />
-                  <p className="text-sm font-medium">{h.action}</p>
+                  <p className="text-sm font-medium">{accessHistoryTitle(h)}</p>
                   <p className="text-xs text-muted-foreground">
                     {formatInstant(h.at)} · {h.actor ?? "System"} · {h.reason}
                   </p>
@@ -316,7 +317,7 @@ function StaffTab({ data, onAssign }: { data: AccessOverview; onAssign: (p: Pend
               <TableHead>Custom roles</TableHead>
               <TableHead>MFA</TableHead>
               <TableHead>Account</TableHead>
-              <TableHead>Last sign-in</TableHead>
+              <TableHead>Last active</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -376,7 +377,11 @@ function StaffTab({ data, onAssign }: { data: AccessOverview; onAssign: (p: Pend
                   />
                 </TableCell>
                 <TableCell className="capitalize">{s.status}</TableCell>
-                <TableCell>{s.lastSignInAt ? formatDay(s.lastSignInAt) : "Never"}</TableCell>
+                <TableCell>
+                  {(s.lastActiveAt ?? s.lastSignInAt)
+                    ? formatDay((s.lastActiveAt ?? s.lastSignInAt)!)
+                    : "Never"}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

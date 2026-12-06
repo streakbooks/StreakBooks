@@ -6,6 +6,7 @@ import {
   parsePromotionListSearch,
   promotionEligibilityInput,
   statusAction,
+  statusActionLabel,
   trimPercent,
 } from "./promotions";
 
@@ -126,5 +127,13 @@ describe("inputs and search", () => {
     expect(parsePromotionListSearch({ status: "suspended" })).toEqual({ status: "suspended" });
     expect(parsePromotionDetailSearch({ tab: "redemptions" })).toEqual({ tab: "redemptions" });
     expect(parsePromotionDetailSearch({ tab: "overview" })).toEqual({});
+  });
+});
+
+describe("statusActionLabel", () => {
+  it("says Resume for a suspended code and Turn on for one that was never on", () => {
+    expect(statusActionLabel({ kind: "resume" }, { status: "suspended" })).toBe("Resume");
+    expect(statusActionLabel({ kind: "resume" }, { status: "inactive" })).toBe("Turn on");
+    expect(statusActionLabel({ kind: "suspend" }, { status: "active" })).toBe("Suspend");
   });
 });

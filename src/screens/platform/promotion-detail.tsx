@@ -34,6 +34,7 @@ import {
   redemptionStatusBadge,
   redemptionStatusLabels,
   statusAction,
+  statusActionLabel,
   type BusinessMatch,
   type Promotion,
   type PromotionTab,
@@ -156,7 +157,7 @@ export function PlatformPromotionDetailScreen({ code, tab }: { code: string; tab
                   setStatusOpen(true);
                 }}
               >
-                {action.kind === "suspend" ? "Suspend" : "Turn on"}
+                {statusActionLabel(action, current)}
               </Button>
             ) : null}
             {current.kind === "percent" || current.kind === "amount" ? (
@@ -308,15 +309,13 @@ export function PlatformPromotionDetailScreen({ code, tab }: { code: string; tab
           onOpenChange={(open) => {
             if (!open) setStatusOpen(false);
           }}
-          title={
-            action.kind === "suspend" ? `Suspend ${current.code}?` : `Turn on ${current.code}?`
-          }
+          title={`${statusActionLabel(action, current)} ${current.code}?`}
           description={
             action.kind === "suspend"
               ? "Checkouts can no longer use the code. Discounts already given, and checkouts already confirmed by the provider, are unchanged."
               : "Customers can use the code at checkout again, subject to its dates, limits and eligibility."
           }
-          confirmLabel={action.kind === "suspend" ? "Suspend" : "Turn on"}
+          confirmLabel={statusActionLabel(action, current)}
           tone={action.kind === "suspend" ? "destructive" : "default"}
           pending={busy}
           onConfirm={confirmStatus}

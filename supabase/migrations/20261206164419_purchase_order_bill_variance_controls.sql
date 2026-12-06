@@ -274,6 +274,8 @@ CREATE TABLE public.purchase_bill_variance_exceptions (
   resolved_at timestamptz,
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+CREATE UNIQUE INDEX purchase_bill_variance_current_line
+  ON public.purchase_bill_variance_exceptions(company_id,bill_line_id) WHERE status<>'superseded';
 CREATE INDEX purchase_bill_variance_exceptions_pending
   ON public.purchase_bill_variance_exceptions(company_id,created_at)
   WHERE status='pending';
@@ -287,7 +289,7 @@ GRANT SELECT ON public.purchase_bill_variance_exceptions TO authenticated;
 
 CREATE OR REPLACE FUNCTION private.validate_purchase_order_bill(_company uuid, _bill uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-  DECLARE b public.purchase_bills; o public.purchase_orders; issues jsonb := '[]'; r record;
+  DECLARE b public.purchase_bills; o public.purchase_orders; issues jsonb := '[]'; line_results jsonb; r record;
         qty numeric; net numeric; tax numeric; expected bigint; tolerance bigint; allowed_qty numeric;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.has_company_permission(_company, 'purchases.view') THEN
@@ -323,22 +325,35 @@ BEGIN
      OR b.total_minor <> b.subtotal_minor + b.tax_minor THEN
     issues := issues || jsonb_build_array('Bill header and line amounts differ.');
   END IF;
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'lineNo',bl.line_no,'description',bl.description,'orderedQuantity',ol.quantity,
+    'receivedQuantity',ol.quantity_received,'billedQuantity',bl.quantity,
+    'orderedNetMinor',pricing.expected_net,'billedNetMinor',bl.net_minor,
+    'status',CASE WHEN decision.passed THEN 'pass' ELSE 'fail' END,
+    'detail',CASE
+      WHEN ex.status='pending' THEN 'Invoice variance is awaiting independent review.'
+      WHEN ex.status='rejected' THEN 'Invoice variance was rejected. Correct the invoice line.'
+      WHEN ex.status='approved' AND decision.passed THEN 'Invoice line variance has a current approved exception.'
+      WHEN decision.passed THEN 'Invoice line is within the configured PO price tolerance.'
+      ELSE 'Invoice line exceeds the configured PO price tolerance.' END
+  ) ORDER BY bl.line_no),'[]'::jsonb) INTO line_results
+  FROM public.purchase_bill_lines bl
+  JOIN public.purchase_order_lines ol ON ol.id=bl.purchase_order_line_id AND ol.company_id=bl.company_id
+  CROSS JOIN LATERAL (SELECT private.expected_po_bill_line_net(b.id,bl.id) AS expected_net OFFSET 0) pricing
+  LEFT JOIN public.purchase_bill_variance_exceptions ex ON ex.company_id=bl.company_id
+    AND ex.bill_line_id=bl.id AND ex.status<>'superseded'
+  CROSS JOIN LATERAL (SELECT CASE
+    WHEN ex.status IN ('pending','rejected') THEN false
+    WHEN ex.status='approved' THEN ex.expected_line_net_minor=pricing.expected_net AND ex.actual_line_net_minor=bl.net_minor
+    ELSE abs(bl.net_minor-pricing.expected_net)<=private.po_price_tolerance_minor(_company,pricing.expected_net)
+  END AS passed) decision
+  WHERE bl.company_id=_company AND bl.bill_id=b.id;
+  IF EXISTS (SELECT FROM jsonb_array_elements(line_results) item WHERE item->>'status'='fail') THEN
+    issues := issues || jsonb_build_array('Invoice line variance requires correction or independent review.');
+  END IF;
   RETURN jsonb_build_object(
     'applicable',true,'status',CASE WHEN jsonb_array_length(issues)=0 THEN 'pass' ELSE 'fail' END,
-    'issues',issues,'lines',coalesce((SELECT jsonb_agg(jsonb_build_object(
-      'lineNo',bl.line_no,'description',bl.description,'orderedQuantity',ol.quantity,
-      'receivedQuantity',ol.quantity_received,'billedQuantity',bl.quantity,
-      'orderedNetMinor',private.expected_po_bill_line_net(b.id,bl.id),'billedNetMinor',bl.net_minor,
-      'status',CASE WHEN abs(bl.net_minor-private.expected_po_bill_line_net(b.id,bl.id)) <= private.po_price_tolerance_minor(_company,private.expected_po_bill_line_net(b.id,bl.id))
-        OR EXISTS(SELECT 1 FROM public.purchase_bill_variance_exceptions ex WHERE ex.company_id=_company AND ex.bill_line_id=bl.id
-          AND ex.status='approved' AND ex.expected_line_net_minor=private.expected_po_bill_line_net(b.id,bl.id) AND ex.actual_line_net_minor=bl.net_minor)
-        THEN 'pass' ELSE 'fail' END,
-      'detail',CASE WHEN abs(bl.net_minor-private.expected_po_bill_line_net(b.id,bl.id)) <= private.po_price_tolerance_minor(_company,private.expected_po_bill_line_net(b.id,bl.id))
-        THEN 'Invoice line is within the configured PO price tolerance.'
-        WHEN EXISTS(SELECT 1 FROM public.purchase_bill_variance_exceptions ex WHERE ex.company_id=_company AND ex.bill_line_id=bl.id
-          AND ex.status='approved' AND ex.expected_line_net_minor=private.expected_po_bill_line_net(b.id,bl.id) AND ex.actual_line_net_minor=bl.net_minor)
-        THEN 'Invoice line variance has a current approved exception.' ELSE 'Invoice line exceeds the configured PO price tolerance.' END
-    ) ORDER BY bl.line_no) FROM public.purchase_bill_lines bl JOIN public.purchase_order_lines ol ON ol.id=bl.purchase_order_line_id AND ol.company_id=bl.company_id WHERE bl.company_id=_company AND bl.bill_id=b.id),'[]'::jsonb),
+    'issues',issues,'lines',line_results,
     'totals',jsonb_build_object('orderedQuantity',(SELECT coalesce(sum(quantity),0) FROM public.purchase_order_lines WHERE company_id=_company AND order_id=o.id),'receivedQuantity',(SELECT coalesce(sum(quantity_received),0) FROM public.purchase_order_lines WHERE company_id=_company AND order_id=o.id),'billedQuantity',(SELECT coalesce(sum(quantity),0) FROM public.purchase_bill_lines WHERE company_id=_company AND bill_id=b.id),'orderedNetMinor',(SELECT coalesce(sum(net_minor),0) FROM public.purchase_order_lines WHERE company_id=_company AND order_id=o.id),'billedNetMinor',b.subtotal_minor)
   );
 END $$;
@@ -394,11 +409,15 @@ BEGIN
   cumulative_expected:=trunc(source.net_minor::numeric*cumulative_qty/source.quantity)::bigint;
   tolerance:=private.po_price_tolerance_minor(_company,expected);
   needs_exception:=abs(new_net-expected)>tolerance OR abs(cumulative_net-cumulative_expected)>private.po_price_tolerance_minor(_company,cumulative_expected);
+  IF new_net=line.net_minor AND NOT needs_exception AND EXISTS (
+    SELECT FROM public.purchase_bill_variance_exceptions WHERE company_id=_company
+      AND bill_line_id=_line AND status IN ('pending','rejected')
+  ) THEN RAISE EXCEPTION 'Correct the invoice amount before clearing the variance'; END IF;
   IF needs_exception AND (_exception_reason IS NULL OR length(btrim(_exception_reason))<8 OR length(btrim(_exception_reason))>1000) THEN
     RAISE EXCEPTION 'A variance reason of 8 to 1000 characters is required for an out-of-policy invoice price';
   END IF;
   UPDATE public.purchase_bill_variance_exceptions SET status='superseded',updated_at=clock_timestamp()
-    WHERE company_id=_company AND purchase_order_line_id=source.id AND status IN ('pending','approved');
+    WHERE company_id=_company AND bill_id=_bill AND bill_line_id=_line AND status<>'superseded';
   INSERT INTO private.po_bill_price_amendment_context(transaction_id,company_id,bill_id,actor_id)
     VALUES (txid_current(),_company,_bill,auth.uid());
   UPDATE public.purchase_bill_lines SET unit_price_minor=_unit_price_minor,discount_minor=_discount_minor,

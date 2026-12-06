@@ -79,6 +79,24 @@ BEGIN
     'UPDATE public.purchase_bill_variance_exceptions SET status=%L WHERE id=%L','approved',exception_id),
     '%permission denied%','authenticated users cannot directly alter exception decisions');
   PERFORM public.po_test_assert(public.validate_purchase_order_bill(c,bill_id)->>'status'='fail','pending exception keeps the PO bill blocked from authorization');
+  RESET ROLE;
+  UPDATE public.organisation_config SET document=document || '{"po_price_tolerance_minor":100,"po_price_tolerance_bps":0}'::jsonb
+    WHERE company_id=c AND category='purchases';
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000003"}',true);
+  result := public.validate_purchase_order_bill(c,bill_id);
+  PERFORM public.po_test_assert(result->>'status'='fail' AND result#>>'{lines,0,status}'='fail',
+    'pending line and bill stay blocked after tolerance increase');
+  PERFORM public.po_test_error(format('SELECT public.authorise_purchase_order_bill_atomic(%L,%L)',c,bill_id),
+    '%matching failed%','pending exception prevents direct posting after policy change');
+  PERFORM set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000001"}',true);
+  SELECT updated_at INTO stamp FROM public.purchase_bills WHERE id=bill_id;
+  PERFORM public.po_test_error(format('SELECT public.update_purchase_order_bill_line_price_atomic(%L,%L,%L,102,1,%L,NULL)',c,bill_id,bill_line_id,stamp),
+    '%Correct the invoice amount%','unchanged amount cannot clear pending decision');
+  RESET ROLE;
+  UPDATE public.organisation_config SET document=document || '{"po_price_tolerance_minor":0,"po_price_tolerance_bps":100}'::jsonb
+    WHERE company_id=c AND category='purchases';
+  SET LOCAL ROLE authenticated;
   PERFORM public.po_test_assert(EXISTS(SELECT 1 FROM public.audit_events WHERE company_id=c AND entity_id=bill_id AND action='purchase_bill_variance_exception_submitted'),'exception submission writes immutable audit history');
 
   PERFORM set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000004"}',true);
@@ -100,6 +118,24 @@ BEGIN
   PERFORM set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000003"}',true);
   PERFORM public.resolve_purchase_bill_variance_exception_atomic(c,exception_id,'reject','Rejected because freight was not authorized in the supplier agreement.');
   PERFORM public.po_test_assert(public.validate_purchase_order_bill(c,bill_id)->>'status'='fail','rejected exception remains blocked pending invoice correction');
+  RESET ROLE;
+  UPDATE public.organisation_config SET document=document || '{"po_price_tolerance_minor":100,"po_price_tolerance_bps":0}'::jsonb
+    WHERE company_id=c AND category='purchases';
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000003"}',true);
+  result := public.validate_purchase_order_bill(c,bill_id);
+  PERFORM public.po_test_assert(result->>'status'='fail' AND result#>>'{lines,0,status}'='fail',
+    'rejected line and bill stay blocked after tolerance increase');
+  PERFORM public.po_test_error(format('SELECT public.authorise_purchase_order_bill_atomic(%L,%L)',c,bill_id),
+    '%matching failed%','rejected exception prevents direct posting after policy change');
+  PERFORM set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000001"}',true);
+  SELECT updated_at INTO stamp FROM public.purchase_bills WHERE id=bill_id;
+  PERFORM public.po_test_error(format('SELECT public.update_purchase_order_bill_line_price_atomic(%L,%L,%L,103,1,%L,NULL)',c,bill_id,bill_line_id,stamp),
+    '%Correct the invoice amount%','unchanged amount cannot clear rejected decision');
+  RESET ROLE;
+  UPDATE public.organisation_config SET document=document || '{"po_price_tolerance_minor":0,"po_price_tolerance_bps":100}'::jsonb
+    WHERE company_id=c AND category='purchases';
+  SET LOCAL ROLE authenticated;
   PERFORM set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000001"}',true);
   SELECT updated_at INTO stamp FROM public.purchase_bills WHERE id=bill_id;
   PERFORM public.update_purchase_order_bill_line_price_atomic(c,bill_id,bill_line_id,100,1,stamp,NULL);

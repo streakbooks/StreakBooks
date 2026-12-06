@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogueFeatureRow } from "./feature-admin";
 import {
+  basePrice,
   featureDelta,
   industryFit,
   parseMajorToMinor,
@@ -205,5 +206,25 @@ describe("yearlyPriceHint", () => {
     expect(yearlyPriceHint(1000, 2900)).toBe("Equal to 2.9 months of the monthly price (76% off).");
     expect(yearlyPriceHint(2900, 29000)).toBe("Equal to 10 months of the monthly price (17% off).");
     expect(yearlyPriceHint(1000, null)).toBeNull();
+  });
+});
+
+describe("basePrice", () => {
+  const price = (currency: string, amountMinor: number) => ({
+    country: null,
+    currency,
+    interval: "month" as const,
+    amountMinor,
+    strategy: "manual",
+    needsReview: false,
+  });
+  const version = (prices: ReturnType<typeof price>[]) =>
+    ({ prices }) as unknown as Parameters<typeof basePrice>[0];
+  it("prefers the USD base row and falls back to a legacy currency", () => {
+    expect(basePrice(version([price("GBP", 900), price("USD", 1200)]), "month")?.currency).toBe(
+      "USD",
+    );
+    expect(basePrice(version([price("GBP", 900)]), "month")?.currency).toBe("GBP");
+    expect(basePrice(version([]), "month")).toBeNull();
   });
 });

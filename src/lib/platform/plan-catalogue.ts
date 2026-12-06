@@ -186,12 +186,17 @@ export function saleStatus(plan: CataloguePlan): PlanSaleStatus {
   return plan.isPublic ? "on_sale" : "hidden";
 }
 
-/** The base (no country) price for an interval, or null. */
+/**
+ * The base (no country) price for an interval, or null. USD is preferred: current plans keep their
+ * base price in USD, while some legacy plans only have GBP or NZD base rows (QA B3), which are shown
+ * in their own currency rather than under a USD heading.
+ */
 export function basePrice(
   version: PlanVersionSummary | null,
   interval: "month" | "year",
 ): PlanPrice | null {
-  return version?.prices.find((p) => p.country === null && p.interval === interval) ?? null;
+  const base = version?.prices.filter((p) => p.country === null && p.interval === interval) ?? [];
+  return base.find((p) => p.currency === "USD") ?? base[0] ?? null;
 }
 
 export function totalSubscribers(plan: CataloguePlan): number {

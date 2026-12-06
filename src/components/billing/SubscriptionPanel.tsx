@@ -1465,7 +1465,9 @@ function PlanCard({
               ? "Setup required"
               : paidSubscription(overview.subscription)
                 ? "Switch plan"
-                : "Subscribe"}
+                : current
+                  ? `Add payment to keep ${plan.name}`
+                  : "Subscribe"}
       </Button>
       <p className="mt-4 text-sm">{plan.summary}</p>
       <ul className="mt-3 space-y-2 text-sm text-muted-foreground">

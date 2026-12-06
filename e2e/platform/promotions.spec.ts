@@ -69,12 +69,12 @@ test("staff suspend and resume a code with a reason", async ({ page }) => {
   await dialog.getByLabel("Reason (recorded in the audit log)").fill("Leaked on a forum");
   await dialog.getByRole("button", { name: "Suspend" }).click();
   await expect(page.getByText(/Suspended .*: Leaked on a forum/)).toBeVisible();
-  await page.getByRole("button", { name: "Turn on" }).click();
+  await page.getByRole("button", { name: "Resume" }).click();
   await page
     .getByRole("alertdialog")
     .getByLabel("Reason (recorded in the audit log)")
     .fill("Rotated");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Turn on" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Resume" }).click();
   await expect(page.getByRole("button", { name: "Suspend" })).toBeVisible();
   await tabs(page).getByRole("link", { name: "History", exact: true }).click();
   await expect(page.getByText("Leaked on a forum")).toBeVisible();

@@ -109,6 +109,15 @@ SELECT pg_temp.ok((public.platform_set_coupon_status('SPRING10', true, 'Review c
 RESET ROLE;
 SELECT pg_temp.ok((pg_temp.eval('d7000000-0000-4000-8000-00000000c00b') ->> 'valid')::boolean,
   'A resumed code works again');
+SELECT pg_temp.ok((SELECT action FROM public.platform_audit WHERE entity_id = 'SPRING10' AND reason = 'Review cleared')
+  = 'coupon.resumed', 'Turning a suspended code back on is recorded as a resume');
+UPDATE public.billing_offers SET is_active = false, suspended_at = NULL WHERE code = 'WELCOME20';
+SET ROLE authenticated;
+SELECT pg_temp.ok((public.platform_set_coupon_status('WELCOME20', true, 'Launch day') ->> 'active')::boolean,
+  'Staff turn on a code that was never on');
+RESET ROLE;
+SELECT pg_temp.ok((SELECT action FROM public.platform_audit WHERE entity_id = 'WELCOME20' AND reason = 'Launch day')
+  = 'coupon.activated', 'A first turn-on is recorded as an activation, not a resume');
 UPDATE public.billing_offers SET is_active = false, starts_on = current_date - 30, ends_on = current_date - 1 WHERE code = 'SPRING10';
 SET ROLE authenticated;
 SELECT pg_temp.err($$SELECT public.platform_set_coupon_status('SPRING10', true, 'Revive')$$, '55000', 'expired',

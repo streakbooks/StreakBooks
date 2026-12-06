@@ -411,6 +411,8 @@ export const purchasesConfigSchema = z
     duplicate_detection: z.boolean().default(true),
     three_way_matching: z.boolean().default(false),
     four_way_matching: z.boolean().default(false),
+    po_price_tolerance_minor: z.number().int().min(0).max(1_000_000_000).default(0),
+    po_price_tolerance_bps: z.number().int().min(0).max(10_000).default(0),
     contractor_1099_tracking: z.boolean().default(false),
     idp_rules_json: z
       .string()

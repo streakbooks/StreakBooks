@@ -675,6 +675,40 @@ export const SETTING_CAPABILITY_REGISTRY: readonly SettingCapability[] = [
     test: "tests/integration/procurement-four-way-matching.sql and purchase-order browser inspection flow",
   },
   {
+    key: "purchases.po_price_tolerance_minor",
+    label: "Purchase invoice amount tolerance",
+    moduleId: "purchases",
+    route: "/settings/purchases/overview",
+    scope: "company",
+    defaultValue: "0 minor units (exact match)",
+    validation:
+      "Shared schema and organisation_config trigger require a bounded non-negative integer",
+    permission: "company.settings.edit to configure; purchases.draft to capture an invoice rate",
+    entitlement: null,
+    persistence: "organisation_config.purchases through the version-checked settings RPC",
+    audit: "settings_change_log records the before/after purchases settings document",
+    consumer:
+      "Purchase-order bill amendments and server-side match validation enforce the amount limit",
+    test: "src/lib/purchases/procurement-profiles.test.ts and tests/integration/purchase-order-bill-variance.sql",
+  },
+  {
+    key: "purchases.po_price_tolerance_bps",
+    label: "Purchase invoice percentage tolerance",
+    moduleId: "purchases",
+    route: "/settings/purchases/overview",
+    scope: "company",
+    defaultValue: "0 basis points (exact match)",
+    validation:
+      "Shared schema and organisation_config trigger require a bounded integer from 0 to 10000",
+    permission: "company.settings.edit to configure; purchases.draft to capture an invoice rate",
+    entitlement: null,
+    persistence: "organisation_config.purchases through the version-checked settings RPC",
+    audit: "settings_change_log records the before/after purchases settings document",
+    consumer:
+      "Purchase-order bill amendments and server-side match validation enforce the percentage limit",
+    test: "src/lib/purchases/procurement-profiles.test.ts and tests/integration/purchase-order-bill-variance.sql",
+  },
+  {
     key: "purchases.idp_rules_json",
     label: "Intelligent document capture rules",
     moduleId: "purchases",

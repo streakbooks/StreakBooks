@@ -140,6 +140,16 @@ const FIELDS: Record<string, SettingsFieldPresentation> = {
     description:
       "Require accepted inspection quantities in addition to order, receipt and bill matching.",
   },
+  "purchases.po_price_tolerance_minor": {
+    label: "Purchase invoice amount tolerance (minor units)",
+    description:
+      "Maximum absolute line variance in the bill currency, such as cents or paise. Zero disables the amount limit; if both limits are set, both must pass.",
+  },
+  "purchases.po_price_tolerance_bps": {
+    label: "Purchase invoice price tolerance (basis points)",
+    description:
+      "Maximum line variance as a percentage of the expected amount (100 basis points = 1%). Zero disables the percentage limit; if both limits are set, both must pass.",
+  },
   "purchases.contractor_1099_tracking": {
     label: "Track contractor 1099 details",
     description: "Enable contractor-tracking preferences for relevant US organisations.",

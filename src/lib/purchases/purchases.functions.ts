@@ -1127,6 +1127,157 @@ export const updatePurchaseOrderBillDetails = createServerFn({ method: "POST" })
     );
   });
 
+/** Capture the supplier's actual unit price without changing the received quantity or PO identity. */
+export const updatePurchaseOrderBillLinePrice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: {
+      companyId: string;
+      billId: string;
+      lineId: string;
+      unitPriceMinor: number;
+      discountMinor: number;
+      expectedUpdatedAt: string;
+      exceptionReason?: string;
+    }) => {
+      if (!Number.isSafeInteger(input.unitPriceMinor) || input.unitPriceMinor < 0)
+        throw new Error("Enter a valid non-negative invoice unit price");
+      if (!Number.isSafeInteger(input.discountMinor) || input.discountMinor < 0)
+        throw new Error("Enter a valid non-negative invoice discount");
+      if (!input.expectedUpdatedAt || !Number.isFinite(Date.parse(input.expectedUpdatedAt)))
+        throw new Error("Reload the bill before saving");
+      return {
+        companyId: assertUuid(input.companyId),
+        billId: assertUuid(input.billId, "bill"),
+        lineId: assertUuid(input.lineId, "bill line"),
+        unitPriceMinor: input.unitPriceMinor,
+        discountMinor: input.discountMinor,
+        expectedUpdatedAt: input.expectedUpdatedAt,
+        exceptionReason: input.exceptionReason?.trim() || null,
+      };
+    },
+  )
+  .handler(async ({ data, context }) => {
+    await assertCompanyPermission(context.supabase, data.companyId, "purchases.draft");
+    return workflowRpc<{
+      billId: string;
+      lineId: string;
+      updatedAt: string;
+      netMinor: number;
+      taxMinor: number;
+      subtotalMinor: number;
+      taxTotalMinor: number;
+      exceptionId: string | null;
+      exceptionStatus: "pending" | null;
+    }>(context.supabase, "update_purchase_order_bill_line_price_atomic", {
+      _company: data.companyId,
+      _bill: data.billId,
+      _line: data.lineId,
+      _unit_price_minor: data.unitPriceMinor,
+      _discount_minor: data.discountMinor,
+      _expected_updated_at: data.expectedUpdatedAt,
+      _exception_reason: data.exceptionReason,
+    });
+  });
+
+export type BillVarianceException = {
+  id: string;
+  bill_id: string;
+  bill_line_id: string;
+  purchase_order_line_id: string;
+  currency_code: string;
+  expected_line_net_minor: number;
+  actual_line_net_minor: number;
+  expected_cumulative_net_minor: number;
+  actual_cumulative_net_minor: number;
+  tolerance_minor: number;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "superseded";
+  resolution_note: string | null;
+  created_by: string;
+  resolved_by: string | null;
+  created_at: string;
+  resolved_at: string | null;
+};
+
+export const listBillVarianceExceptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { companyId: string; billId: string }) => ({
+    companyId: assertUuid(input.companyId),
+    billId: assertUuid(input.billId, "bill"),
+  }))
+  .handler(async ({ data, context }) => {
+    await assertCompanyPermission(context.supabase, data.companyId, "purchases.view");
+    const { data: exceptions, error } = await context.supabase
+      .from("purchase_bill_variance_exceptions" as never)
+      .select(
+        "id, bill_id, bill_line_id, purchase_order_line_id, currency_code, expected_line_net_minor, actual_line_net_minor, expected_cumulative_net_minor, actual_cumulative_net_minor, tolerance_minor, reason, status, resolution_note, created_by, resolved_by, created_at, resolved_at" as never,
+      )
+      .eq("company_id" as never, data.companyId as never)
+      .eq("bill_id" as never, data.billId as never)
+      .order("created_at" as never, { ascending: false });
+    if (error) throw new Error(error.message);
+    return (exceptions ?? []) as unknown as BillVarianceException[];
+  });
+
+export const listPendingBillVarianceExceptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { companyId: string; offset?: number }) => {
+    const offset = input.offset ?? 0;
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000)
+      throw new Error("Invalid variance inbox page");
+    return { companyId: assertUuid(input.companyId), offset };
+  })
+  .handler(async ({ data, context }) => {
+    await assertCompanyPermission(context.supabase, data.companyId, "purchases.view");
+    const { data: exceptions, error } = await context.supabase
+      .from("purchase_bill_variance_exceptions" as never)
+      .select(
+        "id, bill_id, bill_line_id, purchase_order_line_id, currency_code, expected_line_net_minor, actual_line_net_minor, expected_cumulative_net_minor, actual_cumulative_net_minor, tolerance_minor, reason, status, resolution_note, created_by, resolved_by, created_at, resolved_at" as never,
+      )
+      .eq("company_id" as never, data.companyId as never)
+      .eq("status" as never, "pending" as never)
+      .order("created_at" as never, { ascending: true })
+      .range(data.offset as never, (data.offset + 100) as never);
+    if (error) throw new Error(error.message);
+    const rows = (exceptions ?? []) as unknown as BillVarianceException[];
+    return { exceptions: rows.slice(0, 100), hasMore: rows.length > 100 };
+  });
+
+export const resolveBillVarianceException = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: {
+      companyId: string;
+      exceptionId: string;
+      decision: "approve" | "reject";
+      resolutionNote: string;
+    }) => {
+      const resolutionNote = input.resolutionNote.trim();
+      if (resolutionNote.length < 8 || resolutionNote.length > 1000)
+        throw new Error("Enter a resolution note between 8 and 1000 characters");
+      return {
+        companyId: assertUuid(input.companyId),
+        exceptionId: assertUuid(input.exceptionId, "exception"),
+        decision: input.decision,
+        resolutionNote,
+      };
+    },
+  )
+  .handler(async ({ data, context }) => {
+    await assertCompanyPermission(context.supabase, data.companyId, "purchases.authorise");
+    return workflowRpc<{ id: string; billId: string; status: string; resolvedAt: string }>(
+      context.supabase,
+      "resolve_purchase_bill_variance_exception_atomic",
+      {
+        _company: data.companyId,
+        _exception: data.exceptionId,
+        _decision: data.decision,
+        _resolution_note: data.resolutionNote,
+      },
+    );
+  });
+
 export const getBill = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((input: { companyId: string; billId: string }) => ({

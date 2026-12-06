@@ -87,3 +87,30 @@ test("viewer has no mutation controls and mobile layout contains horizontal tabl
   );
   await page.screenshot({ path: "work/po-mobile.png", fullPage: true });
 });
+
+test("command palette follows keyboard navigation and hides unauthorised create actions", async ({
+  page,
+}) => {
+  await page.goto("/?role=maker");
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog");
+  await expect(palette).toBeVisible();
+  await palette.getByRole("combobox").fill("purchase bill");
+  const billAction = palette.getByRole("option", { name: /New Bill/ });
+  await expect(billAction).toBeVisible();
+  for (let index = 0; index < 12; index++) {
+    if ((await billAction.getAttribute("aria-selected")) === "true") break;
+    await page.keyboard.press("ArrowDown");
+  }
+  await expect(billAction).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => page.evaluate(() => document.body.dataset.destination))
+    .toContain("/purchases/bills/new");
+
+  await page.goto("/?role=viewer");
+  await page.keyboard.press("Control+k");
+  const viewerPalette = page.getByRole("dialog");
+  await viewerPalette.getByRole("combobox").fill("purchase bill");
+  await expect(viewerPalette.getByRole("option", { name: /New Bill/ })).toHaveCount(0);
+});

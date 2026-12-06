@@ -171,6 +171,26 @@ describe("Settings capability coverage registry", () => {
       audit: expect.stringContaining("purchase-order events"),
     });
     expect(
+      SETTING_CAPABILITY_REGISTRY.find(
+        (setting) => setting.key === "purchases.po_price_tolerance_minor",
+      ),
+    ).toMatchObject({
+      moduleId: "purchases",
+      permission: expect.stringContaining("company.settings.edit"),
+      persistence: expect.stringContaining("organisation_config.purchases"),
+      audit: expect.stringContaining("settings_change_log"),
+      consumer: expect.stringContaining("server-side"),
+    });
+    expect(
+      SETTING_CAPABILITY_REGISTRY.find(
+        (setting) => setting.key === "purchases.po_price_tolerance_bps",
+      ),
+    ).toMatchObject({
+      moduleId: "purchases",
+      permission: expect.stringContaining("company.settings.edit"),
+      persistence: expect.stringContaining("organisation_config.purchases"),
+    });
+    expect(
       SETTING_CAPABILITY_REGISTRY.find((setting) => setting.key === "purchases.three_way_matching"),
     ).toMatchObject({
       moduleId: "purchases",

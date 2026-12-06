@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Search, SlidersHorizontal } from "lucide-react";
 import { useActiveCompany } from "@/hooks/use-active-company";
+import { useCan } from "@/hooks/use-can";
 import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
 import { useFormat } from "@/hooks/use-format";
 import {
@@ -13,6 +14,7 @@ import {
 } from "@/lib/search/global-search.functions";
 import {
   buildPaletteActions,
+  filterPalettePermissions,
   filterPaletteActions,
   type PaletteAction,
 } from "@/lib/search/palette-items";
@@ -46,6 +48,7 @@ const ENTITY_LABEL: Record<GlobalSearchHit["entity"], string> = {
  */
 export function GlobalSearch({ className }: { className?: string }) {
   const { company } = useActiveCompany();
+  const { can } = useCan();
   const fmt = useFormat();
   const companyId = company?.id;
   const navigate = useNavigate();
@@ -103,7 +106,7 @@ export function GlobalSearch({ className }: { className?: string }) {
     enabled: Boolean(companyId),
   });
 
-  const allActions = useMemo(() => buildPaletteActions(), []);
+  const allActions = useMemo(() => filterPalettePermissions(buildPaletteActions(), can), [can]);
   const actions = useMemo(() => {
     if (category !== "all" || q.trim() === "") return [];
     const requisitionsEnabled = purchasesConfig.data?.document["requisitions_enabled"] === true;

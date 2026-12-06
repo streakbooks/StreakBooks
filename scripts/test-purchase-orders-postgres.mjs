@@ -324,6 +324,8 @@ try {
   console.log(sql(read("tests/integration/procurement-four-way-matching.sql")).trim());
   migration("_supplier_order_confirmations.sql");
   console.log(sql(read("tests/integration/purchase-order-supplier-confirmations.sql")).trim());
+  migration("_purchase_order_bill_variance_controls.sql");
+  console.log(sql(read("tests/integration/purchase-order-bill-variance.sql")).trim());
   const confirmationRace = read("tests/integration/purchase-orders-supplier-confirmation-race.sql");
   const runConfirmationRace = () =>
     useDocker
@@ -348,6 +350,13 @@ try {
   sql(`DO $$ BEGIN
     PERFORM public.po_test_assert(to_regprocedure('public.record_purchase_order_supplier_confirmation(uuid,uuid,uuid,date,text,jsonb)') IS NULL,'supplier confirmation rollback removes public RPC');
     PERFORM public.po_test_assert(to_regprocedure('private.record_purchase_order_supplier_confirmation(uuid,uuid,uuid,date,text,jsonb)') IS NULL,'supplier confirmation rollback removes privileged implementation');
+  END $$;`);
+  sql(read("supabase/rollback/20261206164419_purchase_order_bill_variance_controls.sql"));
+  sql(`DO $$ BEGIN
+    PERFORM public.po_test_assert(to_regprocedure('public.update_purchase_order_bill_line_price_atomic(uuid,uuid,uuid,bigint,bigint,timestamptz,text)') IS NULL,'bill price amendment rollback removes public RPC');
+    PERFORM public.po_test_assert(to_regclass('public.purchase_bill_variance_exceptions') IS NULL,'variance exception rollback removes its table');
+    PERFORM public.po_test_assert(position('Purchase-order bill lines are fixed' in pg_get_functiondef('private.guard_po_bill_line()'::regprocedure))>0,'bill price amendment rollback restores exact source-line guard');
+    PERFORM public.po_test_assert(position('Cumulative billed quantities or amounts exceed received order allocation.' in pg_get_functiondef('private.validate_purchase_order_bill(uuid,uuid)'::regprocedure))>0,'bill price amendment rollback restores exact match validator');
   END $$;`);
   sql(read("supabase/rollback/20261205025556_procurement_four_way_matching.sql"));
   sql(`DO $$ DECLARE converter text := pg_get_functiondef('private.convert_purchase_order_atomic(uuid,uuid)'::regprocedure); activity text := pg_get_functiondef('public.get_purchase_order_activity(uuid,uuid)'::regprocedure); BEGIN

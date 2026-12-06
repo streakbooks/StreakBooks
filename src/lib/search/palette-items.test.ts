@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   buildPaletteActions,
   filterPaletteActions,
+  filterPalettePermissions,
   suggestedPaletteActions,
 } from "./palette-items";
+import { CREATE_ACTIONS } from "@/lib/create-new/registry";
+import { createNavTarget } from "@/lib/create-new/menu";
 import { sanitiseSearchTerm } from "./sanitise";
 
 describe("command palette (U-07)", () => {
@@ -20,8 +23,7 @@ describe("command palette (U-07)", () => {
 
   it("keeps Create destinations aligned with createNavTarget intents", () => {
     const claim = actions.find((a) => a.id === "new-expense-claim");
-    expect(claim?.href).toBe("/expense-management/my-expenses");
-    expect(claim?.search).toEqual({ create: "true" });
+    expect(claim?.href).toBe("/expense-management/my-expenses/new");
     const salesReceipt = actions.find((a) => a.id === "new-sales-receipt");
     expect(salesReceipt?.href).toBe("/banking/money-documents/new");
     expect(salesReceipt?.search).toEqual({ kind: "sales_receipt" });
@@ -31,11 +33,36 @@ describe("command palette (U-07)", () => {
     expect(actions.some((a) => a.id === "new-bank-transfer")).toBe(true);
     const salesOrder = actions.find((a) => a.id === "new-sales-order");
     expect(salesOrder?.href).toBe("/sales/orders/new");
-    expect(actions.find((a) => a.id === "new-product")?.search).toEqual({ create: "true" });
+    expect(actions.find((a) => a.id === "new-product")?.href).toBe("/products-services/new");
     expect(actions.find((a) => a.id === "new-customer")?.search).toEqual({ kind: "customer" });
     expect(actions.find((a) => a.id === "new-recurring-invoice")?.href).toBe(
       "/sales/recurring/new",
     );
+  });
+
+  it("derives runnable Create destinations from the canonical registry", () => {
+    for (const action of CREATE_ACTIONS.filter((item) => item.availability === "ready")) {
+      const target = createNavTarget(action);
+      if (target.kind !== "route") continue;
+      const id =
+        action.id === "reimbursement"
+          ? "new-expense-claim"
+          : `new-${action.id.replaceAll("_", "-")}`;
+      expect(actions.find((item) => item.id === id)).toMatchObject({
+        group: "Create",
+        href: target.to,
+        permission: action.permission,
+      });
+    }
+  });
+
+  it("hides command actions without the user's permission", () => {
+    const visible = filterPalettePermissions(actions, (permission) =>
+      ["purchases.view", "reports.view"].includes(permission),
+    );
+    expect(visible.some((item) => item.id === "new-bill")).toBe(false);
+    expect(visible.some((item) => item.href === "/purchases/orders")).toBe(true);
+    expect(visible.some((item) => item.id === "report-profit-and-loss")).toBe(true);
   });
   it("matches every word against label and keywords", () => {
     expect(filterPaletteActions(actions, "new bill").map((a) => a.id)).toContain("new-bill");

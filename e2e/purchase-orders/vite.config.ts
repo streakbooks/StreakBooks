@@ -16,6 +16,7 @@ export default defineConfig({
       { find: "@/hooks/use-can", replacement: file("context.ts") },
       { find: "@/hooks/use-active-company", replacement: file("context.ts") },
       { find: "@/lib/settings/settings-centre.functions", replacement: file("settings.ts") },
+      { find: "@/lib/search/global-search.functions", replacement: file("global-search.ts") },
       { find: "@/lib/auth-helpers", replacement: file("context.ts") },
       ...[
         "@/components/documents/DocumentActions",

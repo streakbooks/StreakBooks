@@ -30,6 +30,10 @@ import {
   getPurchaseOrder,
   listPurchaseOrders,
   updatePurchaseOrderBillDetails,
+  updatePurchaseOrderBillLinePrice,
+  resolveBillVarianceException,
+  listBillVarianceExceptions,
+  listPendingBillVarianceExceptions,
   deleteDraftBill,
   submitBillForApproval,
   rejectBillApproval,
@@ -59,7 +63,18 @@ const input = {
   ],
 };
 const rpc = vi.fn();
-const q = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn(), update: vi.fn(), is: vi.fn() };
+let queryResult: { data: unknown; error: null | { message: string } } = { data: [], error: null };
+const q = {
+  select: vi.fn(),
+  eq: vi.fn(),
+  maybeSingle: vi.fn(),
+  update: vi.fn(),
+  is: vi.fn(),
+  order: vi.fn(),
+  limit: vi.fn(),
+  range: vi.fn(),
+  then: (resolve: (value: unknown) => unknown) => Promise.resolve(queryResult).then(resolve),
+};
 const from = vi.fn(() => q);
 const run = (fn: unknown, data: unknown) =>
   (fn as (args: unknown) => Promise<unknown>)({
@@ -73,6 +88,10 @@ beforeEach(() => {
   q.eq.mockReturnValue(q);
   q.update.mockReturnValue(q);
   q.is.mockReturnValue(q);
+  q.order.mockReturnValue(q);
+  q.limit.mockReturnValue(q);
+  q.range.mockReturnValue(q);
+  queryResult = { data: [], error: null };
   q.maybeSingle.mockResolvedValue({ data: { id: orderId }, error: null });
   rpc.mockResolvedValue({
     data: { id: orderId, orderNumber: "PO-1", version: 1, billId: orderId },
@@ -155,6 +174,100 @@ describe("purchase-order bill controls", () => {
     });
     expect(from).not.toHaveBeenCalled();
     expect(rpc.mock.calls[0]![1]._payload).not.toHaveProperty("lines");
+  });
+  it("captures an invoice line price through the atomic variance endpoint", async () => {
+    await run(updatePurchaseOrderBillLinePrice, {
+      companyId,
+      billId: orderId,
+      lineId: requestId,
+      unitPriceMinor: 1045,
+      discountMinor: 0,
+      expectedUpdatedAt: "2026-11-18T01:00:00Z",
+      exceptionReason: "supplier price differs",
+    });
+    expect(rpc).toHaveBeenCalledWith("update_purchase_order_bill_line_price_atomic", {
+      _company: companyId,
+      _bill: orderId,
+      _line: requestId,
+      _unit_price_minor: 1045,
+      _discount_minor: 0,
+      _expected_updated_at: "2026-11-18T01:00:00Z",
+      _exception_reason: "supplier price differs",
+    });
+  });
+  it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 1])(
+    "rejects invalid invoice unit-price minor units (%s)",
+    async (unitPriceMinor) => {
+      await expect(
+        run(updatePurchaseOrderBillLinePrice, {
+          companyId,
+          billId: orderId,
+          lineId: requestId,
+          unitPriceMinor,
+          discountMinor: 0,
+          expectedUpdatedAt: "2026-11-18T01:00:00Z",
+        }),
+      ).rejects.toThrow("unit price");
+      expect(rpc).not.toHaveBeenCalled();
+    },
+  );
+  it("resolves variance exceptions through the authorized atomic RPC", async () => {
+    await run(resolveBillVarianceException, {
+      companyId,
+      exceptionId: requestId,
+      decision: "approve",
+      resolutionNote: "Reviewed the supplier quotation and approved within delegated authority.",
+    });
+    expect(assertCompanyPermission).toHaveBeenCalledWith(
+      expect.anything(),
+      companyId,
+      "purchases.authorise",
+    );
+    expect(rpc).toHaveBeenCalledWith("resolve_purchase_bill_variance_exception_atomic", {
+      _company: companyId,
+      _exception: requestId,
+      _decision: "approve",
+      _resolution_note: "Reviewed the supplier quotation and approved within delegated authority.",
+    });
+    await expect(
+      run(resolveBillVarianceException, {
+        companyId,
+        exceptionId: requestId,
+        decision: "approve",
+        resolutionNote: "no",
+      }),
+    ).rejects.toThrow("resolution note");
+  });
+  it("lists variance history through the tenant-filtered RLS table query", async () => {
+    const exception = { id: requestId, status: "pending" };
+    queryResult = { data: [exception], error: null };
+    await expect(run(listBillVarianceExceptions, { companyId, billId: orderId })).resolves.toEqual([
+      exception,
+    ]);
+    expect(from).toHaveBeenCalledWith("purchase_bill_variance_exceptions");
+    expect(q.eq).toHaveBeenCalledWith("company_id", companyId);
+    expect(q.eq).toHaveBeenCalledWith("bill_id", orderId);
+    expect(q.order).toHaveBeenCalledWith("created_at", { ascending: false });
+  });
+  it("loads a bounded cross-bill pending variance inbox", async () => {
+    queryResult = {
+      data: Array.from({ length: 101 }, (_, index) => ({ id: `${requestId}-${index}` })),
+      error: null,
+    };
+    const result = (await run(listPendingBillVarianceExceptions, { companyId, offset: 100 })) as {
+      exceptions: Array<{ id: string }>;
+      hasMore: boolean;
+    };
+    expect(result.exceptions).toHaveLength(100);
+    expect(result.hasMore).toBe(true);
+    expect(from).toHaveBeenCalledWith("purchase_bill_variance_exceptions");
+    expect(q.eq).toHaveBeenCalledWith("company_id", companyId);
+    expect(q.eq).toHaveBeenCalledWith("status", "pending");
+    expect(q.order).toHaveBeenCalledWith("created_at", { ascending: true });
+    expect(q.range).toHaveBeenCalledWith(100, 200);
+    await expect(run(listPendingBillVarianceExceptions, { companyId, offset: -1 })).rejects.toThrow(
+      "page",
+    );
   });
   it("denies header updates before database access", async () => {
     vi.mocked(assertCompanyPermission).mockRejectedValueOnce(new Error("Denied"));

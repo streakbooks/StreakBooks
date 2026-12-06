@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PurchaseOrderDetailScreen } from "../../src/screens/purchases/orders.detail";
+import { GlobalSearch } from "../../src/components/layout/GlobalSearch";
 import { Toaster } from "../../src/components/ui/sonner";
 import "../../src/styles.css";
 const client = new QueryClient({
@@ -8,6 +9,9 @@ const client = new QueryClient({
 });
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
+    <header className="flex justify-end p-2">
+      <GlobalSearch />
+    </header>
     <main className="p-4">
       <PurchaseOrderDetailScreen companyId="company" orderId="order" />
     </main>

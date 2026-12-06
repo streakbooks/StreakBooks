@@ -67,6 +67,8 @@ export function buildNavigationShortcuts<P extends string>(
 export function canUseNavigationShortcut<P extends string>(
   action: NavigationShortcut<P>,
   can: (permission: P) => boolean,
+  requisitionsEnabled = false,
 ): boolean {
+  if (action.path === "/purchases/requisitions" && !requisitionsEnabled) return false;
   return action.permissionSets.some((permissions) => permissions.every(can));
 }

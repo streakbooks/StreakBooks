@@ -74,3 +74,11 @@ describe("navigation shortcut catalog", () => {
     ).toThrow();
   });
 });
+
+it("requires both procurement configuration and purchase access for requisitions", () => {
+  const action = NAVIGATION_SHORTCUTS.find((item) => item.path === "/purchases/requisitions")!;
+  expect(canUseNavigationShortcut(action, () => true)).toBe(false);
+  expect(canUseNavigationShortcut(action, () => true, false)).toBe(false);
+  expect(canUseNavigationShortcut(action, (p) => p !== "purchases.view", true)).toBe(false);
+  expect(canUseNavigationShortcut(action, () => true, true)).toBe(true);
+});

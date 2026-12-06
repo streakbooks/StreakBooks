@@ -7,7 +7,11 @@ import { canUseNavigationShortcut } from "@/lib/shortcuts/navigation-catalog";
 import { effectiveBindings } from "@/lib/shortcuts/keybindings";
 import { registerShortcut } from "@/lib/shortcuts/dispatcher";
 
-export function useNavigationShortcuts(userId: string, enabled: boolean) {
+export function useNavigationShortcuts(
+  userId: string,
+  enabled: boolean,
+  requisitionsEnabled: boolean,
+) {
   const query = useShortcutPreferences(userId);
   const { can, ready } = useCan();
   const navigate = useNavigate();
@@ -15,12 +19,13 @@ export function useNavigationShortcuts(userId: string, enabled: boolean) {
     if (!enabled || !ready || !query.isSuccess) return;
     const cleanups = NAVIGATION_SHORTCUTS.flatMap((action) => {
       const bindings = effectiveBindings(query.data, action.id);
-      if (!bindings.length || !canUseNavigationShortcut(action, can)) return [];
+      if (!bindings.length || !canUseNavigationShortcut(action, can, requisitionsEnabled))
+        return [];
       return [
         registerShortcut({
           id: action.id,
           bindings,
-          available: () => canUseNavigationShortcut(action, can),
+          available: () => canUseNavigationShortcut(action, can, requisitionsEnabled),
           execute: () => {
             void navigate({ to: action.path as never });
           },
@@ -28,5 +33,5 @@ export function useNavigationShortcuts(userId: string, enabled: boolean) {
       ];
     });
     return () => cleanups.forEach((cleanup) => cleanup());
-  }, [enabled, ready, can, navigate, query.isSuccess, query.data]);
+  }, [enabled, requisitionsEnabled, ready, can, navigate, query.isSuccess, query.data]);
 }

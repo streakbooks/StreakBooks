@@ -1584,6 +1584,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
   useNavigationShortcuts(
     user.id,
     Boolean(company?.id) && !transactionMode && !settingsPanel && !isPending,
+    usePurchaseRequisitionsEnabled(can("purchases.view")),
   );
 
   const isDemo = Boolean(company?.is_demo);

@@ -110,6 +110,47 @@ export const receivePurchaseOrder = async ({
   });
   return { id: state.id, status: state.status, receiptId: "receipt", updated: 1 };
 };
+export const recordPurchaseOrderSupplierConfirmation = async ({
+  data,
+}: {
+  data: {
+    acknowledgedOn: string;
+    supplierReference: string;
+    lines: Array<{ lineId: string; confirmedQuantity: number; deliveryDate: string | null }>;
+  };
+}) => {
+  state.acknowledged_on = data.acknowledgedOn;
+  state.supplier_reference = data.supplierReference || state.supplier_reference;
+  state.expected_delivery_date =
+    data.lines
+      .map((line) => line.deliveryDate)
+      .filter((date): date is string => Boolean(date))
+      .sort()
+      .at(-1) ?? state.expected_delivery_date;
+  state.version++;
+  activity.history.unshift({
+    id: crypto.randomUUID(),
+    action: "supplier_confirmation",
+    actor_user_id: "maker",
+    details: {
+      acknowledged_on: data.acknowledgedOn,
+      supplier_reference: data.supplierReference,
+      lines: data.lines.map((line) => ({
+        lineId: line.lineId,
+        confirmedQuantity: line.confirmedQuantity,
+        deliveryDate: line.deliveryDate,
+      })),
+    },
+    created_at: new Date().toISOString(),
+  });
+  return {
+    id: state.id,
+    orderId: state.id,
+    status: state.status,
+    version: state.version,
+    replayed: false,
+  };
+};
 export const reversePurchaseReceipt = async () => {
   state.purchase_order_lines[0].quantity_received = 0;
   activity.receipts[0].reversed_at = new Date().toISOString();

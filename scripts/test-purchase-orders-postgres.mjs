@@ -326,6 +326,8 @@ try {
   console.log(sql(read("tests/integration/purchase-order-supplier-confirmations.sql")).trim());
   migration("_purchase_order_bill_variance_controls.sql");
   console.log(sql(read("tests/integration/purchase-order-bill-variance.sql")).trim());
+  migration("_purchase_receiving_queues.sql");
+  console.log(sql(read("tests/integration/purchase-receiving-queues.sql")).trim());
   const confirmationRace = read("tests/integration/purchase-orders-supplier-confirmation-race.sql");
   const runConfirmationRace = () =>
     useDocker
@@ -346,6 +348,7 @@ try {
     sql(read("tests/integration/purchase-orders-supplier-confirmation-race-check.sql")).trim(),
   );
   console.log(sql(read("tests/integration/purchase-orders-reset.sql")).trim());
+  sql(read("supabase/rollback/20261207000500_purchase_receiving_queues.sql"));
   sql(read("supabase/rollback/20261206161044_supplier_order_confirmations.sql"));
   sql(`DO $$ BEGIN
     PERFORM public.po_test_assert(to_regprocedure('public.record_purchase_order_supplier_confirmation(uuid,uuid,uuid,date,text,jsonb)') IS NULL,'supplier confirmation rollback removes public RPC');

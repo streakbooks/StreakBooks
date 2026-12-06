@@ -1,6 +1,9 @@
 /* eslint-disable react-refresh/only-export-components -- Screen fixture emulates the router's mixed exports. */
 import { forwardRef, type AnchorHTMLAttributes } from "react";
 import { role } from "./context";
+export const createFileRoute =
+  (_path: string) =>
+  <T,>(options: T) => ({ options });
 type Props = AnchorHTMLAttributes<HTMLAnchorElement> & {
   to: string;
   params?: Record<string, string>;

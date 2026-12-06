@@ -45,6 +45,8 @@ type OrderRow = {
   expected_delivery_date?: string | null;
   acknowledged_on?: string | null;
   billable_quantity?: number;
+  outstanding_lines?: number;
+  inspection_lines?: number;
 };
 
 export const Route = createFileRoute("/_authenticated/purchases/orders/")({
@@ -99,9 +101,11 @@ function OrdersList() {
           title="No purchase orders"
           description="Create a PO for a supplier."
           action={
-            <Button size="sm" asChild>
-              <Link to="/purchases/orders/new">New order</Link>
-            </Button>
+            can("purchases.draft") ? (
+              <Button size="sm" asChild>
+                <Link to="/purchases/orders/new">New order</Link>
+              </Button>
+            ) : undefined
           }
         />
       ) : (
@@ -125,6 +129,11 @@ function OrdersList() {
                   ["pending", "Awaiting approval"],
                   ["approved", "Approved drafts"],
                   ["rejected", "Rejected drafts"],
+                  ["outstanding", "Outstanding deliveries"],
+                  ...(query.data.inspectionEnabled || status === "inspection"
+                    ? [["inspection", "Awaiting inspection"]]
+                    : []),
+                  ["billable", "Ready to bill"],
                   ["late", "Late deliveries"],
                   ["sent", "Sent"],
                   ["partially_received", "Partially received"],
@@ -160,6 +169,8 @@ function OrdersList() {
                 "Approval",
                 "Expected delivery",
                 "Acknowledged",
+                "Outstanding lines",
+                "Lines awaiting inspection",
                 "Currency",
                 "Total",
               ],
@@ -172,6 +183,8 @@ function OrdersList() {
                 r.approval_state ?? "",
                 r.expected_delivery_date ?? "",
                 r.acknowledged_on ?? "",
+                String(r.outstanding_lines ?? ""),
+                String(r.inspection_lines ?? ""),
                 r.currency_code,
                 fromMinorUnits(BigInt(r.total_minor), r.currency_code),
               ]),
@@ -262,11 +275,24 @@ function OrdersList() {
                           ? fmt.date(o.expected_delivery_date)
                           : "Not scheduled"}
                       </span>
-                      <p className="text-xs text-muted-foreground">
-                        {o.acknowledged_on
-                          ? `Acknowledged ${fmt.date(o.acknowledged_on)}`
-                          : "Awaiting acknowledgement"}
-                      </p>
+                      {Number(o.outstanding_lines) > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          {o.outstanding_lines} outstanding{" "}
+                          {o.outstanding_lines === 1 ? "line" : "lines"}
+                        </p>
+                      )}
+                      {Number(o.inspection_lines) > 0 && (
+                        <p className="text-xs font-medium">
+                          {o.inspection_lines} awaiting inspection
+                        </p>
+                      )}
+                      {(o.acknowledged_on || Number(o.outstanding_lines) > 0) && (
+                        <p className="text-xs text-muted-foreground">
+                          {o.acknowledged_on
+                            ? `Acknowledged ${fmt.date(o.acknowledged_on)}`
+                            : "Awaiting acknowledgement"}
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell>{o.currency_code}</TableCell>
                     <TableCell className="money">

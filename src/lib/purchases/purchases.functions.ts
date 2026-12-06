@@ -4330,8 +4330,11 @@ export const listPurchaseOrders = createServerFn({ method: "GET" })
         expected_delivery_date: string | null;
         acknowledged_on: string | null;
         billable_quantity: number;
+        outstanding_lines: number;
+        inspection_lines: number;
         contacts: { name: string } | null;
       }>;
+      inspectionEnabled: boolean;
       total: number;
       page: number;
       pageSize: number;

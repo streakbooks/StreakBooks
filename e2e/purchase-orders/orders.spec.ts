@@ -136,3 +136,21 @@ test("purchase request commands follow company configuration and draft permissio
     );
   }
 });
+test("receiving queues respect inspection settings and open the source order", async ({ page }) => {
+  await page.goto("/?list=1&fourway=on&role=reader");
+  await expect(page.getByText("1 outstanding line")).toBeVisible();
+  await expect(page.getByText("1 awaiting inspection")).toBeVisible();
+  await page.getByRole("combobox", { name: "Order status" }).click();
+  await page.getByRole("option", { name: "Awaiting inspection" }).click();
+  await expect(page.getByRole("link", { name: "PO-Queue" })).toHaveAttribute(
+    "href",
+    "/purchases/orders/order",
+  );
+  await page.getByRole("combobox", { name: "Order status" }).click();
+  await page.getByRole("option", { name: "Ready to bill" }).click();
+  await expect(page.getByText("No orders match these filters.")).toBeVisible();
+  await page.goto("/?list=1&role=reader");
+  await page.getByRole("combobox", { name: "Order status" }).click();
+  await expect(page.getByRole("option", { name: "Outstanding deliveries" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Awaiting inspection" })).toHaveCount(0);
+});

@@ -203,3 +203,24 @@ export const savePurchaseOrder = async () => ({
   orderNumber: "PO-0043",
   version: 1,
 });
+export const listPurchaseOrders = async ({ data }: { data: { status: string } }) => {
+  const inspectionEnabled = location.search.includes("fourway=on");
+  const rows =
+    data.status === "billable" && inspectionEnabled
+      ? []
+      : [
+          {
+            id: "order",
+            order_number: "PO-Queue",
+            currency_code: "GBP",
+            order_date: "2026-11-18",
+            status: "partially_received",
+            total_minor: 100,
+            contacts: { name: "Queue supplier" },
+            outstanding_lines: 1,
+            inspection_lines: inspectionEnabled ? 1 : 0,
+            billable_quantity: inspectionEnabled ? 0 : 1,
+          },
+        ];
+  return { rows, total: rows.length, page: 1, pageSize: 25, inspectionEnabled };
+};

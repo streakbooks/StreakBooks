@@ -121,6 +121,7 @@ export function IdpRulesEditor({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      {/* lookup-fixed-enum: IDP rule condition fields are a small fixed schema list. */}
                       {FIELDS.map((field) => (
                         <SelectItem key={field.value} value={field.value}>
                           {field.label}
@@ -150,6 +151,7 @@ export function IdpRulesEditor({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      {/* lookup-fixed-enum: IDP rule operators are a small fixed schema list. */}
                       {OPERATORS.map((operator) => (
                         <SelectItem key={operator.value} value={operator.value}>
                           {operator.label}
@@ -204,6 +206,7 @@ export function IdpRulesEditor({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      {/* lookup-fixed-enum: IDP rule actions are a small fixed schema list. */}
                       {ACTIONS.map((action) => (
                         <SelectItem key={action.value} value={action.value}>
                           {action.label}

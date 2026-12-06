@@ -42,6 +42,7 @@ import { WorkspaceInsights } from "@/components/workspace/WorkspaceInsights";
 import { StatusBadge } from "@/components/common/stat-card";
 import { TableCard } from "@/components/common/table-card";
 import { DocumentActions } from "@/components/documents/DocumentActions";
+import { RecordLookupSelect } from "@/components/lookup/RecordLookupSelect";
 import { DocumentRecordPanel } from "@/components/documents/DocumentRecordPanel";
 import { RecordDiscussButton } from "@/components/messaging/RecordDiscussButton";
 import { Button } from "@/components/ui/button";
@@ -1396,13 +1397,15 @@ export function PurchaseOrderDetailScreen({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="po-return-source">Source receipt</Label>
-                <select
+                <RecordLookupSelect
                   id="po-return-source"
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  className="w-full"
                   value={returnReceiptId}
-                  onChange={(event) => {
+                  disabled={returnMutation.isPending}
+                  aria-label="Source receipt"
+                  onValueChange={(value) => {
                     returnRequest.current = crypto.randomUUID();
-                    setReturnReceiptId(event.target.value);
+                    setReturnReceiptId(value);
                     setReturnQuantities({});
                   }}
                 >
@@ -1412,7 +1415,7 @@ export function PurchaseOrderDetailScreen({
                       {receipt.reference || "Goods receipt"} · {fmt.date(receipt.receipt_date)}
                     </option>
                   ))}
-                </select>
+                </RecordLookupSelect>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="po-return-date">Return date</Label>

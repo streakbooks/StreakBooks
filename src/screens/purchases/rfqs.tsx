@@ -194,6 +194,7 @@ function RfqsWorkspace({ companyId, currency }: { companyId: string; currency: s
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All statuses</SelectItem>
+                {/* lookup-fixed-enum: Request for quotation lifecycle statuses. */}
                 {purchaseRfqStatuses.map((value) => (
                   <SelectItem key={value} value={value}>
                     {value}

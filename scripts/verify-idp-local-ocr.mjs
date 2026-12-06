@@ -160,6 +160,52 @@ try {
   if (workerErrors.length)
     throw new Error(`Browser worker reported errors: ${workerErrors.join("; ")}`);
 
+  const portugueseResult = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1500;
+    canvas.height = 500;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas is unavailable for the Portuguese OCR fixture.");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = "#111";
+    context.font = "bold 48px Arial";
+    context.fillText("FATURA - RECIBO", 70, 100);
+    context.font = "36px Arial";
+    context.fillText("Fornecedor: Lojas Benfica Lda", 70, 190);
+    context.fillText("N.º fatura: PT-2026-184", 70, 270);
+    context.fillText("Total: 123,45 EUR", 70, 350);
+    const image = await new Promise((resolve, reject) =>
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("Could not make language fixture."))),
+        "image/png",
+      ),
+    );
+    const bytes = new Uint8Array(await image.arrayBuffer());
+    const { recognizeDocumentLocally } = await import("/src/lib/documents/idp/local-ocr.ts");
+    return recognizeDocumentLocally({
+      bytes,
+      fileName: "portuguese-invoice.png",
+      contentType: "image/png",
+      languageHints: ["por"],
+    });
+  });
+  const portugueseText = portugueseResult
+    .flatMap((engineResult) => engineResult.pages)
+    .flatMap((pageResult) => pageResult.lines.map((line) => line.text))
+    .join("\n");
+  if (
+    !portugueseResult.some(
+      (engineResult) => engineResult.engine === "streakbooks-local-tesseract-eng-por",
+    ) ||
+    !/FATURA/i.test(portugueseText) ||
+    !/Benfica/i.test(portugueseText)
+  ) {
+    throw new Error(`Local Portuguese OCR missed language-fixture text: ${portugueseText}`);
+  }
+  if (workerErrors.length)
+    throw new Error(`Browser worker reported errors: ${workerErrors.join("; ")}`);
+
   const digitalPdf = await PDFDocument.create();
   const digitalPage = digitalPdf.addPage();
   const font = await digitalPdf.embedFont(StandardFonts.Helvetica);
@@ -229,6 +275,10 @@ try {
       image: {
         engines: result.map(({ engine, elapsedMs }) => ({ engine, elapsedMs })),
         text: extractedText,
+      },
+      portugueseImage: {
+        engines: portugueseResult.map(({ engine, elapsedMs }) => ({ engine, elapsedMs })),
+        text: portugueseText,
       },
       digitalPdf: {
         engines: digitalResult.map(({ engine, elapsedMs }) => ({ engine, elapsedMs })),

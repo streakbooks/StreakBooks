@@ -15,6 +15,8 @@ import { friendlyAuthError } from "@/lib/auth-helpers";
 import {
   liveVersion,
   parseMajorToMinor,
+  yearlyPriceHint,
+  yearlyPriceProblem,
   planCreateInput,
   planEditInput,
   type CataloguePlan,
@@ -56,6 +58,9 @@ export function PlanFormDialog({
   const [isActive, setIsActive] = useState(plan?.isActive ?? true);
   const [monthly, setMonthly] = useState("");
   const [yearly, setYearly] = useState("");
+  const yearlyHint = yearly.trim()
+    ? yearlyPriceHint(parseMajorToMinor(monthly), parseMajorToMinor(yearly))
+    : null;
   const [template, setTemplate] = useState(templates[0]?.code ?? "");
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
@@ -101,6 +106,11 @@ export function PlanFormDialog({
     }
     if (yearly.trim() && (yearlyMinor == null || yearlyMinor < 1)) {
       setError("Enter the yearly USD price, for example 290, or leave it empty.");
+      return;
+    }
+    const yearlyIssue = yearlyPriceProblem(monthlyMinor, yearlyMinor);
+    if (yearlyIssue) {
+      setError(yearlyIssue);
       return;
     }
     const parsed = planCreateInput.safeParse({
@@ -233,6 +243,7 @@ export function PlanFormDialog({
                   className="mt-1"
                   inputMode="decimal"
                   placeholder="29.00"
+                  autoComplete="off"
                   value={monthly}
                   onChange={(event) => setMonthly(event.target.value)}
                 />
@@ -243,9 +254,15 @@ export function PlanFormDialog({
                   className="mt-1"
                   inputMode="decimal"
                   placeholder="290.00"
+                  autoComplete="off"
                   value={yearly}
                   onChange={(event) => setYearly(event.target.value)}
                 />
+                {yearlyHint ? (
+                  <span className="mt-1 block text-xs text-muted-foreground" role="status">
+                    {yearlyHint}
+                  </span>
+                ) : null}
               </label>
               <p className="text-xs text-muted-foreground sm:col-span-2">
                 Country prices are generated from the price book after the first version is

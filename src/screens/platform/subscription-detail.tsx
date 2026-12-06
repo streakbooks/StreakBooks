@@ -39,7 +39,7 @@ import {
   formatDay,
   formatInstant,
   formatMoney,
-  formatPrice,
+  subscriptionPriceLine,
 } from "@/lib/platform/subscription-format";
 import { cn } from "@/lib/utils";
 
@@ -215,9 +215,7 @@ export function PlatformSubscriptionDetailScreen({
             {sub ? (
               <>
                 {planName(sub.planCode)}
-                <span className="block text-muted-foreground">
-                  {formatPrice(sub.unitAmountMinor, sub.currency, sub.billingInterval)}
-                </span>
+                <span className="block text-muted-foreground">{subscriptionPriceLine(sub)}</span>
               </>
             ) : (
               "—"

@@ -273,10 +273,15 @@ export async function setPromotionStatus({
   if (data.active && row.endsOn && row.endsOn < day(0)) {
     throw new Error("This code has expired. Change its end date before turning it on.");
   }
+  const wasSuspended = row.suspendedAt !== null;
   row.isActive = data.active;
   row.suspendedAt = data.active ? null : now();
   row.suspendedReason = data.active ? null : data.reason;
-  log(data.active ? "coupon.resumed" : "coupon.suspended", data.code, data.reason);
+  log(
+    data.active ? (wasSuspended ? "coupon.resumed" : "coupon.activated") : "coupon.suspended",
+    data.code,
+    data.reason,
+  );
   return { code: data.code, active: data.active };
 }
 

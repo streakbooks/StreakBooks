@@ -3,7 +3,13 @@
  * sweep) is the authority; this mirror lets the UI explain the outcome before the customer confirms.
  */
 export type SubscriptionStatus =
-  "trialing" | "active" | "past_due" | "paused" | "cancelled" | "expired" | "complimentary";
+  | "trialing"
+  | "active"
+  | "past_due"
+  | "paused"
+  | "cancelled"
+  | "expired"
+  | "complimentary";
 
 export type LifecycleSubscription = {
   status: SubscriptionStatus | string;
@@ -14,7 +20,8 @@ export type LifecycleSubscription = {
 };
 
 export type CancellationEligibility =
-  { allowed: true; effectiveAt: string } | { allowed: false; reason: string };
+  | { allowed: true; effectiveAt: string }
+  | { allowed: false; reason: string };
 
 export const CANCELLATION_REASONS = [
   { id: "too_expensive", label: "Too expensive" },
@@ -78,6 +85,11 @@ const EVENT_LABELS: Record<string, string> = {
   resumed: "Resumed by StreakBooks",
   downgrade_applied: "Plan change applied",
   past_due_alert: "Payment overdue",
+  trial_extended: "Free trial extended",
+  offer_received: "Offer received",
+  offer_accepted: "Offer accepted",
+  offer_declined: "Offer declined",
+  offer_withdrawn: "Offer withdrawn",
 };
 
 export function lifecycleEventLabel(type: string): string {

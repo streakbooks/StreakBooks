@@ -204,6 +204,24 @@ RESET ROLE;
 SELECT pg_temp.ok(NOT has_table_privilege('authenticated', 'billing.commercial_offers', 'SELECT'),
   'App users cannot read the offers table directly');
 
+-- Customer subscription history (20261206110000).
+RESET ROLE;
+SELECT pg_temp.ok(
+  (SELECT array_agg(DISTINCT event_type) FROM billing.subscription_events
+    WHERE company_id = 'd8000000-0000-4000-8000-00000000c00b' AND event_type LIKE 'offer\_%')
+    @> ARRAY['offer_received', 'offer_declined']
+  AND EXISTS (SELECT 1 FROM billing.subscription_events WHERE company_id = 'd8000000-0000-4000-8000-00000000c00a'
+    AND event_type = 'offer_withdrawn' AND source = 'platform')
+  AND EXISTS (SELECT 1 FROM billing.subscription_events WHERE company_id = 'd8000000-0000-4000-8000-00000000c00a'
+    AND event_type = 'offer_accepted' AND source = 'customer'),
+  'Offers and the customer''s decisions appear in the customer subscription history');
+INSERT INTO billing.trial_extensions (company_id, previous_ends_at, new_ends_at, days_added, source, reason, notes, created_by)
+VALUES ('d8000000-0000-4000-8000-00000000c00b', now(), now() + interval '7 days', 7, 'manual', 'QA extend', '',
+  'd8000000-0000-4000-8000-0000000000f1');
+SELECT pg_temp.ok(EXISTS (SELECT 1 FROM billing.subscription_events WHERE company_id = 'd8000000-0000-4000-8000-00000000c00b'
+    AND event_type = 'trial_extended' AND source = 'platform' AND details ? 'newEndsAt'),
+  'A staff trial extension appears in the customer subscription history');
+
 BEGIN;
 DROP TRIGGER company_subscriptions_complete_offers ON public.company_subscriptions;
 DROP FUNCTION billing.complete_commercial_offers(), public.billing_company_offers(uuid),

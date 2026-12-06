@@ -143,7 +143,7 @@ try {
       { env, input: read("tests/integration", suite), encoding: "utf8" },
     );
     const notReady = READINESS_REPORTS.has(suite)
-      ? run.stdout.split("\n").filter((line) => line.trim() && !line.endsWith("|t"))
+      ? run.stdout.split(/\r?\n/).filter((line) => line.trim() && !line.endsWith("|t"))
       : [];
     if (READINESS_REPORTS.has(suite) && !run.stdout.trim()) notReady.push("(no rows reported)");
     if (run.status !== 0 || notReady.length > 0) {

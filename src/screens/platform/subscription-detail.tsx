@@ -215,7 +215,9 @@ export function PlatformSubscriptionDetailScreen({
             {sub ? (
               <>
                 {planName(sub.planCode)}
-                <span className="block text-muted-foreground">{subscriptionPriceLine(sub)}</span>
+                <span className="block text-muted-foreground">
+                  {subscriptionPriceLine({ ...sub, complimentaryGrant: !!activeGrant })}
+                </span>
               </>
             ) : (
               "—"

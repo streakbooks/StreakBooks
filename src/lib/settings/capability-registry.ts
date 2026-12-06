@@ -570,6 +570,41 @@ export const SETTING_CAPABILITY_REGISTRY: readonly SettingCapability[] = [
     test: "src/lib/sales/document-defaults.test.ts, src/lib/settings/workflow-settings.functions.test.ts, and tests/integration/workflow-settings-audit.sql",
   },
   {
+    key: "purchases.procurement_profile",
+    label: "Procurement configuration profile",
+    moduleId: "purchases",
+    route: "/settings/purchases/overview",
+    scope: "company",
+    defaultValue: "Small Business",
+    validation:
+      "Purchases settings schema accepts only the four registered profiles; the shared settings RPC validates and versions the complete document",
+    permission: "company.settings.edit",
+    entitlement: null,
+    persistence: "organisation_config.purchases through the version-checked settings RPC",
+    audit: "settings_change_log records previous and resulting purchases category documents",
+    consumer:
+      "Profile selection applies supported purchase requisition and three-way matching defaults; each remains independently editable afterward",
+    test: "src/lib/purchases/procurement-profiles.test.ts and purchases settings registry tests",
+  },
+  {
+    key: "purchases.requisitions_enabled",
+    label: "Purchase requisitions",
+    moduleId: "purchases",
+    route: "/settings/purchases/overview",
+    scope: "company",
+    defaultValue: "false",
+    validation:
+      "Purchases settings schema requires a boolean; the database workflow checks the saved organisation policy and blocks disabling while active requisitions remain",
+    permission:
+      "company.settings.edit to change; purchases.view or purchases.draft for workflow access",
+    entitlement: null,
+    persistence: "organisation_config.purchases through the version-checked settings RPC",
+    audit: "settings_change_log records previous and resulting purchases category documents",
+    consumer:
+      "Requisition browse, save and decision RPCs deny access while disabled; the UI hides the workflow",
+    test: "src/lib/purchases/procurement-profiles.test.ts and tests/integration/procurement-controls.sql",
+  },
+  {
     key: "purchases.show_supplier_summary_default",
     label: "Show supplier summary by default",
     moduleId: "purchases",
@@ -619,6 +654,25 @@ export const SETTING_CAPABILITY_REGISTRY: readonly SettingCapability[] = [
     consumer:
       "Purchase-order bill authorisation requires an order, receipt and bill match when enabled; invalid configuration and unavailable required receipt data fail closed",
     test: "src/lib/purchases/po-three-way-match.load.test.ts and src/lib/purchases/po-three-way-match.test.ts",
+  },
+  {
+    key: "purchases.four_way_matching",
+    label: "Require accepted inspection before purchase-order bill authorisation",
+    moduleId: "purchases",
+    route: "/settings/purchases/overview",
+    scope: "company",
+    defaultValue: "disabled",
+    validation:
+      "Shared purchases settings schema and database policy require four-way matching to imply three-way matching",
+    permission:
+      "company.settings.edit to configure; purchases.authorise to inspect; purchase bill authorisation remains database-enforced",
+    entitlement: null,
+    persistence: "organisation_config.purchases through the version-checked settings RPC",
+    audit:
+      "Settings change is recorded in settings_change_log; receipt inspections and reversals are recorded in purchase-order events and audit events",
+    consumer:
+      "Receipt inspection records accepted and rejected quantities; order-linked bills cannot exceed cumulatively accepted quantities",
+    test: "tests/integration/procurement-four-way-matching.sql and purchase-order browser inspection flow",
   },
   {
     key: "purchases.idp_rules_json",
@@ -1004,7 +1058,8 @@ export const MODULE_SETTINGS_COVERAGE: readonly ModuleSettingsCoverage[] = [
   {
     moduleId: "purchases",
     status: "partial",
-    expected: "Bills, suppliers, purchase orders and approvals",
+    expected:
+      "Profile presets, independently configurable requisitions, three-way matching and Enterprise four-way inspection matching; RFQs, agreements and returns use dedicated workflows; multi-level approvals, budget commitments and multi-entity policy controls remain unavailable",
   },
   {
     moduleId: "expense-management",

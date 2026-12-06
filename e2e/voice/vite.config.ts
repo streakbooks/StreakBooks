@@ -19,11 +19,18 @@ export default defineConfig({
         const file = source.startsWith("@/")
           ? path.resolve(import.meta.dirname, "../../src", source.slice(2))
           : path.resolve(path.dirname(importer ?? ""), source);
-        return `\0voice-api:${file.endsWith(".ts") ? file : `${file}.ts`}`;
+        const filePath = file.endsWith(".ts") ? file : `${file}.ts`;
+        const encodedPath = Buffer.from(filePath, "utf8").toString("base64url");
+        return `\0voice-api:${encodedPath}`;
       },
       load(id) {
-        if (!id.startsWith("\0voice-api:")) return;
-        const source = readFileSync(id.slice("\0voice-api:".length), "utf8");
+        // Vite may prefix a virtual ID with its importer path on Windows.
+        const marker = "\0voice-api:";
+        const markerIndex = id.indexOf(marker);
+        if (markerIndex < 0) return;
+        const encodedPath = id.slice(markerIndex + marker.length);
+        const sourcePath = Buffer.from(encodedPath, "base64url").toString("utf8");
+        const source = readFileSync(sourcePath, "utf8");
         const names = [...source.matchAll(/export\s+(?:const|(?:async\s+)?function)\s+(\w+)/g)].map(
           (match) => match[1]!,
         );

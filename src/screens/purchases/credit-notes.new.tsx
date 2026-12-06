@@ -198,7 +198,14 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
     colIndex: number,
   ) => {
     if (mutation.isPending) return;
-    if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+    if (
+      event.nativeEvent.isComposing ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.defaultPrevented
+    )
+      return;
     if (event.repeat && event.key === "Enter") {
       event.preventDefault();
       return;
@@ -247,7 +254,10 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
     }
     if (!grid) return;
     event.preventDefault();
-    if (rowIndex + grid.length > Math.max(lines.length, 200) || grid.some((row) => row.length > (field === "net" ? 2 : 1))) {
+    if (
+      rowIndex + grid.length > Math.max(lines.length, 200) ||
+      grid.some((row) => row.length > (field === "net" ? 2 : 1))
+    ) {
       toast.error("Pasted data exceeds the available credit-note rows or numeric columns.");
       return;
     }

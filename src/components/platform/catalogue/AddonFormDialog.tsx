@@ -22,7 +22,7 @@ import {
   type AddonStatus,
 } from "@/lib/platform/addons";
 import { saveAddon } from "@/lib/platform/addons.functions";
-import { parseMajorToMinor } from "@/lib/platform/plan-catalogue";
+import { parseMajorToMinor, yearlyPriceProblem } from "@/lib/platform/plan-catalogue";
 import { suggestCatalogueCode } from "@/lib/platform/product-catalogue";
 
 const fieldClass =
@@ -92,6 +92,11 @@ export function AddonFormDialog({
     }
     if (yearly.trim() && yearlyMinor == null) {
       setError("Enter the yearly price, for example 90, or leave it empty.");
+      return;
+    }
+    const yearlyIssue = yearlyPriceProblem(monthlyMinor, yearlyMinor);
+    if (yearlyIssue) {
+      setError(yearlyIssue);
       return;
     }
     const features: { featureKey: string; limitIncrement: number | null }[] = [];

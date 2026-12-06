@@ -6,6 +6,8 @@ export const PURCHASES_SECTIONS = [
   { to: "/purchases/payments", label: "Payments" },
   { to: "/purchases/credit-notes", label: "Credit notes" },
   { to: "/purchases/requisitions", label: "Requisitions" },
+  { to: "/purchases/rfqs", label: "Requests for quotation" },
+  { to: "/purchases/agreements", label: "Agreements" },
   { to: "/purchases/orders", label: "Purchase orders" },
   { to: "/purchases/recurring", label: "Recurring" },
   { to: "/purchases/employee-expenses", label: "Legacy reimbursements" },

@@ -8,10 +8,16 @@ describe("numeric grid clipboard", () => {
     expect(parseNumericGridClipboard("1,2")).toBeNull();
   });
   it("preserves amount separators in one-column spreadsheet pastes", () => {
-    expect(parseNumericGridClipboard("1,234.56\r\n2,345.67\r\n")).toEqual([["1,234.56"], ["2,345.67"]]);
+    expect(parseNumericGridClipboard("1,234.56\r\n2,345.67\r\n")).toEqual([
+      ["1,234.56"],
+      ["2,345.67"],
+    ]);
   });
   it("parses TSV, empty cells and BOM without reinterpreting values", () => {
-    expect(parseNumericGridClipboard("\uFEFF1\t2\r\n3\t4\r\n")).toEqual([["1", "2"], ["3", "4"]]);
+    expect(parseNumericGridClipboard("\uFEFF1\t2\r\n3\t4\r\n")).toEqual([
+      ["1", "2"],
+      ["3", "4"],
+    ]);
     expect(parseNumericGridClipboard("1\t\t3")).toEqual([["1", "", "3"]]);
   });
   it("rejects excessive row and character counts", () => {

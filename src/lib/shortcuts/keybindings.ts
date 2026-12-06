@@ -40,15 +40,21 @@ export function normalizeBinding(value: unknown): string | null {
   const mods = new Set(parts);
   if (mods.size !== parts.length || parts.some((p) => !modifiers.some((m) => m === p))) return null;
   if (!mods.has("Ctrl") && !mods.has("Meta") && !mods.has("Alt")) return null;
-  if ((mods.has("Ctrl") && mods.has("Meta")) ||
-      (mods.has("Alt") && (mods.has("Ctrl") || mods.has("Meta")))) return null;
+  if (
+    (mods.has("Ctrl") && mods.has("Meta")) ||
+    (mods.has("Alt") && (mods.has("Ctrl") || mods.has("Meta")))
+  )
+    return null;
   if (mods.has("Alt") && !mods.has("Shift")) return null;
-  if ((mods.has("Ctrl") || mods.has("Meta")) &&
-      /^[0-9ACDFGHJLNOPQRSTUV WXYZ]$/.test(key)) return null;
+  if ((mods.has("Ctrl") || mods.has("Meta")) && /^[0-9ACDFGHJLNOPQRSTUV WXYZ]$/.test(key))
+    return null;
   if (mods.has("Alt") && /^[0-9]$/.test(key)) return null;
   return [...modifiers.filter((m) => mods.has(m)), key].join("+");
 }
-export function effectiveBindings(preferences: ShortcutPreferences, id: ShortcutId): readonly string[] {
+export function effectiveBindings(
+  preferences: ShortcutPreferences,
+  id: ShortcutId,
+): readonly string[] {
   return preferences[id] ?? SHORTCUT_ACTIONS.find((action) => action.id === id)!.defaults;
 }
 export function validatePreferences(input: unknown): ShortcutPreferences {
@@ -57,13 +63,18 @@ export function validatePreferences(input: unknown): ShortcutPreferences {
   }
   const result: ShortcutPreferences = {};
   for (const [id, values] of Object.entries(input)) {
-    if (!SHORTCUT_ACTIONS.some((action) => action.id === id) || !Array.isArray(values) || values.length > 4) {
+    if (
+      !SHORTCUT_ACTIONS.some((action) => action.id === id) ||
+      !Array.isArray(values) ||
+      values.length > 4
+    ) {
       throw new Error("Unknown shortcut action or too many bindings.");
     }
     const bindings = Array.from(values, (value, index) =>
       Object.prototype.hasOwnProperty.call(values, index) ? normalizeBinding(value) : null,
     );
-    if (bindings.some((binding) => binding === null)) throw new Error("Unsupported or reserved shortcut.");
+    if (bindings.some((binding) => binding === null))
+      throw new Error("Unsupported or reserved shortcut.");
     if (new Set(bindings).size !== bindings.length) throw new Error("Duplicate shortcut.");
     result[id as ShortcutId] = bindings as string[];
   }
@@ -87,33 +98,57 @@ export function editShortcutBinding(
   if (previous !== null && !current.includes(previous)) {
     throw new Error("The original shortcut has changed. Refresh and try again.");
   }
-  const bindings = previous === null
-    ? [...current, next]
-    : current.map((binding) => binding === previous ? next : binding);
+  const bindings =
+    previous === null
+      ? [...current, next]
+      : current.map((binding) => (binding === previous ? next : binding));
   return validatePreferences({ ...preferences, [id]: bindings });
 }
 
-export function bindingFromEvent(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey" | "isComposing" | "getModifierState">): string | null {
+export function bindingFromEvent(
+  event: Pick<
+    KeyboardEvent,
+    "key" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey" | "isComposing" | "getModifierState"
+  >,
+): string | null {
   if (event.isComposing || event.getModifierState("AltGraph")) return null;
-  return normalizeBinding([
-    ...(event.ctrlKey ? ["Ctrl"] : []),
-    ...(event.altKey ? ["Alt"] : []),
-    ...(event.shiftKey ? ["Shift"] : []),
-    ...(event.metaKey ? ["Meta"] : []),
-    event.key,
-  ].join("+"));
+  return normalizeBinding(
+    [
+      ...(event.ctrlKey ? ["Ctrl"] : []),
+      ...(event.altKey ? ["Alt"] : []),
+      ...(event.shiftKey ? ["Shift"] : []),
+      ...(event.metaKey ? ["Meta"] : []),
+      event.key,
+    ].join("+"),
+  );
 }
 export function matchesShortcut(event: KeyboardEvent, bindings: readonly string[]): boolean {
   if (event.defaultPrevented || event.repeat || event.isComposing) return false;
-  if (typeof document !== "undefined" && document.querySelector("[role=dialog][data-state=open], [role=alertdialog][data-state=open]")) return false;
-  if (event.composedPath().some((target) => target instanceof Element &&
-    (target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='combobox'], [data-shortcut-recorder]") ||
-      target.closest("[role='dialog'], [role='alertdialog'], [role='menu'], [role='grid']")))) return false;
+  if (
+    typeof document !== "undefined" &&
+    document.querySelector("[role=dialog][data-state=open], [role=alertdialog][data-state=open]")
+  )
+    return false;
+  if (
+    event
+      .composedPath()
+      .some(
+        (target) =>
+          target instanceof Element &&
+          (target.closest(
+            "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='combobox'], [data-shortcut-recorder]",
+          ) ||
+            target.closest("[role='dialog'], [role='alertdialog'], [role='menu'], [role='grid']")),
+      )
+  )
+    return false;
   const binding = bindingFromEvent(event);
   return binding !== null && bindings.includes(binding);
 }
 export function ariaBindings(bindings: readonly string[]): string | undefined {
-  return bindings.length ? bindings.map((binding) => binding.replace(/^Ctrl(?=\+)/, "Control")).join(" ") : undefined;
+  return bindings.length
+    ? bindings.map((binding) => binding.replace(/^Ctrl(?=\+)/, "Control")).join(" ")
+    : undefined;
 }
 
 /** Portable, versioned files contain preferences only, never user or organisation data. */
@@ -123,13 +158,22 @@ export function exportShortcuts(preferences: ShortcutPreferences): string {
 export function importShortcuts(text: string): ShortcutPreferences {
   if (text.length > 65536) throw new Error("Shortcut file is too large.");
   const value: unknown = JSON.parse(text);
-  if (!value || typeof value !== "object" || Array.isArray(value) ||
-      !("version" in value) || value.version !== 1 || !("bindings" in value)) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    !("version" in value) ||
+    value.version !== 1 ||
+    !("bindings" in value)
+  ) {
     throw new Error("Unsupported shortcut file format.");
   }
   return validatePreferences(value.bindings);
 }
-export function resetCategory(preferences: ShortcutPreferences, category: string): ShortcutPreferences {
+export function resetCategory(
+  preferences: ShortcutPreferences,
+  category: string,
+): ShortcutPreferences {
   const next = { ...preferences };
   for (const action of SHORTCUT_ACTIONS) if (action.category === category) delete next[action.id];
   return validatePreferences(next);

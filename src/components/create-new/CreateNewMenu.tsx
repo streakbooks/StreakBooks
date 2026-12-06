@@ -25,6 +25,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useActiveCompany } from "@/hooks/use-active-company";
+import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
 import {
   CREATE_GROUP_LABEL,
   createActionById,
@@ -94,6 +97,12 @@ const MENU_ORDER = [
 export function CreateNewMenu({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const { company } = useActiveCompany();
+  const getPurchasesConfig = useServerFn(getOrganisationConfig);
+  const purchasesConfig = useQuery({
+    queryKey: ["organisation-config", company?.id, "purchases"],
+    queryFn: () => getPurchasesConfig({ data: { companyId: company!.id, category: "purchases" } }),
+    enabled: Boolean(company?.id),
+  });
   const role = company?.role;
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -126,9 +135,12 @@ export function CreateNewMenu({ userId }: { userId: string }) {
   }, [menuOpen]);
 
   const results = useMemo(() => {
-    const found = searchCreateActions(query, role);
+    const requisitionsEnabled = purchasesConfig.data?.document["requisitions_enabled"] === true;
+    const found = searchCreateActions(query, role).filter(
+      (action) => action.id !== "purchase_requisition" || requisitionsEnabled,
+    );
     return [...found].sort((a, b) => MENU_ORDER.indexOf(a.id) - MENU_ORDER.indexOf(b.id));
-  }, [query, role]);
+  }, [query, role, purchasesConfig.data]);
 
   useEffect(() => {
     setActiveIndex(0);

@@ -15,11 +15,19 @@ import {
   managePurchaseOrder,
   receivePurchaseOrder,
   reversePurchaseReceipt,
+  inspectPurchaseOrderReceipt,
+  reversePurchaseOrderReceiptInspection,
 } from "@/lib/purchases/po-controls.functions";
+import {
+  createPurchaseOrderReturn,
+  reversePurchaseOrderReturn,
+} from "@/lib/purchases/returns.functions";
 import { friendlyAuthError } from "@/lib/auth-helpers";
+import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
 import { impliedDiscountMinor } from "@/lib/purchases/po-convert";
 import { remainingToReceive } from "@/lib/purchases/po-receipt";
 import { billableQuantity } from "@/lib/purchases/po-partial-bill";
+import { returnablePurchaseOrderQuantity } from "@/lib/purchases/po-return";
 import {
   formatPurchaseQuantity,
   isPurchaseOrderLate,
@@ -34,6 +42,7 @@ import { WorkspaceInsights } from "@/components/workspace/WorkspaceInsights";
 import { StatusBadge } from "@/components/common/stat-card";
 import { TableCard } from "@/components/common/table-card";
 import { DocumentActions } from "@/components/documents/DocumentActions";
+import { RecordLookupSelect } from "@/components/lookup/RecordLookupSelect";
 import { DocumentRecordPanel } from "@/components/documents/DocumentRecordPanel";
 import { RecordDiscussButton } from "@/components/messaging/RecordDiscussButton";
 import { Button } from "@/components/ui/button";
@@ -89,18 +98,39 @@ export function PurchaseOrderDetailScreen({
   const save = useServerFn(savePurchaseOrder);
   const receive = useServerFn(receivePurchaseOrder);
   const reverse = useServerFn(reversePurchaseReceipt);
+  const inspect = useServerFn(inspectPurchaseOrderReceipt);
+  const reverseInspection = useServerFn(reversePurchaseOrderReceiptInspection);
+  const getConfig = useServerFn(getOrganisationConfig);
+  const createReturn = useServerFn(createPurchaseOrderReturn);
+  const reverseReturn = useServerFn(reversePurchaseOrderReturn);
   const [action, setAction] = useState<OrderAction | null>(null);
   const [comment, setComment] = useState("");
   const [metadataOpen, setMetadataOpen] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [inspectionReceiptId, setInspectionReceiptId] = useState<string | null>(null);
+  const [inspectionAccepted, setInspectionAccepted] = useState<Record<string, string>>({});
+  const [inspectionReversalId, setInspectionReversalId] = useState<string | null>(null);
+  const [inspectionReversalReason, setInspectionReversalReason] = useState("");
+  const [returnOpen, setReturnOpen] = useState(false);
   const [receiptDate, setReceiptDate] = useState(todayDate);
   const [reference, setReference] = useState("");
   const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [returnReceiptId, setReturnReceiptId] = useState("");
+  const [returnDate, setReturnDate] = useState(todayDate);
+  const [returnReference, setReturnReference] = useState("");
+  const [returnReason, setReturnReason] = useState("");
+  const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
   const receiptRequest = useRef(crypto.randomUUID());
+  const inspectionRequest = useRef(crypto.randomUUID());
+  const inspectionReversalRequest = useRef(crypto.randomUUID());
   const duplicateRequest = useRef(crypto.randomUUID());
   const reversalRequest = useRef(crypto.randomUUID());
   const [reversalId, setReversalId] = useState<string | null>(null);
   const [reversalReason, setReversalReason] = useState("");
+  const returnRequest = useRef(crypto.randomUUID());
+  const returnReversalRequest = useRef(crypto.randomUUID());
+  const [returnReversalId, setReturnReversalId] = useState<string | null>(null);
+  const [returnReversalReason, setReturnReversalReason] = useState("");
   const query = useQuery({
     queryKey: ["purchase-order", companyId, orderId],
     queryFn: () => fetchOrder({ data: { companyId, orderId } }),
@@ -109,6 +139,13 @@ export function PurchaseOrderDetailScreen({
     queryKey: ["purchase-order-activity", companyId, orderId],
     queryFn: () => fetchActivity({ data: { companyId, orderId } }),
   });
+  const purchasesConfig = useQuery({
+    queryKey: ["organisation-config", companyId, "purchases"],
+    queryFn: () => getConfig({ data: { companyId, category: "purchases" } }),
+  });
+  const fourWayMatching =
+    purchasesConfig.data?.document["four_way_matching"] === true &&
+    purchasesConfig.data?.document["three_way_matching"] === true;
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["purchase-order", companyId, orderId] }),
@@ -215,6 +252,106 @@ export function PurchaseOrderDetailScreen({
     },
     onError: failure,
   });
+  const inspectionMutation = useMutation({
+    mutationFn: () => {
+      const receipt = activity.data?.receipts.find((item) => item.id === inspectionReceiptId);
+      if (!receipt) throw new Error("Receipt not found. Reload the order and try again.");
+      return inspect({
+        data: {
+          companyId,
+          orderId,
+          receiptId: receipt.id,
+          requestId: inspectionRequest.current,
+          lines: receipt.lines.map((line) => {
+            const acceptedQuantity = Number(inspectionAccepted[line.line_id] ?? line.quantity);
+            return {
+              lineId: line.line_id,
+              acceptedQuantity,
+              rejectedQuantity: Number(line.quantity) - acceptedQuantity,
+            };
+          }),
+        },
+      });
+    },
+    onSuccess: async () => {
+      setInspectionReceiptId(null);
+      setInspectionAccepted({});
+      inspectionRequest.current = crypto.randomUUID();
+      await refresh();
+      toast.success("Quality inspection recorded");
+    },
+    onError: failure,
+  });
+  const reverseInspectionMutation = useMutation({
+    mutationFn: () =>
+      reverseInspection({
+        data: {
+          companyId,
+          orderId,
+          receiptId: inspectionReversalId!,
+          requestId: inspectionReversalRequest.current,
+          reason: inspectionReversalReason,
+        },
+      }),
+    onSuccess: async () => {
+      setInspectionReversalId(null);
+      setInspectionReversalReason("");
+      inspectionReversalRequest.current = crypto.randomUUID();
+      await refresh();
+      toast.success("Quality inspection reversed");
+    },
+    onError: failure,
+  });
+  const returnMutation = useMutation({
+    mutationFn: () =>
+      createReturn({
+        data: {
+          companyId,
+          orderId,
+          requestId: returnRequest.current,
+          returnDate,
+          reference: returnReference,
+          reason: returnReason,
+          lines: Object.entries(returnQuantities)
+            .filter(([, value]) => Number(value) > 0)
+            .map(([lineId, value]) => ({
+              lineId,
+              receiptId: returnReceiptId,
+              quantity: Number(value),
+            })),
+        },
+      }),
+    onSuccess: async () => {
+      setReturnOpen(false);
+      returnRequest.current = crypto.randomUUID();
+      setReturnQuantities({});
+      setReturnReference("");
+      setReturnReason("");
+      await refresh();
+      toast.success("Supplier return recorded; billable quantity reduced. No journal was posted.");
+    },
+    onError: failure,
+  });
+  const reverseReturnMutation = useMutation({
+    mutationFn: () =>
+      reverseReturn({
+        data: {
+          companyId,
+          orderId,
+          returnId: returnReversalId!,
+          requestId: returnReversalRequest.current,
+          reason: returnReversalReason,
+        },
+      }),
+    onSuccess: async () => {
+      setReturnReversalId(null);
+      setReturnReversalReason("");
+      returnReversalRequest.current = crypto.randomUUID();
+      await refresh();
+      toast.success("Supplier return reversed");
+    },
+    onError: failure,
+  });
   if (query.isPending) return <LoadingState />;
   if (query.isError) {
     return <QueryErrorState queries={[query]} title="Could not load purchase order" />;
@@ -239,6 +376,10 @@ export function PurchaseOrderDetailScreen({
     convertMutation.isPending ||
     receiveMutation.isPending ||
     reverseMutation.isPending ||
+    inspectionMutation.isPending ||
+    reverseInspectionMutation.isPending ||
+    returnMutation.isPending ||
+    reverseReturnMutation.isPending ||
     duplicateMutation.isPending;
   const lines = [...order.purchase_order_lines].sort((a, b) => a.line_no - b.line_no);
   const outstanding = lines.reduce(
@@ -256,7 +397,9 @@ export function PurchaseOrderDetailScreen({
       total +
       billableQuantity({
         orderedQuantity: Number(line.quantity),
-        quantityReceived: Number(line.quantity_received ?? 0),
+        quantityReceived: fourWayMatching
+          ? Number(line.quantity_accepted ?? 0)
+          : Number(line.quantity_received ?? 0),
         quantityBilled: Number(line.quantity_billed ?? 0),
       }),
     0,
@@ -291,6 +434,71 @@ export function PurchaseOrderDetailScreen({
           })
       );
     });
+  const selectedInspectionReceipt = (activity.data?.receipts ?? []).find(
+    (receipt) => receipt.id === inspectionReceiptId,
+  );
+  const inspectionValid = Boolean(
+    selectedInspectionReceipt &&
+    selectedInspectionReceipt.lines.length > 0 &&
+    selectedInspectionReceipt.lines.every((line) => {
+      const accepted = Number(inspectionAccepted[line.line_id] ?? line.quantity);
+      return (
+        Number.isFinite(accepted) &&
+        accepted >= 0 &&
+        accepted <= Number(line.quantity) &&
+        accepted === Number(accepted.toFixed(6))
+      );
+    }),
+  );
+  const receiptsAvailableForReturn = (activity.data?.receipts ?? []).filter(
+    (receipt) => !receipt.reversed_at,
+  );
+  const selectedReturnReceipt = receiptsAvailableForReturn.find(
+    (receipt) => receipt.id === returnReceiptId,
+  );
+  const returnableLines = selectedReturnReceipt
+    ? lines
+        .map((line) => {
+          const sourceQuantity = selectedReturnReceipt.lines
+            .filter((receiptLine) => receiptLine.line_id === line.id)
+            .reduce((total, receiptLine) => total + Number(receiptLine.quantity), 0);
+          const previouslyReturned = (activity.data?.returns ?? [])
+            .filter((record) => !record.reversed_at)
+            .flatMap((record) => record.lines)
+            .filter(
+              (returnLine) =>
+                returnLine.receipt_id === selectedReturnReceipt.id &&
+                returnLine.line_id === line.id,
+            )
+            .reduce((total, returnLine) => total + Number(returnLine.quantity), 0);
+          return {
+            line,
+            maximum: returnablePurchaseOrderQuantity({
+              sourceReceiptQuantity: sourceQuantity,
+              previouslyReturnedQuantity: previouslyReturned,
+              quantityReceived: Number(line.quantity_received ?? 0),
+              quantityBilled: Number(line.quantity_billed ?? 0),
+            }),
+          };
+        })
+        .filter(({ maximum }) => maximum > 0)
+    : [];
+  const returnValid =
+    returnDate &&
+    returnReason.trim().length >= 3 &&
+    Boolean(selectedReturnReceipt) &&
+    Object.entries(returnQuantities).some(([, value]) => Number(value) > 0) &&
+    Object.entries(returnQuantities).every(([lineId, value]) => {
+      const quantity = Number(value || 0);
+      const target = returnableLines.find(({ line }) => line.id === lineId);
+      return (
+        target &&
+        Number.isFinite(quantity) &&
+        quantity >= 0 &&
+        quantity === Number(quantity.toFixed(6)) &&
+        quantity <= target.maximum
+      );
+    });
   const openAction = (selected: OrderAction) => {
     setComment("");
     setAction(selected);
@@ -306,11 +514,26 @@ export function PurchaseOrderDetailScreen({
     receiptRequest.current = crypto.randomUUID();
     setQuantities((current) => ({ ...current, [id]: value }));
   };
+  const openReturn = () => {
+    returnRequest.current = crypto.randomUUID();
+    returnReversalRequest.current = crypto.randomUUID();
+    setReturnDate(todayDate());
+    setReturnReceiptId(receiptsAvailableForReturn[0]?.id ?? "");
+    setReturnReference("");
+    setReturnReason("");
+    setReturnQuantities({});
+    setReturnOpen(true);
+  };
   return (
     <>
       <RecordWorkspace
         title={order.order_number || "Purchase order"}
         description={`${order.contacts?.name ?? "Supplier"} · ${fmt.date(order.order_date)} · ${currency}`}
+        breadcrumbs={[
+          { label: "Purchases", to: "/purchases" },
+          { label: "Purchase orders", to: "/purchases/orders" },
+          { label: order.order_number || "Purchase order" },
+        ]}
         meta={
           <div className="flex flex-wrap gap-2">
             <StatusBadge status={order.status} />
@@ -380,6 +603,29 @@ export function PurchaseOrderDetailScreen({
           </div>
         }
       >
+        <nav
+          aria-label="Purchase order sections"
+          className="-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-2 print:hidden"
+        >
+          {[
+            ["Overview", "po-overview"],
+            ["Items", "po-items"],
+            ["Receipts", "po-receipts"],
+            ["Returns", "po-returns"],
+            ["Bills", "po-bills"],
+            ["Documents", "po-documents"],
+            ["Activity", "po-activity"],
+            ["Audit history", "po-audit-history"],
+          ].map(([label, target]) => (
+            <a
+              key={target}
+              href={`#${target}`}
+              className="shrink-0 rounded-md border px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
         {!controlsAvailable ? (
           <Alert className="mb-4">
             <AlertTitle>Order controls unavailable</AlertTitle>
@@ -473,6 +719,17 @@ export function PurchaseOrderDetailScreen({
               Record receipt
             </Button>
           ) : null}
+          {can("purchases.draft") &&
+          controlsAvailable &&
+          receivable &&
+          receiptsAvailableForReturn.length > 0 &&
+          lines.some(
+            (line) => Number(line.quantity_received ?? 0) > Number(line.quantity_billed ?? 0),
+          ) ? (
+            <Button variant="outline" size="sm" disabled={pending} onClick={openReturn}>
+              Return unbilled goods
+            </Button>
+          ) : null}
           {can("purchases.draft") && controlsAvailable && receivable && billable > 0 ? (
             <Button size="sm" disabled={pending} onClick={() => convertMutation.mutate()}>
               Bill received goods
@@ -496,6 +753,7 @@ export function PurchaseOrderDetailScreen({
           ) : null}
         </div>
         <section
+          id="po-overview"
           aria-label="Supplier fulfilment"
           className="mb-5 grid gap-4 rounded-lg border p-4 sm:grid-cols-2"
         >
@@ -516,65 +774,67 @@ export function PurchaseOrderDetailScreen({
             </div>
           ) : null}
         </section>
-        <TableCard>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Description</TableHead>
-                <TableHead className="text-right">Ordered</TableHead>
-                <TableHead className="text-right">Received</TableHead>
-                <TableHead className="text-right">Billed</TableHead>
-                <TableHead className="text-right">To receive</TableHead>
-                <TableHead className="text-right">Unit price</TableHead>
-                <TableHead className="text-right">Discount</TableHead>
-                <TableHead className="text-right">Net</TableHead>
-                <TableHead className="text-right">Tax</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {lines.map((line) => (
-                <TableRow key={line.id}>
-                  <TableCell>{line.description}</TableCell>
-                  <TableCell className="text-right">
-                    {formatQuantity(Number(line.quantity))}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {formatQuantity(Number(line.quantity_received ?? 0))}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {formatQuantity(Number(line.quantity_billed ?? 0))}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {formatQuantity(
-                      remainingToReceive({
-                        lineId: line.id,
-                        orderedQuantity: Number(line.quantity),
-                        quantityReceived: Number(line.quantity_received ?? 0),
-                      }),
-                    )}
-                  </TableCell>
-                  <TableCell className="money">
-                    {fmt.money(line.unit_price_minor, currency)}
-                  </TableCell>
-                  <TableCell className="money">
-                    {fmt.money(impliedDiscountMinor(line), currency)}
-                  </TableCell>
-                  <TableCell className="money">{fmt.money(line.net_minor, currency)}</TableCell>
-                  <TableCell className="money">
-                    {fmt.money(line.tax_minor, currency)}{" "}
-                    <span className="text-xs text-muted-foreground">
-                      ({fmt.percentBps(line.tax_rate_bps)})
-                    </span>
-                  </TableCell>
-                  <TableCell className="money">
-                    {fmt.money(BigInt(line.net_minor) + BigInt(line.tax_minor), currency)}
-                  </TableCell>
+        <section id="po-items" aria-label="Purchase order items" className="scroll-mt-4">
+          <TableCard>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Description</TableHead>
+                  <TableHead className="text-right">Ordered</TableHead>
+                  <TableHead className="text-right">Received</TableHead>
+                  <TableHead className="text-right">Billed</TableHead>
+                  <TableHead className="text-right">To receive</TableHead>
+                  <TableHead className="text-right">Unit price</TableHead>
+                  <TableHead className="text-right">Discount</TableHead>
+                  <TableHead className="text-right">Net</TableHead>
+                  <TableHead className="text-right">Tax</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableCard>
+              </TableHeader>
+              <TableBody>
+                {lines.map((line) => (
+                  <TableRow key={line.id}>
+                    <TableCell>{line.description}</TableCell>
+                    <TableCell className="text-right">
+                      {formatQuantity(Number(line.quantity))}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatQuantity(Number(line.quantity_received ?? 0))}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatQuantity(Number(line.quantity_billed ?? 0))}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatQuantity(
+                        remainingToReceive({
+                          lineId: line.id,
+                          orderedQuantity: Number(line.quantity),
+                          quantityReceived: Number(line.quantity_received ?? 0),
+                        }),
+                      )}
+                    </TableCell>
+                    <TableCell className="money">
+                      {fmt.money(line.unit_price_minor, currency)}
+                    </TableCell>
+                    <TableCell className="money">
+                      {fmt.money(impliedDiscountMinor(line), currency)}
+                    </TableCell>
+                    <TableCell className="money">{fmt.money(line.net_minor, currency)}</TableCell>
+                    <TableCell className="money">
+                      {fmt.money(line.tax_minor, currency)}{" "}
+                      <span className="text-xs text-muted-foreground">
+                        ({fmt.percentBps(line.tax_rate_bps)})
+                      </span>
+                    </TableCell>
+                    <TableCell className="money">
+                      {fmt.money(BigInt(line.net_minor) + BigInt(line.tax_minor), currency)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableCard>
+        </section>
         <div className="my-5 flex justify-end">
           <TotalsSummary
             aria-label="Purchase order totals"
@@ -605,7 +865,11 @@ export function PurchaseOrderDetailScreen({
             <p className="whitespace-pre-wrap text-sm">{order.memo}</p>
           </section>
         ) : null}
-        <section className="my-6 space-y-3" aria-label="Order activity">
+        <section
+          id="po-activity"
+          className="my-6 space-y-3 scroll-mt-4"
+          aria-label="Order activity"
+        >
           <h2 className="font-semibold">Receipts, bills &amp; history</h2>
           {activity.isPending ? (
             <p className="text-sm text-muted-foreground">Loading activity…</p>
@@ -615,7 +879,9 @@ export function PurchaseOrderDetailScreen({
             <p className="text-sm text-muted-foreground">Loading activity…</p>
           ) : (
             <>
-              <h3 className="text-sm font-medium">Goods receipts</h3>
+              <h3 id="po-receipts" className="scroll-mt-4 text-sm font-medium">
+                Goods receipts
+              </h3>
               {activity.data?.receipts.length ? (
                 <ul className="divide-y rounded-lg border">
                   {activity.data.receipts.map((receipt) => (
@@ -640,6 +906,51 @@ export function PurchaseOrderDetailScreen({
                             Reverse receipt
                           </Button>
                         ) : null}
+                        {fourWayMatching &&
+                        can("purchases.authorise") &&
+                        !receipt.reversed_at &&
+                        !receipt.inspection ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={pending || inspectionMutation.isPending}
+                            onClick={() => {
+                              inspectionRequest.current = crypto.randomUUID();
+                              setInspectionAccepted(
+                                Object.fromEntries(
+                                  receipt.lines.map((line) => [
+                                    line.line_id,
+                                    String(line.quantity),
+                                  ]),
+                                ),
+                              );
+                              setInspectionReceiptId(receipt.id);
+                            }}
+                          >
+                            Inspect quality
+                          </Button>
+                        ) : null}
+                        {receipt.inspection ? (
+                          <>
+                            <StatusBadge
+                              status={receipt.inspection.reversed_at ? "reversed" : "inspected"}
+                            />
+                            {!receipt.inspection.reversed_at && can("purchases.authorise") ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={pending || reverseInspectionMutation.isPending}
+                                onClick={() => {
+                                  inspectionReversalRequest.current = crypto.randomUUID();
+                                  setInspectionReversalReason("");
+                                  setInspectionReversalId(receipt.id);
+                                }}
+                              >
+                                Reverse inspection
+                              </Button>
+                            ) : null}
+                          </>
+                        ) : null}
                       </div>
                       <ul className="mt-2 text-sm text-muted-foreground">
                         {receipt.lines.map((line) => (
@@ -650,6 +961,18 @@ export function PurchaseOrderDetailScreen({
                           </li>
                         ))}
                       </ul>
+                      {receipt.inspection && !receipt.inspection.reversed_at ? (
+                        <ul className="mt-2 text-sm text-muted-foreground">
+                          {receipt.inspection.lines.map((line) => (
+                            <li key={line.lineId}>
+                              {lines.find((row) => row.id === line.lineId)?.description ??
+                                "Order line"}
+                              : {formatQuantity(Number(line.acceptedQuantity))} accepted,{" "}
+                              {formatQuantity(Number(line.rejectedQuantity))} rejected
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                       {receipt.reversal_reason ? (
                         <p className="mt-2 text-sm">Reason: {receipt.reversal_reason}</p>
                       ) : null}
@@ -659,7 +982,58 @@ export function PurchaseOrderDetailScreen({
               ) : (
                 <p className="text-sm text-muted-foreground">No receipt documents recorded.</p>
               )}
-              <h3 className="pt-2 text-sm font-medium">Linked bills</h3>
+              <h3 id="po-returns" className="scroll-mt-4 pt-2 text-sm font-medium">
+                Supplier returns
+              </h3>
+              {(activity.data?.returns ?? []).length ? (
+                <ul className="divide-y rounded-lg border">
+                  {(activity.data?.returns ?? []).map((record) => (
+                    <li key={record.id} className="space-y-2 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm">
+                          <strong>{record.reference || "Supplier return"}</strong> ·{" "}
+                          {fmt.date(record.return_date)}
+                          {record.reversed_at ? " · Reversed" : ""}
+                        </p>
+                        {can("purchases.draft") &&
+                        !record.reversed_at &&
+                        !["cancelled", "billed"].includes(order.status) ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={pending}
+                            onClick={() => {
+                              returnReversalRequest.current = crypto.randomUUID();
+                              setReturnReversalReason("");
+                              setReturnReversalId(record.id);
+                            }}
+                          >
+                            Reverse return
+                          </Button>
+                        ) : null}
+                      </div>
+                      <ul className="text-sm text-muted-foreground">
+                        {record.lines.map((returnLine, index) => (
+                          <li key={`${record.id}-${returnLine.line_id}-${index}`}>
+                            {lines.find((line) => line.id === returnLine.line_id)?.description ??
+                              "Order line"}
+                            : {formatQuantity(Number(returnLine.quantity))}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-sm">Reason: {record.reason}</p>
+                      {record.reversal_reason ? (
+                        <p className="text-sm">Reversal reason: {record.reversal_reason}</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">No supplier returns recorded.</p>
+              )}
+              <h3 id="po-bills" className="scroll-mt-4 pt-2 text-sm font-medium">
+                Linked bills
+              </h3>
               {activity.data?.bills.length ? (
                 <ul className="divide-y rounded-lg border">
                   {activity.data.bills.map((bill) => (
@@ -681,7 +1055,9 @@ export function PurchaseOrderDetailScreen({
               ) : (
                 <p className="text-sm text-muted-foreground">No bills created from this order.</p>
               )}
-              <h3 className="pt-2 text-sm font-medium">Audit history</h3>
+              <h3 id="po-audit-history" className="scroll-mt-4 pt-2 text-sm font-medium">
+                Audit history
+              </h3>
               {activity.data?.history.length ? (
                 <ol className="divide-y rounded-lg border">
                   {activity.data.history.map((event) => (
@@ -699,8 +1075,10 @@ export function PurchaseOrderDetailScreen({
             </>
           )}
         </section>
-        <DocumentActions kind="purchase_order" id={orderId} />
-        <DocumentRecordPanel entityType="purchase_order" entityId={orderId} audience="supplier" />
+        <section id="po-documents" aria-label="Purchase order documents" className="scroll-mt-4">
+          <DocumentActions kind="purchase_order" id={orderId} />
+          <DocumentRecordPanel entityType="purchase_order" entityId={orderId} audience="supplier" />
+        </section>
       </RecordWorkspace>
       <Dialog
         open={action !== null}
@@ -898,6 +1276,270 @@ export function PurchaseOrderDetailScreen({
               onClick={() => reverseMutation.mutate()}
             >
               {reverseMutation.isPending ? "Reversing…" : "Reverse receipt"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={inspectionReceiptId !== null}
+        onOpenChange={(open) => {
+          if (!open && !inspectionMutation.isPending) setInspectionReceiptId(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Inspect received goods</DialogTitle>
+            <DialogDescription>
+              Record the accepted quantity for every receipt line. The remainder is recorded as
+              rejected. Accepted quantities become eligible for purchase-order bills.
+            </DialogDescription>
+          </DialogHeader>
+          <fieldset disabled={inspectionMutation.isPending} className="space-y-4">
+            {selectedInspectionReceipt?.lines.map((line) => (
+              <div key={line.line_id} className="grid grid-cols-[1fr_8rem] items-center gap-3">
+                <Label htmlFor={`inspection-${line.line_id}`}>
+                  {lines.find((row) => row.id === line.line_id)?.description ?? "Order line"}
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {formatQuantity(Number(line.quantity))} received; accepted + rejected must equal
+                    receipt
+                  </span>
+                </Label>
+                <Input
+                  id={`inspection-${line.line_id}`}
+                  inputMode="decimal"
+                  value={inspectionAccepted[line.line_id] ?? String(line.quantity)}
+                  onChange={(event) => {
+                    inspectionRequest.current = crypto.randomUUID();
+                    setInspectionAccepted((current) => ({
+                      ...current,
+                      [line.line_id]: event.target.value,
+                    }));
+                  }}
+                />
+              </div>
+            ))}
+          </fieldset>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={inspectionMutation.isPending}
+              onClick={() => setInspectionReceiptId(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={pending || !inspectionValid}
+              onClick={() => inspectionMutation.mutate()}
+            >
+              {inspectionMutation.isPending ? "Saving…" : "Record inspection"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={inspectionReversalId !== null}
+        onOpenChange={(open) => {
+          if (!open && !reverseInspectionMutation.isPending) setInspectionReversalId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reverse quality inspection</DialogTitle>
+            <DialogDescription>
+              Reversal is audited. Void or correct any linked bill first, then reverse the receipt
+              if needed.
+            </DialogDescription>
+          </DialogHeader>
+          <Label htmlFor="inspection-reversal-reason">Reason</Label>
+          <Textarea
+            id="inspection-reversal-reason"
+            maxLength={2000}
+            disabled={reverseInspectionMutation.isPending}
+            value={inspectionReversalReason}
+            onChange={(event) => {
+              inspectionReversalRequest.current = crypto.randomUUID();
+              setInspectionReversalReason(event.target.value);
+            }}
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={reverseInspectionMutation.isPending}
+              onClick={() => setInspectionReversalId(null)}
+            >
+              Keep inspection
+            </Button>
+            <Button
+              disabled={pending || inspectionReversalReason.trim().length < 3}
+              onClick={() => reverseInspectionMutation.mutate()}
+            >
+              {reverseInspectionMutation.isPending ? "Reversing…" : "Reverse inspection"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={returnOpen}
+        onOpenChange={(open) => {
+          if (!returnMutation.isPending) setReturnOpen(open);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Return unbilled goods</DialogTitle>
+            <DialogDescription>
+              Record quantities being sent back against a source receipt. This reduces billable
+              received quantities but does not create a supplier credit, inventory movement, or
+              journal entry. Handle posted bills through a supplier credit note.
+            </DialogDescription>
+          </DialogHeader>
+          <fieldset disabled={returnMutation.isPending} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="po-return-source">Source receipt</Label>
+                <RecordLookupSelect
+                  id="po-return-source"
+                  className="w-full"
+                  value={returnReceiptId}
+                  disabled={returnMutation.isPending}
+                  aria-label="Source receipt"
+                  onValueChange={(value) => {
+                    returnRequest.current = crypto.randomUUID();
+                    setReturnReceiptId(value);
+                    setReturnQuantities({});
+                  }}
+                >
+                  <option value="">Select a receipt</option>
+                  {receiptsAvailableForReturn.map((receipt) => (
+                    <option key={receipt.id} value={receipt.id}>
+                      {receipt.reference || "Goods receipt"} · {fmt.date(receipt.receipt_date)}
+                    </option>
+                  ))}
+                </RecordLookupSelect>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="po-return-date">Return date</Label>
+                <Input
+                  id="po-return-date"
+                  type="date"
+                  value={returnDate}
+                  min={order.order_date}
+                  max={todayDate()}
+                  onChange={(event) => {
+                    returnRequest.current = crypto.randomUUID();
+                    setReturnDate(event.target.value);
+                  }}
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="po-return-reference">Supplier return reference</Label>
+                <Input
+                  id="po-return-reference"
+                  maxLength={200}
+                  value={returnReference}
+                  onChange={(event) => {
+                    returnRequest.current = crypto.randomUUID();
+                    setReturnReference(event.target.value);
+                  }}
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="po-return-reason">Reason</Label>
+                <Textarea
+                  id="po-return-reason"
+                  maxLength={2000}
+                  value={returnReason}
+                  onChange={(event) => {
+                    returnRequest.current = crypto.randomUUID();
+                    setReturnReason(event.target.value);
+                  }}
+                />
+              </div>
+            </div>
+            <div className="space-y-3">
+              {returnableLines.length ? (
+                returnableLines.map(({ line, maximum }) => (
+                  <div key={line.id} className="grid grid-cols-[1fr_8rem] items-center gap-3">
+                    <Label htmlFor={`po-return-quantity-${line.id}`}>
+                      {line.description}
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        Up to {formatQuantity(maximum)} unbilled units on this receipt
+                      </span>
+                    </Label>
+                    <Input
+                      id={`po-return-quantity-${line.id}`}
+                      inputMode="decimal"
+                      value={returnQuantities[line.id] ?? ""}
+                      placeholder="0"
+                      onChange={(event) => {
+                        returnRequest.current = crypto.randomUUID();
+                        setReturnQuantities((current) => ({
+                          ...current,
+                          [line.id]: event.target.value,
+                        }));
+                      }}
+                    />
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Choose a receipt with unbilled quantities to return.
+                </p>
+              )}
+            </div>
+          </fieldset>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={returnMutation.isPending}
+              onClick={() => setReturnOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button disabled={pending || !returnValid} onClick={() => returnMutation.mutate()}>
+              {returnMutation.isPending ? "Recording…" : "Record return"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={returnReversalId !== null}
+        onOpenChange={(open) => {
+          if (!open && !reverseReturnMutation.isPending) setReturnReversalId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reverse supplier return</DialogTitle>
+            <DialogDescription>
+              Reversing restores the unbilled quantity to this purchase order. The reason is
+              retained in its audit history.
+            </DialogDescription>
+          </DialogHeader>
+          <Label htmlFor="po-return-reversal-reason">Reason</Label>
+          <Textarea
+            id="po-return-reversal-reason"
+            maxLength={2000}
+            disabled={reverseReturnMutation.isPending}
+            value={returnReversalReason}
+            onChange={(event) => {
+              returnReversalRequest.current = crypto.randomUUID();
+              setReturnReversalReason(event.target.value);
+            }}
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={reverseReturnMutation.isPending}
+              onClick={() => setReturnReversalId(null)}
+            >
+              Keep return
+            </Button>
+            <Button
+              disabled={pending || returnReversalReason.trim().length < 3}
+              onClick={() => reverseReturnMutation.mutate()}
+            >
+              {reverseReturnMutation.isPending ? "Reversing…" : "Reverse return"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -104,7 +104,7 @@ test("staff assign, resize and end an add-on from the subscription page", async 
   await invoices.getByRole("button", { name: "End now" }).click();
   await dialogReason(page).fill("Customer downgraded");
   await page.getByRole("alertdialog").getByRole("button", { name: "End now" }).click();
-  await expect(invoices).toContainText("Cancelled");
+  await expect(invoices).toContainText("Ended");
   await expect(invoices.getByRole("button", { name: "Change" })).toHaveCount(0);
 });
 

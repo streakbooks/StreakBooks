@@ -1,7 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SHORTCUT_PROFILES_KEY, validateShortcutProfiles, type ShortcutProfile } from "./profiles";
-import { SHORTCUT_PREFERENCE_KEY, validatePreferences, type ShortcutPreferences } from "./keybindings";
+import {
+  SHORTCUT_PREFERENCE_KEY,
+  validatePreferences,
+  type ShortcutPreferences,
+} from "./keybindings";
 
 export const getShortcutPreferences = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -14,7 +18,9 @@ export const getShortcutPreferences = createServerFn({ method: "GET" })
       .eq("preference_key" as never, SHORTCUT_PREFERENCE_KEY as never)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    return data ? validatePreferences((data as { preference_value: unknown }).preference_value) : {};
+    return data
+      ? validatePreferences((data as { preference_value: unknown }).preference_value)
+      : {};
   });
 
 export const saveShortcutPreferences = createServerFn({ method: "POST" })
@@ -45,7 +51,9 @@ export const getShortcutProfiles = createServerFn({ method: "GET" })
       .eq("preference_key" as never, SHORTCUT_PROFILES_KEY as never)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    return data ? validateShortcutProfiles((data as { preference_value: unknown }).preference_value) : [];
+    return data
+      ? validateShortcutProfiles((data as { preference_value: unknown }).preference_value)
+      : [];
   });
 
 export const saveShortcutProfiles = createServerFn({ method: "POST" })

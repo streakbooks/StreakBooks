@@ -13,7 +13,7 @@
   "invariant": "Every top-level sidebar item and every authenticated route file must appear exactly once in this manifest. New ones require an explicit coverage entry. Inventory inclusion is not implementation verification.",
   "counts": {
     "sidebarModules": 34,
-    "authenticatedRouteFiles": 196,
+    "authenticatedRouteFiles": 198,
     "supportingRouteFiles": 31,
     "publicRouteFiles": 1
   },
@@ -195,6 +195,7 @@
       "label": "Purchases",
       "href": "/purchases",
       "routeFiles": [
+        "purchases/agreements.tsx",
         "purchases/bills.$billId.edit.tsx",
         "purchases/bills.$billId.tsx",
         "purchases/bills.index.tsx",
@@ -223,6 +224,7 @@
         "purchases/recurring.new.tsx",
         "purchases/requisitions.tsx",
         "purchases/requisitions.new.tsx",
+        "purchases/rfqs.tsx",
         "purchases/route.tsx",
         "purchases/settings.tsx",
         "purchases/statements.tsx",

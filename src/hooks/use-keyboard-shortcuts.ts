@@ -5,7 +5,8 @@ import { effectiveBindings, type ShortcutId } from "@/lib/shortcuts/keybindings"
 import { getShortcutPreferences } from "@/lib/shortcuts/preferences.functions";
 import { registerShortcut } from "@/lib/shortcuts/dispatcher";
 
-export const shortcutQueryKey = (userId: string | undefined) => ["keyboard-shortcuts", userId] as const;
+export const shortcutQueryKey = (userId: string | undefined) =>
+  ["keyboard-shortcuts", userId] as const;
 export function useShortcutPreferences(userId: string | undefined) {
   const fetch = useServerFn(getShortcutPreferences);
   return useQuery({

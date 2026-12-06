@@ -86,7 +86,11 @@ export const getOrganisationConfig = createServerFn({ method: "GET" })
     };
     return {
       category: typed.category,
-      document: toSettingsDocument(typed.document),
+      document: toSettingsDocument(
+        category === "purchases"
+          ? { ...defaultDocumentFor(category), ...(typed.document as Record<string, unknown>) }
+          : typed.document,
+      ),
       version: typed.version,
       updated_at: typed.updated_at,
     };

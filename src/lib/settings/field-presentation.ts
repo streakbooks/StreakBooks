@@ -105,6 +105,15 @@ const FIELDS: Record<string, SettingsFieldPresentation> = {
     label: "Show supplier summary by default",
     description: "Display supplier details when opening purchase workflows.",
   },
+  "purchases.procurement_profile": {
+    label: "Procurement profile",
+    description:
+      "Choose a starting point. The supported controls remain individually customizable.",
+  },
+  "purchases.requisitions_enabled": {
+    label: "Purchase requisitions",
+    description: "Allow employees to request purchases for review before orders are raised.",
+  },
   "purchases.bills_inbox_enabled": {
     label: "Enable bills inbox",
     description: "Enable the document inbox preference; email delivery requires setup.",
@@ -125,6 +134,11 @@ const FIELDS: Record<string, SettingsFieldPresentation> = {
   "purchases.three_way_matching": {
     label: "Enable three-way matching",
     description: "Use purchase-order, receipt and bill matching where implemented.",
+  },
+  "purchases.four_way_matching": {
+    label: "Require quality inspection before billing",
+    description:
+      "Require accepted inspection quantities in addition to order, receipt and bill matching.",
   },
   "purchases.contractor_1099_tracking": {
     label: "Track contractor 1099 details",

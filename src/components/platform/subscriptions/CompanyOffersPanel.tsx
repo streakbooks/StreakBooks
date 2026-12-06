@@ -293,6 +293,9 @@ export function CompanyOffersPanel({
                 placeholder="Upgrade to Professional with 15% off"
                 onChange={(e) => setTitle(e.target.value)}
               />
+              <span className="mt-1 block text-xs text-muted-foreground">
+                The heading the customer sees on the offer card in Settings → Subscription.
+              </span>
             </label>
             <label className="sm:col-span-2">
               Message (optional)
@@ -304,7 +307,7 @@ export function CompanyOffersPanel({
                 onChange={(e) => setMessage(e.target.value)}
               />
             </label>
-            <label className="sm:col-span-2">
+            <label className="border-t pt-3 sm:col-span-2">
               Reason (recorded in the audit log)
               <Input
                 className="mt-1"
@@ -312,6 +315,9 @@ export function CompanyOffersPanel({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
+              <span className="mt-1 block text-xs text-muted-foreground">
+                For staff only. The customer never sees this.
+              </span>
             </label>
             {error ? (
               <p role="alert" className="text-destructive-ink sm:col-span-2">

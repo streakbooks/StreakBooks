@@ -32,7 +32,13 @@ export function buildNavigationShortcuts<P extends string>(
   function add(item: NavigationItem<P>, category: string, parentPermission?: P) {
     if (!item.to.startsWith("/") || item.to.startsWith("//")) return;
     const root = roots.get(item.to);
-    const permissions = Array.from(new Set([parentPermission, item.permission, root?.permission].filter((permission): permission is P => permission !== undefined)));
+    const permissions = Array.from(
+      new Set(
+        [parentPermission, item.permission, root?.permission].filter(
+          (permission): permission is P => permission !== undefined,
+        ),
+      ),
+    );
     if (!permissions.length && !publicWorkspacePaths.has(item.to)) return;
     const existing = result.get(item.to);
     if (existing) {

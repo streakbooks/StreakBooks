@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Search, SlidersHorizontal } from "lucide-react";
 import { useActiveCompany } from "@/hooks/use-active-company";
+import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
 import { useFormat } from "@/hooks/use-format";
 import {
   globalSearch,
@@ -51,6 +52,7 @@ export function GlobalSearch({ className, userId }: { className?: string; userId
   const companyId = company?.id;
   const navigate = useNavigate();
   const runSearch = useServerFn(globalSearch);
+  const getPurchasesConfig = useServerFn(getOrganisationConfig);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -88,17 +90,26 @@ export function GlobalSearch({ className, userId }: { className?: string; userId
       runSearch({ data: { companyId: companyId!, q: debounced, category, limit: resultLimit } }),
     staleTime: 15_000,
   });
+  const purchasesConfig = useQuery({
+    queryKey: ["organisation-config", companyId, "purchases"],
+    queryFn: () => getPurchasesConfig({ data: { companyId: companyId!, category: "purchases" } }),
+    enabled: Boolean(companyId),
+  });
 
   const allActions = useMemo(() => buildPaletteActions(), []);
-  const actions = useMemo(
-    () => (category !== "all" || q.trim() === "" ? [] : filterPaletteActions(allActions, q)),
-    [allActions, q, category],
-  );
+  const actions = useMemo(() => {
+    if (category !== "all" || q.trim() === "") return [];
+    const requisitionsEnabled = purchasesConfig.data?.document["requisitions_enabled"] === true;
+    return filterPaletteActions(allActions, q).filter(
+      (action) => action.id !== "new-purchase-requisition" || requisitionsEnabled,
+    );
+  }, [allActions, q, category, purchasesConfig.data]);
   const [isMac, setIsMac] = useState(false);
   useEffect(() => {
     setIsMac(/mac|iphone|ipad/i.test(navigator.platform));
   }, []);
-  const shortcut = bindings.find((binding) => binding.startsWith(isMac ? "Meta+" : "Ctrl+")) ?? bindings[0];
+  const shortcut =
+    bindings.find((binding) => binding.startsWith(isMac ? "Meta+" : "Ctrl+")) ?? bindings[0];
   const searchLabel = shortcut ? `Search (${shortcut})` : "Search";
   const hits = searchQ.data ?? [];
 

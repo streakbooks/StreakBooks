@@ -251,7 +251,14 @@ function OrderForm({
     colKey: (typeof ORDER_NUMERIC_COLS)[number],
   ) => {
     if (locked) return;
-    if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+    if (
+      event.nativeEvent.isComposing ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.defaultPrevented
+    )
+      return;
     if (event.repeat && event.key === "Enter") {
       event.preventDefault();
       return;
@@ -305,7 +312,10 @@ function OrderForm({
     event.preventDefault();
     const startCol = ORDER_NUMERIC_COLS.indexOf(colKey);
     if (startCol < 0) return;
-    if (rowIndex + grid.length > Math.max(lines.length, 200) || grid.some((row) => row.length > ORDER_NUMERIC_COLS.length - startCol)) {
+    if (
+      rowIndex + grid.length > Math.max(lines.length, 200) ||
+      grid.some((row) => row.length > ORDER_NUMERIC_COLS.length - startCol)
+    ) {
       toast.error("Pasted data exceeds the available order rows or numeric columns.");
       return;
     }

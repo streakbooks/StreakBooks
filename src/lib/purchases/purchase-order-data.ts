@@ -32,6 +32,8 @@ export type PurchaseOrderDetail = {
     quantity: number;
     /** Cumulative goods received; 0 when the receipt migration is not applied yet. */
     quantity_received?: number;
+    quantity_inspected?: number;
+    quantity_accepted?: number;
     /** Cumulative quantity already converted to bills. */
     quantity_billed?: number;
     unit_price_minor: number;

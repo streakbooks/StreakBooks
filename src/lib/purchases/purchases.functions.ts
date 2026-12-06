@@ -259,7 +259,23 @@ export const listSuppliers = createServerFn({ method: "GET" })
     if (data.q) q = q.ilike("name" as never, ilikePattern(data.q) as never);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    return (rows ?? []) as unknown as Array<{
+      id: string;
+      name: string;
+      email: string;
+      phone: string | null;
+      tax_number: string | null;
+      payment_terms_days: number | null;
+      is_active: boolean;
+      kind: string;
+      default_currency: string | null;
+      billing_address_line1: string | null;
+      billing_address_line2: string | null;
+      billing_city: string | null;
+      billing_region: string | null;
+      billing_postal: string | null;
+      billing_country: string | null;
+    }>;
   });
 
 export const upsertSupplier = createServerFn({ method: "POST" })

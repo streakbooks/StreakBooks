@@ -1654,6 +1654,34 @@ html[data-ui-density="comfortable"]
 .lb-transaction-workspace [data-slot="transaction-details"] {
   padding-block: 0.75rem;
 }
+[data-workspace-profile="fluid"]
+  :is(.lb-transaction-workspace, .lb-record-workspace, .lb-list-workspace) {
+  width: 100%;
+  max-width: none;
+  margin-inline: auto;
+}
+[data-workspace-profile="wide"]
+  :is(.lb-transaction-workspace, .lb-record-workspace, .lb-list-workspace),
+[data-workspace-profile="split-pane"]
+  :is(.lb-transaction-workspace, .lb-record-workspace, .lb-list-workspace) {
+  width: min(100%, 1680px);
+  margin-inline: auto;
+}
+[data-workspace-profile="wide"] [data-slot="bill-entry"],
+[data-workspace-profile="split-pane"] [data-slot="bill-entry"] {
+  max-width: 1680px;
+  margin-inline: auto;
+}
+[data-workspace-profile="standard"]
+  :is(.lb-transaction-workspace, .lb-record-workspace, .lb-list-workspace) {
+  width: min(100%, 1280px);
+  margin-inline: auto;
+}
+[data-workspace-profile="focused"]
+  :is(.lb-transaction-workspace, .lb-record-workspace, .lb-list-workspace) {
+  width: min(100%, 960px);
+  margin-inline: auto;
+}
 .lb-transaction-workspace [data-slot="transaction-details"] :where(label) {
   font-size: 0.75rem;
   font-weight: 550;
@@ -1673,4 +1701,52 @@ html[data-ui-density="comfortable"]
     input:not([type="checkbox"]):not([type="radio"])
   ) {
   max-width: 100%;
+}
+
+/* Entry screens share a compact heading and preserve room for editable rows. */
+:where(
+    .lb-transaction-workspace,
+    [data-slot="bill-workspace-layout"],
+    [data-workspace-profile]:not([data-workspace-profile="fluid"])
+  )
+  .lb-page-header {
+  margin-bottom: 0;
+  padding-bottom: var(--lb-space-2);
+  gap: var(--lb-space-2);
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+:where(
+    .lb-transaction-workspace,
+    [data-slot="bill-workspace-layout"],
+    [data-workspace-profile]:not([data-workspace-profile="fluid"])
+  )
+  .lb-workspace-heading {
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+.lb-transaction-workspace {
+  padding-block-start: var(--lb-space-2);
+}
+.lb-transaction-workspace [data-slot="transaction-details"] {
+  padding: var(--lb-space-2) var(--lb-space-3);
+}
+@media (min-width: 80rem) {
+  [data-workspace-profile="wide"] [data-slot="bill-entry"]:only-child,
+  [data-slot="bill-workspace-layout"]:not(:has(aside)) [data-slot="bill-entry"] {
+    max-width: min(84vw, 105rem);
+    margin-inline: auto;
+  }
+}
+
+[data-workspace-profile]:not([data-workspace-profile="fluid"]):has(
+    main .lb-page-header nav[aria-label="Breadcrumb"]
+  )
+  > .lb-page-context-header {
+  display: none;
+}
+[data-workspace-profile]:not([data-workspace-profile="fluid"]) > .lb-workspace-topbar {
+  height: max(3rem, var(--lb-control-height-coarse));
+  min-height: var(--lb-control-height-coarse);
 }

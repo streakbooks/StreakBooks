@@ -1,4 +1,5 @@
 import type { Permission } from "@/lib/permissions";
+import type { WorkspaceProfile } from "@/lib/workspace-mode";
 
 export type CreateGroup =
   "sales" | "purchases" | "banking" | "accounting" | "contacts" | "documents";
@@ -16,6 +17,8 @@ export type CreateAction = {
   /** Ready actions open the existing workflow. Blocked actions stay visible and disabled. */
   availability: "ready" | "blocked";
   width: CreateWidth;
+  /** Canonical responsive presentation shared by menu and direct-route entry points. */
+  workspaceProfile: WorkspaceProfile;
   route: string | null;
   component: string | null;
   backend: string | null;
@@ -41,6 +44,7 @@ export const CREATE_PENDING_JOURNAL =
 export const CREATE_ACTIONS: readonly CreateAction[] = [
   {
     id: "invoice",
+    workspaceProfile: "wide",
     label: "Invoice",
     group: "sales",
     aliases: ["sales invoice", "customer invoice", "ar"],
@@ -55,6 +59,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "quote",
+    workspaceProfile: "wide",
     label: "Quote / Estimate",
     group: "sales",
     aliases: ["quote", "estimate", "proposal"],
@@ -69,6 +74,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "sales_order",
+    workspaceProfile: "wide",
     label: "Sales order",
     group: "sales",
     aliases: ["customer order", "sales order", "order confirmation"],
@@ -83,6 +89,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "sales_receipt",
+    workspaceProfile: "wide",
     label: "Sales receipt",
     group: "sales",
     aliases: ["cash sale", "sales receipt"],
@@ -97,6 +104,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "receive_payment",
+    workspaceProfile: "wide",
     label: "Receive payment",
     group: "sales",
     aliases: ["customer payment", "receipt", "ar receipt"],
@@ -111,6 +119,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "customer_credit",
+    workspaceProfile: "wide",
     label: "Customer credit note",
     group: "sales",
     aliases: ["credit note", "sales credit", "customer credit"],
@@ -125,6 +134,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "customer_refund",
+    workspaceProfile: "wide",
     label: "Customer refund",
     group: "sales",
     aliases: ["refund customer", "ar refund"],
@@ -139,6 +149,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "recurring_invoice",
+    workspaceProfile: "wide",
     label: "Recurring invoice",
     group: "sales",
     aliases: ["repeating invoice", "sales schedule"],
@@ -153,6 +164,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "customer_statement",
+    workspaceProfile: "fluid",
     label: "Customer statement",
     group: "sales",
     aliases: ["statement", "ar statement"],
@@ -167,6 +179,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "bill",
+    workspaceProfile: "wide",
     label: "Bill",
     group: "purchases",
     aliases: ["supplier bill", "ap bill", "purchase bill"],
@@ -181,6 +194,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "recurring_bill",
+    workspaceProfile: "wide",
     label: "Recurring bill",
     group: "purchases",
     aliases: ["repeating bill", "bill template"],
@@ -195,6 +209,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "purchase_order",
+    workspaceProfile: "wide",
     label: "Purchase order",
     group: "purchases",
     aliases: ["po", "order"],
@@ -209,6 +224,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "purchase_requisition",
+    workspaceProfile: "wide",
     label: "Purchase requisition",
     group: "purchases",
     aliases: ["requisition", "purchase request", "PR"],
@@ -223,6 +239,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "pay_bill",
+    workspaceProfile: "wide",
     label: "Quick payment",
     group: "purchases",
     aliases: ["pay bill", "supplier payment", "quick payment"],
@@ -237,6 +254,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "expense",
+    workspaceProfile: "wide",
     label: "Spend money",
     group: "banking",
     aliases: ["spend money", "direct expense", "cash expense"],
@@ -251,6 +269,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "supplier_credit",
+    workspaceProfile: "wide",
     label: "Supplier credit",
     group: "purchases",
     aliases: ["supplier credit note", "ap credit"],
@@ -265,6 +284,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "supplier_refund",
+    workspaceProfile: "wide",
     label: "Supplier refund",
     group: "purchases",
     aliases: ["refund from supplier", "ap refund"],
@@ -279,6 +299,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "reimbursement",
+    workspaceProfile: "standard",
     label: "Expense claim",
     group: "purchases",
     aliases: ["expense claim", "employee claim", "mileage", "expense management"],
@@ -286,13 +307,14 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
     status: "REUSABLE",
     availability: "ready",
     width: "wide",
-    route: "/expense-management/my-expenses",
+    route: "/expense-management/my-expenses/new",
     component: "ExpenseManagementClaimsPage",
     backend: "Expense Management module (Create menu opens ?create=true)",
     blocker: null,
   },
   {
     id: "receive_money",
+    workspaceProfile: "wide",
     label: "Receive money",
     group: "banking",
     aliases: ["direct receipt", "other income"],
@@ -307,6 +329,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "bank_deposit",
+    workspaceProfile: "wide",
     label: "Bank deposit",
     group: "banking",
     aliases: ["undeposited funds", "deposit slip"],
@@ -321,6 +344,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "bank_transfer",
+    workspaceProfile: "wide",
     label: "Transfer money",
     group: "banking",
     aliases: ["transfer", "move money"],
@@ -335,6 +359,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "card_payment",
+    workspaceProfile: "wide",
     label: "Credit card payment",
     group: "banking",
     aliases: ["pay credit card", "card payment"],
@@ -349,6 +374,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "manual_journal",
+    workspaceProfile: "wide",
     label: "Manual Journal",
     group: "accounting",
     aliases: ["journal", "general journal"],
@@ -363,6 +389,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "recurring_journal",
+    workspaceProfile: "wide",
     label: "Recurring journal",
     group: "accounting",
     aliases: ["repeating journal"],
@@ -377,6 +404,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "bank_adjustment",
+    workspaceProfile: "wide",
     label: "Bank adjustment",
     group: "banking",
     aliases: ["bank fee", "interest", "adjustment"],
@@ -391,6 +419,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "customer",
+    workspaceProfile: "focused",
     label: "Customer",
     group: "sales",
     aliases: ["new customer", "client"],
@@ -405,6 +434,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "supplier",
+    workspaceProfile: "focused",
     label: "Supplier",
     group: "purchases",
     aliases: ["vendor", "new supplier"],
@@ -419,6 +449,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "product",
+    workspaceProfile: "focused",
     label: "Product / Service",
     group: "contacts",
     aliases: ["item", "service", "sku"],
@@ -433,6 +464,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "fixed_asset",
+    workspaceProfile: "standard",
     label: "Fixed asset",
     group: "accounting",
     aliases: ["asset", "register asset", "capitalise"],
@@ -447,6 +479,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "account",
+    workspaceProfile: "focused",
     label: "New Account",
     group: "accounting",
     aliases: ["chart of accounts", "gl account", "ledger account", "chart of account"],
@@ -461,6 +494,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "project",
+    workspaceProfile: "focused",
     label: "Project",
     group: "contacts",
     aliases: ["tracking", "job"],
@@ -475,6 +509,7 @@ export const CREATE_ACTIONS: readonly CreateAction[] = [
   },
   {
     id: "document_upload",
+    workspaceProfile: "split-pane",
     label: "Document upload",
     group: "documents",
     aliases: ["upload", "attachment", "file"],

@@ -196,6 +196,15 @@ export function statusAction(
   return { kind: "resume", disabledReason: null };
 }
 
+/** Button wording: a suspended code is resumed; a code that was never on is turned on. */
+export function statusActionLabel(
+  action: { kind: "suspend" | "resume" },
+  p: Pick<Promotion, "status">,
+): "Suspend" | "Resume" | "Turn on" {
+  if (action.kind === "suspend") return "Suspend";
+  return p.status === "suspended" ? "Resume" : "Turn on";
+}
+
 export type PromotionListSearch = {
   q?: string | undefined;
   status?: PromotionStatus | undefined;
@@ -221,7 +230,8 @@ export function parsePromotionDetailSearch(raw: Record<string, unknown>): {
 export const promotionActionLabels: Record<string, string> = {
   "coupon.saved": "Code saved",
   "coupon.suspended": "Suspended",
-  "coupon.resumed": "Turned on",
+  "coupon.activated": "Turned on",
+  "coupon.resumed": "Resumed",
   "coupon.eligibility_changed": "Eligibility changed",
   "coupon.provider_linked": "Provider offer linked",
 };

@@ -10,13 +10,22 @@ export function validateShortcutProfiles(input: unknown): ShortcutProfile[] {
   }
   const names = new Set<string>();
   return Array.from(input, (item: unknown) => {
-    if (!item || typeof item !== "object" || Array.isArray(item) ||
-        !("name" in item) || typeof item.name !== "string" ||
-        !("bindings" in item)) {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      Array.isArray(item) ||
+      !("name" in item) ||
+      typeof item.name !== "string" ||
+      !("bindings" in item)
+    ) {
       throw new Error("Invalid keyboard shortcut profile.");
     }
     const name = item.name.trim();
-    if (!name || name.length > 60 || /[\u0000-\u001f\u007f]/.test(name)) {
+    const containsControlCharacters = Array.from(name).some((character) => {
+      const codePoint = character.codePointAt(0) ?? 0;
+      return codePoint <= 0x1f || codePoint === 0x7f;
+    });
+    if (!name || name.length > 60 || containsControlCharacters) {
       throw new Error("Enter a profile name of 1–60 characters.");
     }
     const key = name.toLocaleLowerCase("en-US");

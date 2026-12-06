@@ -66,11 +66,11 @@ two-/three-way matching at capture time remain follow-up work.
 
 | Capability                             | Local core                                                                                                                                                                                                           | Production status / evidence                                                                                                                                                                                                                                                                                                                                                                                      |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Multi-engine OCR consensus             | Adapter contract, parallel isolation and consensus; local browser runtime bundles Tesseract.js and PaddleOCR PP-OCRv5 with same-origin models and ONNX WASM                                                          | Headless Chromium smoke exercises both engines for images and scanned PDFs, exact-text deduplication, line provenance and zero remote requests; benchmark corpus and independent competitor runs remain unexecuted                                                                                                                                                                                                |
-| PDF parsing and scanned pages          | Local follow-up reads positioned PDF text, renders sparse/scanned pages, and runs local OCR engines for image and scanned PDF content                                                                                | Synthetic browser smoke covers digital PDFs, scanned PDFs, JPEG/PNG paths; code supports up to 8 MB and 10 PDF pages; representative real-world corpus untested                                                                                                                                                                                                                                                   |
-| Classification and invoice headers     | Deterministic text heuristics with page evidence displayed in the review panel                                                                                                                                       | Unit fixtures only; multilingual coverage incomplete                                                                                                                                                                                                                                                                                                                                                              |
+| Multi-engine OCR consensus             | Adapter contract, parallel isolation and consensus; local browser runtime bundles Tesseract.js and PaddleOCR PP-OCRv5 with same-origin models and ONNX WASM                                                          | Headless Chromium smoke exercises both engines for images and scanned PDFs, line provenance and zero remote requests. A 10-document Portuguese gold-label pilot ran, but field accuracy and latency remain below release expectations; no independent competitor run                                                                                                                                                  |
+| PDF parsing and scanned pages          | Local follow-up reads positioned PDF text, renders sparse/scanned pages, and runs local OCR engines for image and scanned PDF content                                                                                | Synthetic browser smoke covers digital PDFs, scanned PDFs, JPEG/PNG paths; code supports up to 8 MB and 10 PDF pages. Ten local scanned images were benchmarked; this small one-company pilot is not a global or performance-scale evaluation                                                                                                                                                                     |
+| Classification and invoice headers     | Deterministic text heuristics with page evidence displayed in the review panel; selected local OCR language guides date interpretation and Portuguese header labels                                                   | Unit fixtures cover Portuguese invoice terms and locale-aware day-first dates; broader multilingual and document-type accuracy remains unverified                                                                                                                                                                                                                                                              |
 | Line items and tax                     | Layout-preserving row heuristics, ISO currency minor units from local Intl data with a curated offline fallback, ambiguous-symbol abstention, explicit rates; exact-rate suggestions from company purchase tax codes | Unit fixtures cover global currency precision, ambiguous currency abstention, exact jurisdiction/date matching and abstention for zero-rate and ambiguous treatments; no live tax-code workflow or real-world jurisdiction corpus verification yet                                                                                                                                                                |
-| Supplier recognition and GL prediction | Repeated accepted supplier-name corrections can adjust a close local OCR match; same-company posted supplier bills rank likely expense/asset accounts by line description                                            | Supplier aliases are matched only in an explicit supplier line or the first eight OCR lines; tied candidates abstain and cannot supply profile defaults. Supplier correction and coding history are tenant-scoped. GL suggestions require purchases and accounting view permissions, active supplier identity, posted source bills, and active postable accounts; history scores are not calibrated probabilities |
+| Supplier recognition and GL prediction | Repeated accepted supplier-name corrections can adjust a close local OCR match; cautious document-header candidates can surface for review; same-company posted supplier bills rank likely expense/asset accounts by line description | Aliases require explicit supplier evidence; low-confidence header candidates are explicitly marked for review and never treated as verified supplier identity. Tied candidates abstain and cannot supply profile defaults. Supplier correction and coding history are tenant-scoped. GL suggestions require purchases and accounting view permissions, active supplier identity, posted source bills, and active postable accounts; history scores are not calibrated probabilities |
 | Learning from corrections              | Human-saved field changes emit append-only, tenant-scoped review events with actor and before/after values; review history displays them                                                                             | Isolated PostgreSQL trigger, permission, immutability and cross-company RLS tests pass; repeated supplier names are consumed only when confidence and separation thresholds pass                                                                                                                                                                                                                                  |
 | Fraud and duplicate signals            | Identical file/reference/amount/date and bank-change/outlier signals; supplier bills, purchase expenses, visible expense claims, and customer sales invoices                                                         | Permission-scoped lookup is capped at 500 rows per record type and surfaces truncation; counterparties must resolve to one exact same-company contact, customer invoices require `sales.view`, and expense-claim visibility follows expense permissions/RLS. Banking and an indexed cross-module duplicate service remain uncovered; not authenticated-staging verified                                           |
 | 2-way / 3-way PO matching              | Quantity, unit-price, receipt checks and fuzzy one-to-one line assignment                                                                                                                                            | Document review reads approved same-company purchase orders and shows advisory matches; no writes or posting. Token/character similarity handles reordered descriptions, price only ranks eligible lines, and large comparisons disclose incomplete fuzzy coverage. No authenticated live database workflow test yet                                                                                              |
@@ -83,20 +83,56 @@ The local follow-up loads files through the existing authenticated attachment do
 the response to 8 MB, disables ambient credentials and remote redirects, and processes bytes in the
 browser. PNG/JPEG signatures and dimensions are checked before decode; raster input is capped at
 32 million pixels and 20,000 pixels per axis. It bundles PDF.js, the Tesseract.js worker/WASM core
-and English `best_int` trained data, plus PaddleOCR PP-OCRv5 detection/recognition models and ONNX
+and English `best_int` trained data, optional German, French, Spanish, Portuguese, Italian and Dutch
+trained data, plus PaddleOCR PP-OCRv5 detection/recognition models and ONNX
 Runtime WASM, all served by the application origin. Model archives are checksum-pinned and clean
 builds verify their SHA-256.
 Documents are not uploaded to OCR services. See
 [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md).
 
-`npm run test:idp:browser` exercises an embedded English invoice image, a digital-text PDF and a
-scanned-image PDF in headless Chromium using the bundled workers/models. Set `IDP_TEST_CHROMIUM_PATH`
+Local Tesseract and Paddle model workers are reused while captures are serialized within one browser
+tab, then released after 90 seconds idle. This avoids repeating model initialization for immediate
+batch captures; it does not yet provide server-side queueing or cross-tab scheduling.
+
+`npm run test:idp:browser` exercises embedded English and Portuguese invoice images, a digital-text
+PDF and a scanned-image PDF in headless Chromium using the bundled workers/models. Set `IDP_TEST_CHROMIUM_PATH`
 to an installed Chrome/Chromium executable when Playwright's pinned browser is unavailable. The
-latest observed local times were 6,583 ms for the dual-engine image path, 5,959 ms for the
-dual-engine scanned PDF path, and 775 ms for digital PDF text parsing. Both OCR engines return the
-expected synthetic text and the browser records zero remote requests. These are synthetic
+latest observed local times were 5,746 ms for the dual-engine English image path, 3,349 ms for the
+dual-engine scanned PDF path, 581 ms for digital PDF text parsing, and 1,764 ms for the synthetic
+Portuguese image. Both OCR engines return the expected synthetic text and the browser records zero remote requests. These are synthetic
 single-document smoke timings, not throughput benchmarks; they omit attachment storage/network
 latency and do not predict real-document accuracy or production concurrency.
+
+Local OCR language selection currently supports English, German, French, Spanish, Portuguese,
+Italian and Dutch. Non-English selections run alongside English so common accounting labels remain
+recognisable. All language weights are served from the application origin and their upstream source
+hashes are pinned. Locale-aware date interpretation and a first set of Portuguese invoice labels are
+implemented. The browser smoke verifies model loading and synthetic text only, not real-world accuracy.
+
+## Rights-cleared Portuguese real-document pilot
+
+The optional `npm run benchmark:idp:portuguese` harness scores a deterministic, evenly spaced sample
+of up to 100 scanned invoice/receipt documents against the Portuguese-language dataset at
+[Zenodo DOI 10.5281/zenodo.6371710](https://zenodo.org/records/6371710), licensed CC BY 4.0. The
+record describes 813 images with transcribed supplier, date, total, tax, reference, and identity
+fields. Download `1_Images.zip` and `2_Annotations_Json.zip` into the ignored
+`work/idp-zenodo-benchmark/` directory. The harness checks both published MD5 checksums, processes
+images only in local Chromium, emits aggregate exact-match rates with Wilson 95% intervals and
+latency percentiles, and never logs or uploads document values. This one-company, Portuguese corpus
+is a language pilot, not a representative global benchmark and not a competitor comparison.
+
+The latest complete 10-document run (before the VAT amount refinement) completed locally with zero
+remote requests. Exact match was supplier 0/10, reference 1/10, issue date 6/9, total 3/10 and tax
+0/9. Raw OCR text contained the annotated supplier and reference strings in 8/10 documents each, and
+the expected total/tax amounts in 10/10 and 9/9. Supplier/reference fields were populated in 10/10
+and 7/10; the selected evidence contained the expected supplier in 0/10 and reference in 3/10 cases.
+Date, total and tax presence was 7/9, 5/10 and 2/9. Full local capture latency was p50 33,997 ms and
+p95 61,929 ms on this Windows run. A subsequent IVA-percentage parser refinement passes its unit
+fixture, but a same-size corpus rerun did not complete: Chrome exited before scoring; a single
+document Edge smoke passed with 74,265 ms local capture latency. Treat the 10-document numbers as the
+last complete corpus result, not evidence for the later refinement. These results expose substantial
+accuracy and speed gaps and do not support feature-parity, superiority, or production-readiness
+claims.
 
 ## Competitor benchmark (capabilities, not an accuracy contest)
 
@@ -132,9 +168,11 @@ line-count accuracy when only counts are labelled, failed cases, per-field confi
 corpus. Failed extractions remain in expected-field and expected-line denominators; count-only labels
 do not inflate line identity precision/recall. The included fixture checks those metrics and catches
 regressions in labels, amounts, dates, tax, arithmetic, duplicate signals and matching; it cannot
-estimate production extraction accuracy or compare the named vendors.
-The repo currently has no approved, de-identified, rights-cleared gold corpus or competitor
-accounts/API credentials, so no real-world quality or speed benchmark is claimed.
+estimate production extraction accuracy or compare the named vendors. The repository now has one
+rights-cleared, public Portuguese invoice/receipt gold corpus and a small completed pilot as
+described above. The corpus is single-company and language-specific; no stratified global gold
+corpus, hands-on competitor accounts, or competitor API credentials are available, so no competitor
+accuracy comparison, global quality claim, or performance-at-scale claim is made.
 
 Before a superiority or production-readiness statement, obtain a rights-cleared corpus stratified by
 country, language, digital/scanned quality, multi-page layout, supplier, tax regime and document kind.

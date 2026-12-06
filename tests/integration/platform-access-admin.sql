@@ -99,6 +99,13 @@ SELECT pg_temp.as_user('da000000-0000-4000-8000-0000000000f1', 'aal2');
 SELECT pg_temp.ok(EXISTS (SELECT 1 FROM jsonb_array_elements(public.platform_access_overview() -> 'staff') s
   WHERE s ->> 'email' = 'b1@access.test' AND s -> 'customRoles' -> 0 ->> 'name' = 'Approvals desk' AND NOT (s ->> 'mfa')::boolean),
   'Staff list shows custom roles and MFA status');
+SELECT pg_temp.ok(EXISTS (SELECT 1 FROM jsonb_array_elements(public.platform_access_overview() -> 'history') h
+  WHERE h ->> 'action' = 'role.save' AND h ->> 'entityLabel' = 'Approvals desk'
+    AND jsonb_typeof(h -> 'changes' -> 'added') = 'array')
+  AND EXISTS (SELECT 1 FROM jsonb_array_elements(public.platform_access_overview() -> 'history') h
+  WHERE h ->> 'action' = 'role.assign' AND h ->> 'entityLabel' IS NOT NULL)
+  AND (SELECT bool_and(s ? 'lastActiveAt') FROM jsonb_array_elements(public.platform_access_overview() -> 'staff') s),
+  'Access history names the role or person and lists permission changes; staff rows show last activity');
 SELECT pg_temp.ok((public.platform_revoke_role_assignment(
   (SELECT (s -> 'customRoles' -> 0 ->> 'assignmentId')::uuid FROM jsonb_array_elements(public.platform_access_overview() -> 'staff') s
     WHERE s ->> 'email' = 'b1@access.test'), 'Left the desk') ->> 'revoked')::boolean, 'An owner revokes the assignment');
@@ -118,6 +125,31 @@ SELECT pg_temp.ok((public.platform_audit_search(NULL, NULL, 'F1 Staff', NULL, NU
   'The audit log filters by actor');
 SELECT pg_temp.err($$SELECT public.platform_audit_search('nonsense', NULL, NULL, NULL, NULL, 0)$$, '22023', NULL,
   'Unknown categories are refused');
+-- Worker events are a separate "system" category, hidden from the default view.
+RESET ROLE;
+SELECT private.platform_log('job.succeed', 'platform_job', gen_random_uuid()::text, NULL, '{}'::jsonb, 'Legacy worker row');
+SET ROLE authenticated;
+SELECT pg_temp.as_user('da000000-0000-4000-8000-0000000000f1', 'aal2');
+SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.platform_audit_search(NULL, NULL, NULL, NULL, NULL, 0) -> 'rows') r
+                              WHERE r ->> 'action' LIKE 'job.%')
+  AND EXISTS (SELECT 1 FROM jsonb_array_elements(public.platform_audit_search('system', NULL, NULL, NULL, NULL, 0) -> 'rows') r
+              WHERE r ->> 'action' = 'job.succeed' AND r ->> 'category' = 'system'),
+  'Worker events appear only under the system category');
+SELECT pg_temp.ok(EXISTS (SELECT 1 FROM jsonb_array_elements(public.platform_audit_search('security', 'role.save', NULL, NULL, NULL, 0) -> 'rows') r
+                          WHERE r ->> 'entityLabel' = 'Approvals desk'),
+  'Audit rows carry a readable record label');
+SELECT pg_temp.ok(NOT (public.platform_audit_search(NULL, NULL, NULL, NULL, NULL, 0) ->> 'totalCapped')::boolean,
+  'Small result sets report an exact total');
+SELECT pg_temp.ok((public.platform_audit_search(NULL, 'role\_', NULL, NULL, NULL, 0) ->> 'total')::int = 0,
+  'Action filters treat wildcard characters literally');
+RESET ROLE;
+SELECT pg_temp.ok(position('job.succeed' IN pg_get_functiondef('private.platform_worker_tick()'::regprocedure)) = 0
+  AND position('job.fail' IN pg_get_functiondef('private.platform_worker_tick()'::regprocedure)) > 0,
+  'The worker no longer audits routine successes but still audits failures');
+SELECT pg_temp.ok(EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'platform_audit_staff_date'),
+  'Staff searches have a partial index that skips worker events');
+SET ROLE authenticated;
+SELECT pg_temp.as_user('da000000-0000-4000-8000-0000000000f1', 'aal2');
 SELECT pg_temp.err($$SELECT public.platform_audit_search(NULL, NULL, NULL, now(), now() - interval '1 day', 0)$$, '22023', NULL,
   'Reversed date ranges are refused');
 SELECT pg_temp.as_user('da000000-0000-4000-8000-0000000000f2', 'aal2');

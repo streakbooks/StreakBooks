@@ -18,9 +18,13 @@ import {
 import { ListWorkspace } from "@/components/workspace/ListWorkspace";
 import {
   auditCategories,
+  auditActionLabel,
   auditCategoryLabels,
+  auditChangeSummary,
+  auditLoadErrorMessage,
   auditRange,
   type AuditCategory,
+  type AuditRow,
   type AuditSearch,
 } from "@/lib/platform/access";
 import { searchAuditLog } from "@/lib/platform/access.functions";
@@ -68,7 +72,13 @@ export function PlatformAuditScreen({
   }, [search.action, search.actor]);
 
   if (query.isError)
-    return <QueryErrorState queries={[query]} title="Could not load the audit log" />;
+    return (
+      <QueryErrorState
+        queries={[query]}
+        title="Could not load the audit log"
+        description={auditLoadErrorMessage(query.error)}
+      />
+    );
   const data = query.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const set = (next: Partial<AuditSearch>) => onSearch({ ...search, ...next, page: undefined });
@@ -76,7 +86,7 @@ export function PlatformAuditScreen({
   return (
     <ListWorkspace
       title="Audit log"
-      description="Every administrative change, with who made it, when and why. Entries cannot be edited or deleted."
+      description="Every administrative change, with who made it, when and why. Entries cannot be edited or deleted. Scheduled job runs are under System jobs."
       toolbar={
         <form
           className="flex flex-wrap items-end gap-2 text-sm"
@@ -182,16 +192,22 @@ export function PlatformAuditScreen({
                         {formatInstant(row.at)}
                       </TableCell>
                       <TableCell>
-                        <span className="font-mono text-xs">{row.action}</span>
+                        <span className="text-sm font-medium">{auditActionLabel(row.action)}</span>
+                        <span className="block font-mono text-xs text-muted-foreground">
+                          {row.action}
+                        </span>
                         <span className="block">
                           <Pill>{auditCategoryLabels[row.category]}</Pill>
                         </span>
                       </TableCell>
                       <TableCell className="text-sm">{row.actor ?? "System"}</TableCell>
                       <TableCell className="text-xs">
-                        {row.entityType}
-                        <span className="block max-w-48 truncate font-mono text-muted-foreground">
-                          {row.entityId}
+                        <span className="text-sm">{row.entityLabel ?? row.entityType}</span>
+                        <span
+                          className="block max-w-48 truncate font-mono text-muted-foreground"
+                          title={row.entityId}
+                        >
+                          {row.entityLabel ? `${row.entityType} · ${row.entityId}` : row.entityId}
                         </span>
                       </TableCell>
                       <TableCell className="max-w-72 text-sm">{row.reason}</TableCell>
@@ -214,6 +230,7 @@ export function PlatformAuditScreen({
                             className="grid gap-3 md:grid-cols-2"
                             aria-label={`Changes for entry ${row.id}`}
                           >
+                            <ChangeSummary before={row.before} after={row.after} />
                             <div>
                               <p className="text-xs font-semibold text-muted-foreground">Before</p>
                               <pre className="mt-1 max-h-64 overflow-auto rounded-md bg-muted/50 p-2 text-xs">
@@ -245,7 +262,9 @@ export function PlatformAuditScreen({
             className="flex flex-wrap items-center justify-between gap-2 text-sm"
           >
             <span className="text-muted-foreground">
+              {data.totalCapped ? "More than " : ""}
               {data.total} entr{data.total === 1 ? "y" : "ies"} · page {page + 1} of {pages}
+              {data.totalCapped ? " · narrow the filters to see the rest" : ""}
             </span>
             <span className="flex gap-2">
               <Button
@@ -271,5 +290,26 @@ export function PlatformAuditScreen({
         </>
       )}
     </ListWorkspace>
+  );
+}
+
+function ChangeSummary({
+  before,
+  after,
+}: {
+  before: AuditRow["before"];
+  after: AuditRow["after"];
+}) {
+  const lines = auditChangeSummary(before, after);
+  if (lines.length === 0) return null;
+  return (
+    <div className="md:col-span-2">
+      <p className="text-xs font-semibold text-muted-foreground">What changed</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm" aria-label="Summary of changes">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
   );
 }

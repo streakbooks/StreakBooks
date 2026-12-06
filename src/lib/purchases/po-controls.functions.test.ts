@@ -24,6 +24,7 @@ import { assertCompanyPermission } from "@/lib/assert-company-access";
 import {
   managePurchaseOrder,
   receivePurchaseOrder,
+  recordPurchaseOrderSupplierConfirmation,
   reversePurchaseReceipt,
   getPurchaseOrderActivity,
 } from "./po-controls.functions";
@@ -137,6 +138,50 @@ describe("purchase order controls", () => {
     await expect(
       run(receivePurchaseOrder, { ...receipt, lines: [...receipt.lines, ...receipt.lines] }),
     ).rejects.toThrow("once");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("records supplier confirmation through one permission-checked atomic call", async () => {
+    await run(recordPurchaseOrderSupplierConfirmation, {
+      companyId,
+      orderId,
+      requestId,
+      acknowledgedOn: "2026-11-17",
+      supplierReference: " SUP-23 ",
+      lines: [{ lineId, confirmedQuantity: 1.5, deliveryDate: "2026-12-20" }],
+    });
+    expect(assertCompanyPermission).toHaveBeenCalledWith(
+      expect.anything(),
+      companyId,
+      "purchases.draft",
+    );
+    expect(rpc).toHaveBeenCalledWith("record_purchase_order_supplier_confirmation", {
+      _company: companyId,
+      _order: orderId,
+      _request: requestId,
+      _acknowledged: "2026-11-17",
+      _reference: "SUP-23",
+      _lines: [{ lineId, confirmedQuantity: 1.5, deliveryDate: "2026-12-20" }],
+    });
+  });
+  it("rejects duplicate or invalid supplier-confirmed quantities before the RPC", async () => {
+    for (const lines of [
+      [
+        { lineId, confirmedQuantity: 1 },
+        { lineId, confirmedQuantity: 1 },
+      ],
+      [{ lineId, confirmedQuantity: 0.0000001 }],
+      [{ lineId, confirmedQuantity: 0 }],
+    ]) {
+      await expect(
+        run(recordPurchaseOrderSupplierConfirmation, {
+          companyId,
+          orderId,
+          requestId,
+          acknowledgedOn: "2026-11-17",
+          lines,
+        }),
+      ).rejects.toThrow();
+    }
     expect(rpc).not.toHaveBeenCalled();
   });
   it.each([0, -1, Infinity, 0.0000001])("rejects receipt quantity %s", async (qty) => {

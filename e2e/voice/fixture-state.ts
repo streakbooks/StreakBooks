@@ -63,3 +63,9 @@ export async function listOrganisationFeatures() {
   const voice = FEATURE_CATALOG.find((feature) => feature.key === "voice_commands")!;
   return [computeFeatureState(voice, { enabled: state.enabled, canEdit: true })];
 }
+
+export async function getOrganisationConfig(input: { data: { category?: string } }) {
+  return {
+    document: input.data.category === "purchases" ? { requisitions_enabled: true } : {},
+  };
+}

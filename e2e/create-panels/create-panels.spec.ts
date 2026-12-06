@@ -32,8 +32,8 @@ for (const [action, heading] of [
   ["Purchase order", "New purchase order"],
   ["Supplier credit", "New credit note"],
   ["Transfer money", "Transfer money"],
-  ["Spend money", "Spend money"],
-  ["Receive money", "Receive money"],
+  ["Spend money", "Choose a bank account for spend money"],
+  ["Receive money", "Choose a bank account for receive money"],
   ["Bank deposit", "Bank deposit"],
   ["Manual Journal", "Manual journal"],
   ["Recurring journal", "Recurring journal template"],
@@ -44,7 +44,7 @@ for (const [action, heading] of [
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(stray);
-    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("button", { name: "Quick create", exact: true }).click();
     await page.getByRole("link", { name: action!, exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Create new" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: heading!, exact: true })).toBeVisible();
@@ -92,7 +92,7 @@ test("native transfer route retains statement amount and destination prefill", a
 test("view-only permissions keep the three create actions disabled", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => window.voiceFixture.setContext({ permissions: [] }));
-  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Quick create", exact: true }).click();
   for (const name of ["Purchase order", "Supplier credit", "Transfer money"])
     await expect(page.getByRole("button", { name: new RegExp("^" + name) })).toBeDisabled();
 });
@@ -101,7 +101,7 @@ test("mobile transfer draft survives resizing and Back restores the previous URL
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(stray);
-  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Quick create", exact: true }).click();
   await page.getByRole("link", { name: "Transfer money", exact: true }).click();
   const amount = page.getByRole("textbox", { name: "Transfer amount", exact: true });
   await amount.fill("42.50");
@@ -139,7 +139,7 @@ for (const [url, heading] of [
 
 test("modified Create clicks open the canonical form independently", async ({ page, context }) => {
   await page.goto(stray);
-  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Quick create", exact: true }).click();
   const transfer = page.getByRole("link", { name: "Transfer money", exact: true });
   await expect(transfer).toHaveAttribute("href", "/banking/transfers/new");
   const opened = context.waitForEvent("page");
@@ -283,4 +283,28 @@ test("sales order grid pastes numeric rows and supports keyboard movement", asyn
   await expect(secondQuantity).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(firstQuantity).toBeFocused();
+});
+
+test("money document switches isolate drafts and still protect edited fields", async ({ page }) => {
+  await page.goto("/banking/money-documents/new?kind=bank_deposit");
+  const open = async (name: string) => {
+    await page.getByRole("button", { name: "Quick create", exact: true }).click();
+    await page.getByRole("link", { name, exact: true }).last().click();
+  };
+  await expect(page.getByRole("heading", { name: "Bank deposit", exact: true })).toBeVisible();
+  await open("Bank adjustment");
+  await expect(page.getByRole("heading", { name: "Bank adjustment", exact: true })).toBeVisible();
+  await open("Credit card payment");
+  await expect(
+    page.getByRole("heading", { name: "Credit card payment", exact: true }),
+  ).toBeVisible();
+  const reference = page.getByRole("textbox", { name: "Reference", exact: true });
+  await reference.fill("card only");
+  await open("Bank adjustment");
+  await page.getByRole("button", { name: "Stay and edit" }).click();
+  await expect(reference).toHaveValue("card only");
+  await open("Bank adjustment");
+  await page.getByRole("button", { name: "Discard and leave" }).click();
+  await expect(page.getByRole("heading", { name: "Bank adjustment", exact: true })).toBeVisible();
+  await expect(reference).toHaveValue("");
 });

@@ -82,7 +82,11 @@ import { PlatformAnnouncements } from "@/components/platform/PlatformAnnouncemen
 import { StreakBooksBrand } from "@/components/brand/StreakBooksBrand";
 import { recordFirmClientModuleAccess } from "@/lib/firm/firm.functions";
 import { firmAccessModuleKey } from "@/lib/firm/firm-module-access";
-import { resolveWorkspaceMode, workspaceSidebarVisibilityClass } from "@/lib/workspace-mode";
+import {
+  resolveWorkspaceMode,
+  resolveWorkspaceProfile,
+  workspaceSidebarVisibilityClass,
+} from "@/lib/workspace-mode";
 import { useWorkspaceDirtyGuard } from "@/components/workspace/use-workspace-dirty-guard";
 import { toast } from "sonner";
 import {
@@ -455,7 +459,7 @@ function GroupedTopNavigation() {
       <div
         ref={measureRef}
         aria-hidden="true"
-        className="pointer-events-none invisible absolute left-0 top-0 flex w-max items-center gap-0.5 whitespace-nowrap"
+        className="pointer-events-none invisible absolute left-0 top-0 flex w-0 overflow-hidden items-center gap-0.5 whitespace-nowrap"
       >
         {primaryMenus.map((item) => (
           <Button
@@ -773,7 +777,7 @@ function PriorityUtilityActions({
       <div
         ref={measureRef}
         aria-hidden="true"
-        className="pointer-events-none invisible absolute -z-10 flex flex-nowrap gap-1"
+        className="pointer-events-none invisible absolute left-0 -z-10 flex w-0 flex-nowrap gap-1 overflow-hidden"
       >
         {actions.map((action) => (
           <Button
@@ -1410,6 +1414,13 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
         new URLSearchParams(s.location.search as Record<string, string>).toString(),
       ),
   });
+  const workspaceProfile = useRouterState({
+    select: (s) =>
+      resolveWorkspaceProfile(
+        s.location.pathname,
+        new URLSearchParams(s.location.search as Record<string, string>).toString(),
+      ),
+  });
   const transactionMode = workspaceMode === "transaction";
   useTransactionViewport(pathname, transactionMode);
   const settingsPanel = useRouterState({
@@ -1547,6 +1558,7 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
       </aside>
 
       <div
+        data-workspace-profile={workspaceProfile}
         className={cn(
           "transition-[padding] duration-[var(--lb-duration-normal)] motion-reduce:transition-none print:pl-0",
           transactionMode || configurableTopLayout

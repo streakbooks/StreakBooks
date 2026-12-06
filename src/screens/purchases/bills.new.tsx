@@ -2111,7 +2111,7 @@ export function NewBill({
           </div>
         ) : null}
 
-        <div className="grid gap-3">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           <FormControlShell width="contact">
             <Label>Supplier</Label>
             <EntityCombobox

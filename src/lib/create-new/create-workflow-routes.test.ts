@@ -57,7 +57,7 @@ describe("create workflow routes (Batch 46)", () => {
     const product = CREATE_ACTIONS.find((a) => a.id === "product");
     const claim = CREATE_ACTIONS.find((a) => a.id === "reimbursement");
     expect(product?.route).toBe("/products-services/new");
-    expect(claim?.route).toBe("/expense-management/my-expenses");
+    expect(claim?.route).toBe("/expense-management/my-expenses/new");
     expect(opensCreateAsFullPage(product!)).toBe(true);
     expect(opensCreateAsFullPage(claim!)).toBe(true);
   });

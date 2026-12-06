@@ -19,7 +19,7 @@ export const MONEY_OWNERSHIP = {
   },
   expenseClaims: {
     owner: "expenses",
-    createRoute: "/expense-management/my-expenses",
+    createRoute: "/expense-management/my-expenses/new",
     listRoute: "/expense-management/claims",
     engine: "expense_claims",
   },

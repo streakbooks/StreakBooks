@@ -7,7 +7,7 @@
   "scopeStatement": "No authenticated, support, public, forms, overlays, workflow screens or future module is excluded. An inventory entry is not a test result.",
   "counts": {
     "sidebarModules": 34,
-    "routeFiles": 231,
+    "routeFiles": 235,
     "supportingRoutes": 60
   },
   "moduleAcceptance": [
@@ -46,17 +46,12 @@
       "changedScreens": [],
       "label": "Point of Sale",
       "href": "/pos",
-      "routeFiles": [
-        "_authenticated/pos/index.tsx",
-        "_authenticated/pos/registers.tsx"
-      ]
+      "routeFiles": ["_authenticated/pos/index.tsx", "_authenticated/pos/registers.tsx"]
     },
     {
       "label": "Dashboard",
       "href": "/",
-      "routeFiles": [
-        "_authenticated/index.tsx"
-      ],
+      "routeFiles": ["_authenticated/index.tsx"],
       "visualReview": "partial_direct_visual_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
       "verified": false,
@@ -187,6 +182,7 @@
       "label": "Purchases",
       "href": "/purchases",
       "routeFiles": [
+        "_authenticated/purchases/agreements.tsx",
         "_authenticated/purchases/bills.$billId.edit.tsx",
         "_authenticated/purchases/bills.$billId.tsx",
         "_authenticated/purchases/bills.index.tsx",
@@ -214,6 +210,7 @@
         "_authenticated/purchases/recurring.index.tsx",
         "_authenticated/purchases/recurring.new.tsx",
         "_authenticated/purchases/requisitions.tsx",
+        "_authenticated/purchases/rfqs.tsx",
         "_authenticated/purchases/route.tsx",
         "_authenticated/purchases/settings.tsx",
         "_authenticated/purchases/statements.tsx",
@@ -320,20 +317,14 @@
       "visualReview": "not_runtime_verified",
       "label": "Nonprofit",
       "href": "/nonprofit",
-      "routeFiles": [
-        "_authenticated/nonprofit/$section.tsx",
-        "_authenticated/nonprofit/index.tsx"
-      ],
+      "routeFiles": ["_authenticated/nonprofit/$section.tsx", "_authenticated/nonprofit/index.tsx"],
       "verified": false
     },
     {
       "visualReview": "not_runtime_verified",
       "label": "Gym & Fitness",
       "href": "/gym",
-      "routeFiles": [
-        "_authenticated/gym/$section.tsx",
-        "_authenticated/gym/index.tsx"
-      ],
+      "routeFiles": ["_authenticated/gym/$section.tsx", "_authenticated/gym/index.tsx"],
       "verified": false
     },
     {
@@ -448,17 +439,12 @@
       "changedScreens": [],
       "label": "Messages",
       "href": "/messages",
-      "routeFiles": [
-        "_authenticated/messages/index.tsx",
-        "_authenticated/messages/settings.tsx"
-      ]
+      "routeFiles": ["_authenticated/messages/index.tsx", "_authenticated/messages/settings.tsx"]
     },
     {
       "label": "Action Center",
       "href": "/notifications",
-      "routeFiles": [
-        "_authenticated/notifications.tsx"
-      ],
+      "routeFiles": ["_authenticated/notifications.tsx"],
       "visualReview": "partial_direct_visual_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
       "verified": false,
@@ -485,9 +471,7 @@
     {
       "label": "Files",
       "href": "/files",
-      "routeFiles": [
-        "_authenticated/files.tsx"
-      ],
+      "routeFiles": ["_authenticated/files.tsx"],
       "visualReview": "partial_direct_visual_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
       "verified": false,
@@ -512,10 +496,7 @@
     {
       "label": "Budgets",
       "href": "/budgets",
-      "routeFiles": [
-        "_authenticated/budgets/$budgetId.tsx",
-        "_authenticated/budgets/index.tsx"
-      ],
+      "routeFiles": ["_authenticated/budgets/$budgetId.tsx", "_authenticated/budgets/index.tsx"],
       "visualReview": "partial_direct_visual_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
       "verified": false,
@@ -668,9 +649,7 @@
     {
       "label": "Accountant",
       "href": "/accountant",
-      "routeFiles": [
-        "_authenticated/accountant.tsx"
-      ],
+      "routeFiles": ["_authenticated/accountant.tsx"],
       "visualReview": "partial_direct_visual_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
       "verified": false,
@@ -695,9 +674,7 @@
     {
       "label": "Firm",
       "href": "/firm",
-      "routeFiles": [
-        "_authenticated/firm.tsx"
-      ],
+      "routeFiles": ["_authenticated/firm.tsx"],
       "visualReview": "partial_shared_and_record_status_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
       "verified": false,
@@ -790,9 +767,7 @@
         "permissions": false,
         "browser": false
       },
-      "changedScreens": [
-        "src/screens/advisors/portal-tasks.tsx \u2014 live delivery task status"
-      ]
+      "changedScreens": ["src/screens/advisors/portal-tasks.tsx \u2014 live delivery task status"]
     },
     {
       "label": "Find an advisor",
@@ -874,17 +849,12 @@
       "changedScreens": [],
       "label": "Developer",
       "href": "/developer",
-      "routeFiles": [
-        "_authenticated/developer/$section.tsx",
-        "_authenticated/developer/index.tsx"
-      ]
+      "routeFiles": ["_authenticated/developer/$section.tsx", "_authenticated/developer/index.tsx"]
     },
     {
       "label": "AI Assistant",
       "href": "/ai-assistant",
-      "routeFiles": [
-        "_authenticated/ai-assistant.tsx"
-      ],
+      "routeFiles": ["_authenticated/ai-assistant.tsx"],
       "visualReview": "partial_direct_visual_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
       "verified": false,
@@ -909,9 +879,7 @@
     {
       "label": "Tax",
       "href": "/tax",
-      "routeFiles": [
-        "_authenticated/tax.tsx"
-      ],
+      "routeFiles": ["_authenticated/tax.tsx"],
       "visualReview": "partial_shared_and_record_status_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
       "verified": false,
@@ -936,10 +904,7 @@
     {
       "label": "Settings",
       "href": "/settings",
-      "routeFiles": [
-        "_authenticated/settings.tsx",
-        "_authenticated/settings.$group.$page.tsx"
-      ],
+      "routeFiles": ["_authenticated/settings.tsx", "_authenticated/settings.$group.$page.tsx"],
       "visualReview": "partial_direct_visual_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
       "verified": false,
@@ -968,9 +933,7 @@
     {
       "label": "Help",
       "href": "/help",
-      "routeFiles": [
-        "_authenticated/help.tsx"
-      ],
+      "routeFiles": ["_authenticated/help.tsx"],
       "visualReview": "partial_direct_visual_code_unverified",
       "sharedFoundation": "shared_styles_and_status_layer_applies_where_rendered",
       "verified": false,
@@ -1004,9 +967,7 @@
       "label": "Real Estate"
     },
     {
-      "routeFiles": [
-        "_authenticated/education/index.tsx"
-      ],
+      "routeFiles": ["_authenticated/education/index.tsx"],
       "verified": false,
       "sharedFoundation": "shared_workspace_and_tokens",
       "visualReview": "not_runtime_verified",
@@ -1139,10 +1100,7 @@
   "parallelDevelopmentSnapshot": {
     "sourceBranch": "main",
     "inspectedHead": "f1d538129adf9bbc70093083f39e422050af0c4f",
-    "newSidebarModules": [
-      "App Store",
-      "Developer"
-    ],
+    "newSidebarModules": ["App Store", "Developer"],
     "mainSidebarModules": 24,
     "mainAllRouteFiles": 179,
     "visualBranchSidebarModules": 22,
@@ -1158,4 +1116,3 @@
     "note": "Parallel Cursor main includes real App Store/Developer pages. Do not overwrite, duplicate, or mark them visually verified. Branch-scoped route guard remains accurate for this isolated visual feature branch."
   }
 }
-

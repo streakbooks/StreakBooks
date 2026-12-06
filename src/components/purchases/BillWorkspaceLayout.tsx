@@ -71,13 +71,13 @@ export function BillWorkspaceLayout({
     <div
       data-slot="bill-workspace-layout"
       className={cn(
-        "flex min-h-[calc(100vh-var(--lb-header-height,4rem))] min-w-0 flex-col",
+        "flex min-h-[calc(100dvh-var(--lb-header-height))] min-w-0 flex-col",
         fullScreen && "w-full min-w-0 overflow-x-hidden bg-background",
         stickyActions ? "pb-24" : undefined,
         className,
       )}
     >
-      <div className="shrink-0 border-b border-border/75 bg-card px-2 pb-4 pt-1 sm:px-3">
+      <div className="shrink-0 border-b border-border/75 bg-card px-2 py-2 sm:px-3">
         {header}
         {sidebarState === "closed" ? (
           <div className="mt-2 hidden items-center gap-3 xl:flex">
@@ -91,7 +91,12 @@ export function BillWorkspaceLayout({
         ) : null}
       </div>
       <div className="flex min-h-0 flex-1">
-        <div role="region" aria-label="Bill entry" className="min-w-0 flex-1 px-1 py-5 sm:px-3">
+        <div
+          role="region"
+          aria-label="Bill entry"
+          data-slot="bill-entry"
+          className="min-w-0 flex-1 px-2 py-2 sm:px-3"
+        >
           {children}
         </div>
         {wide ? (

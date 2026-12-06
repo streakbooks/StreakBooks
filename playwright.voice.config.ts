@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e/voice",
+  outputDir: "test-results/voice",
   testMatch: "**/voice.spec.ts",
   fullyParallel: true,
   workers: 2,

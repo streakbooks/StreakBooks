@@ -1,6 +1,6 @@
 import path from "node:path";
+import { readFileSync } from "node:fs";
 import base from "../voice/vite.config.ts";
-const api = base.plugins![0] as { load: (id: string) => string | undefined };
 export default {
   ...base,
   root: import.meta.dirname,
@@ -9,12 +9,27 @@ export default {
     {
       ...base.plugins![0],
       load(id: string) {
-        return api
-          .load(id)
-          ?.replace(
-            JSON.stringify(path.resolve(import.meta.dirname, "../voice/server-fixture.ts")),
-            JSON.stringify(path.resolve(import.meta.dirname, "server-fixture.ts")),
-          );
+        // Vite may prefix a virtual ID with its importer path on Windows.
+        // Normalize back to the NUL-prefixed fixture ID before calling the base loader.
+        const marker = "\0voice-api:";
+        const virtualApiIndex = id.indexOf(marker);
+        if (virtualApiIndex < 0) return;
+        const encodedPath = id.slice(virtualApiIndex + marker.length);
+        const sourcePath = Buffer.from(encodedPath, "base64url").toString("utf8");
+        const source = readFileSync(sourcePath, "utf8");
+        const names = [...source.matchAll(/export\s+(?:const|(?:async\s+)?function)\s+(\w+)/g)].map(
+          (match) => match[1]!,
+        );
+        return (
+          `import { call, defaults } from ${JSON.stringify(path.resolve(import.meta.dirname, "server-fixture.ts"))};\n` +
+          names
+            .map((name) =>
+              name === "DEFAULT_BILL_WORKSPACE_PREFS"
+                ? `export const ${name} = defaults;`
+                : `export const ${name} = (...args) => call(${JSON.stringify(name)}, args);`,
+            )
+            .join("\n")
+        );
       },
     },
     ...base.plugins!.slice(1),

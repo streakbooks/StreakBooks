@@ -32,8 +32,8 @@ export function opensCreateAsFullPage(action: CreateAction): boolean {
 }
 
 /**
- * Single owner for Create destinations so bare `action.route` never drops create intent
- * (product/claim need `create=true`; journals need mode; money docs need kind).
+ * Single owner for Create destinations so each entry point reuses its canonical route
+ * (journals need mode; money docs need kind).
  */
 export function createNavTarget(action: CreateAction): CreateNavTarget {
   if (!opensCreateAsFullPage(action) || !action.route) return { kind: "flyover" };
@@ -65,8 +65,6 @@ export function createNavTarget(action: CreateAction): CreateNavTarget {
       return { kind: "route", to: "/sales/orders/new" };
     case "purchase_requisition":
       return { kind: "route", to: "/purchases/requisitions/new" };
-    case "reimbursement":
-      return { kind: "route", to: "/expense-management/my-expenses/new" };
     default: {
       const moneyKind = MONEY_DOCUMENT_KINDS.find((id) => id === action.id);
       if (moneyKind) {

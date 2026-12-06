@@ -35,5 +35,5 @@ export const Route = createFileRoute("/_authenticated/banking/money-documents/ne
 
 function MoneyDocumentNewRoute() {
   const { kind } = Route.useSearch();
-  return <MoneyDocumentPanel kind={kind} />;
+  return <MoneyDocumentPanel key={kind} kind={kind} />;
 }

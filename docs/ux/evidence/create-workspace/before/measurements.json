@@ -1,0 +1,302 @@
+[
+  {
+    "path": "/sales/invoices/new",
+    "width": 1920,
+    "editor": {
+      "top": 89,
+      "height": 1438.609375,
+      "width": 1920
+    },
+    "heading": {
+      "top": 143,
+      "height": 35.984375,
+      "width": 161.921875
+    },
+    "firstField": {
+      "top": 313.984375,
+      "height": 36,
+      "width": 180
+    },
+    "grid": {
+      "top": 582.984375,
+      "height": 182.5,
+      "width": 1854
+    },
+    "documentWidth": 1920
+  },
+  {
+    "path": "/sales/quotes/new",
+    "width": 1920,
+    "editor": {
+      "top": 89,
+      "height": 1422.609375,
+      "width": 1920
+    },
+    "heading": {
+      "top": 143,
+      "height": 35.984375,
+      "width": 143.484375
+    },
+    "firstField": {
+      "top": 297.984375,
+      "height": 36,
+      "width": 180
+    },
+    "grid": {
+      "top": 566.984375,
+      "height": 182.5,
+      "width": 1854
+    },
+    "documentWidth": 1920
+  },
+  {
+    "path": "/sales/credit-notes/new",
+    "width": 1920,
+    "editor": {
+      "top": 89,
+      "height": 1373.609375,
+      "width": 1920
+    },
+    "heading": {
+      "top": 143,
+      "height": 35.984375,
+      "width": 208.71875
+    },
+    "firstField": {
+      "top": 317.984375,
+      "height": 36,
+      "width": 180
+    },
+    "grid": {
+      "top": 517.984375,
+      "height": 182.5,
+      "width": 1854
+    },
+    "documentWidth": 1920
+  },
+  {
+    "path": "/purchases/bills/new",
+    "width": 1920,
+    "editor": {
+      "top": 89,
+      "height": 1120.625,
+      "width": 1920
+    },
+    "heading": {
+      "top": 93,
+      "height": 28,
+      "width": 1732.90625
+    },
+    "firstField": {
+      "top": 353,
+      "height": 36,
+      "width": 180
+    },
+    "grid": {
+      "top": 471,
+      "height": 106.5,
+      "width": 1574
+    },
+    "documentWidth": 1920
+  },
+  {
+    "path": "/sales/invoices/new",
+    "width": 768,
+    "editor": {
+      "top": 89,
+      "height": 1567.609375,
+      "width": 768
+    },
+    "heading": {
+      "top": 135,
+      "height": 35.984375,
+      "width": 161.921875
+    },
+    "firstField": {
+      "top": 357.984375,
+      "height": 36,
+      "width": 180
+    },
+    "grid": {
+      "top": 719.984375,
+      "height": 182.5,
+      "width": 908
+    },
+    "documentWidth": 768
+  },
+  {
+    "path": "/sales/quotes/new",
+    "width": 768,
+    "editor": {
+      "top": 89,
+      "height": 1551.609375,
+      "width": 768
+    },
+    "heading": {
+      "top": 135,
+      "height": 35.984375,
+      "width": 143.484375
+    },
+    "firstField": {
+      "top": 341.984375,
+      "height": 36,
+      "width": 180
+    },
+    "grid": {
+      "top": 703.984375,
+      "height": 182.5,
+      "width": 908
+    },
+    "documentWidth": 768
+  },
+  {
+    "path": "/sales/credit-notes/new",
+    "width": 768,
+    "editor": {
+      "top": 89,
+      "height": 1478.609375,
+      "width": 768
+    },
+    "heading": {
+      "top": 135,
+      "height": 35.984375,
+      "width": 208.71875
+    },
+    "firstField": {
+      "top": 430.984375,
+      "height": 36,
+      "width": 180
+    },
+    "grid": {
+      "top": 630.984375,
+      "height": 182.5,
+      "width": 908
+    },
+    "documentWidth": 768
+  },
+  {
+    "path": "/purchases/bills/new",
+    "width": 768,
+    "editor": {
+      "top": 89,
+      "height": 1319.625,
+      "width": 768
+    },
+    "heading": {
+      "top": 93,
+      "height": 28,
+      "width": 580.90625
+    },
+    "firstField": {
+      "top": 353,
+      "height": 36,
+      "width": 180
+    },
+    "grid": {
+      "top": 609,
+      "height": 106.5,
+      "width": 1348
+    },
+    "documentWidth": 804
+  },
+  {
+    "path": "/sales/invoices/new",
+    "width": 390,
+    "editor": {
+      "top": 89,
+      "height": 1805.625,
+      "width": 390
+    },
+    "heading": {
+      "top": 127,
+      "height": 32,
+      "width": 134.9375
+    },
+    "firstField": {
+      "top": 435,
+      "height": 36,
+      "width": 180
+    },
+    "grid": {
+      "top": 886,
+      "height": 182.5,
+      "width": 908
+    },
+    "documentWidth": 390
+  },
+  {
+    "path": "/sales/quotes/new",
+    "width": 390,
+    "editor": {
+      "top": 89,
+      "height": 1709.625,
+      "width": 390
+    },
+    "heading": {
+      "top": 127,
+      "height": 32,
+      "width": 119.5625
+    },
+    "firstField": {
+      "top": 419,
+      "height": 36,
+      "width": 180
+    },
+    "grid": {
+      "top": 870,
+      "height": 182.5,
+      "width": 908
+    },
+    "documentWidth": 390
+  },
+  {
+    "path": "/sales/credit-notes/new",
+    "width": 390,
+    "editor": {
+      "top": 89,
+      "height": 1596.625,
+      "width": 390
+    },
+    "heading": {
+      "top": 127,
+      "height": 32,
+      "width": 173.921875
+    },
+    "firstField": {
+      "top": 488,
+      "height": 36,
+      "width": 180
+    },
+    "grid": {
+      "top": 757,
+      "height": 182.5,
+      "width": 908
+    },
+    "documentWidth": 390
+  },
+  {
+    "path": "/purchases/bills/new",
+    "width": 390,
+    "editor": {
+      "top": 89,
+      "height": 1559.625,
+      "width": 390
+    },
+    "heading": {
+      "top": 93,
+      "height": 28,
+      "width": 210.90625
+    },
+    "firstField": {
+      "top": 386,
+      "height": 36,
+      "width": 180
+    },
+    "grid": {
+      "top": 849,
+      "height": 106.5,
+      "width": 1348
+    },
+    "documentWidth": 796
+  }
+]

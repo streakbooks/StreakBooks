@@ -261,7 +261,7 @@ export function SalesDocumentEditor({
   const [sourceApplied, setSourceApplied] = useState(Boolean(existing));
   const isNewInvoice = kind === "invoice" && !existing;
   const initialFormSnapshot = useRef<string | null>(null);
-  const skipInvoiceNavigationGuard = useRef(false);
+  const skipSavedNavigationGuard = useRef(false);
   const currentFormSnapshot = JSON.stringify({
     contactId,
     docDate,
@@ -288,7 +288,7 @@ export function SalesDocumentEditor({
   const isDirty =
     initialFormSnapshot.current !== null && initialFormSnapshot.current !== currentFormSnapshot;
   const navigationBlocker = useBlocker({
-    shouldBlockFn: () => isDirty && !skipInvoiceNavigationGuard.current,
+    shouldBlockFn: () => isDirty && !skipSavedNavigationGuard.current,
     enableBeforeUnload: isDirty,
     withResolver: true,
   });
@@ -695,7 +695,7 @@ export function SalesDocumentEditor({
             `The journal was posted but the invoice status was not linked${res.journalId ? ` (${res.journalId.slice(0, 8)}…)` : ""}. Open the invoice and click Authorise again — it will not post twice. ${friendlyAuthError(res.authoriseError)}`,
           );
           toast.error("Journal posted — retry Authorise to link status");
-          skipInvoiceNavigationGuard.current = true;
+          skipSavedNavigationGuard.current = true;
           navigate({ to: "/sales/invoices/$invoiceId", params: { invoiceId: res.id } });
           return;
         }
@@ -716,8 +716,8 @@ export function SalesDocumentEditor({
         if (navigationBlocker.status === "blocked") navigationBlocker.proceed();
         return;
       }
+      skipSavedNavigationGuard.current = true;
       if (kind === "invoice") {
-        skipInvoiceNavigationGuard.current = true;
         if (options.afterSave === "close") {
           navigate({ to: "/sales/invoices", search: invoiceBackSearch });
         } else {
@@ -893,13 +893,6 @@ export function SalesDocumentEditor({
       <TransactionWorkspace
         fullScreen
         title={title}
-        description={
-          kind === "credit_note"
-            ? "Authorising posts DR revenue / DR output tax / CR accounts receivable. Apply it to invoices afterwards."
-            : kind === "invoice"
-              ? "Defaults come from Sales settings and the customer’s payment terms. Authorising posts AR + revenue/tax once."
-              : "Quotes do not post to the ledger. Convert to an invoice when the customer accepts."
-        }
         breadcrumbs={breadcrumbs}
         meta={<StatusBadge status="draft" />}
         {...(isNewInvoice

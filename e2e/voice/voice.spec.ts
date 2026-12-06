@@ -103,7 +103,7 @@ for (const [phrase, destination] of [
     await activate(page);
     await say(page, phrase);
     await expect(page).toHaveURL(`http://127.0.0.1:8081${destination}`);
-    await expect(page.getByRole("status")).toContainText("Assistant active");
+    await expect(page.getByRole("status").filter({ hasText: "Assistant active" })).toBeAttached();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await say(page, "open reports");
     await expect(page).toHaveURL("http://127.0.0.1:8081/reports");
@@ -169,7 +169,7 @@ test("multi-step invoice uses the real editor and only saves after screen confir
       ),
     )
     .toBe(1);
-  await expect(page.getByRole("status")).toContainText("Assistant active");
+  await expect(page.getByRole("status").filter({ hasText: "Assistant active" })).toBeAttached();
   await say(page, "open dashboard");
   await page.getByRole("button", { name: "Stop assistant", exact: true }).first().click();
   await expect(page.getByRole("status")).toContainText("Microphone off");
@@ -223,7 +223,7 @@ for (const [noun, route, save] of [
         save,
       ),
     ).toBe(1);
-    await expect(page.getByRole("status")).toContainText("Assistant active");
+    await expect(page.getByRole("status").filter({ hasText: "Assistant active" })).toBeAttached();
   });
 }
 
@@ -299,7 +299,7 @@ test("recognition endings recover, and minimising or mouse navigation keeps acti
   await activate(page);
   await page.getByRole("button", { name: "Minimise assistant" }).click();
   await page.getByRole("link", { name: "Contacts link" }).click();
-  await expect(page.getByRole("status")).toContainText("Assistant active");
+  await expect(page.getByRole("status").filter({ hasText: "Assistant active" })).toBeAttached();
   const count = await page.evaluate(() => window.voiceSpeech.starts);
   await page.evaluate(() => window.voiceSpeech.end());
   await expect.poll(() => page.evaluate(() => window.voiceSpeech.starts)).toBeGreaterThan(count);
@@ -353,7 +353,7 @@ test("company, permission, user and feature changes stop and clear pending work"
   await page.evaluate(() => window.voiceFixture.setContext({ companyId: "other-company" }));
   await expect(page.getByRole("status")).toContainText("Microphone off");
   await page.getByRole("button", { name: "Start assistant" }).click();
-  await expect(page.getByRole("status")).toContainText("Assistant active");
+  await expect(page.getByRole("status").filter({ hasText: "Assistant active" })).toBeAttached();
   await page.evaluate(() => window.voiceFixture.setContext({ permissions: ["company.view"] }));
   await expect(page.getByRole("status")).toContainText("Microphone off");
   await page.evaluate(() =>

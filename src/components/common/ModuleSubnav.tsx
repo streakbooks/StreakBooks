@@ -6,6 +6,7 @@ import type { SettingsDestination } from "@/lib/settings/module-navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { resolveWorkspaceMode } from "@/lib/workspace-mode";
 import { activeSubnavIndex } from "@/lib/navigation/subnav-selection";
 
 type Item = {
@@ -87,7 +88,7 @@ export function ModuleSubnav({
     });
   };
 
-  return (
+  const navigation = (
     <nav
       aria-label={label + " sections"}
       className="mb-3 flex min-w-0 items-center gap-1 border-b border-border pb-1 print:hidden"
@@ -161,4 +162,20 @@ export function ModuleSubnav({
       </SettingsDestinationLink>
     </nav>
   );
+  if (
+    resolveWorkspaceMode(
+      pathname,
+      new URLSearchParams(search as Record<string, string>).toString(),
+    ) === "transaction"
+  ) {
+    return (
+      <details key={pathname} className="mb-1 text-xs">
+        <summary className="w-fit cursor-pointer rounded px-2 py-1 font-medium text-muted-foreground focus-visible:outline-ring">
+          {label} navigation
+        </summary>
+        {navigation}
+      </details>
+    );
+  }
+  return navigation;
 }

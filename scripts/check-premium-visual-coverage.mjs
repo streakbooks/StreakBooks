@@ -13,10 +13,11 @@ const inventory = JSON.parse(
   readFileSync(join(root, "docs/ux/premium-visual-route-inventory.json"), "utf8"),
 );
 const nav = readFileSync(join(root, "src/lib/nav.ts"), "utf8");
-const sidebar = [...nav.matchAll(/\{\s*label:\s*"([^"]+)",\s*to:\s*"([^"]+)",/g)].map((match) => ({
-  label: match[1],
-  href: match[2],
-}));
+const sidebarCatalogue = nav.match(/export const navItems:[\s\S]*?\n\];/)?.[0] ?? "";
+if (!sidebarCatalogue) throw new Error("Could not find the top-level navItems catalogue.");
+const sidebar = [...sidebarCatalogue.matchAll(/\{\s*label:\s*"([^"]+)",\s*to:\s*"([^"]+)",/g)].map(
+  (match) => ({ label: match[1], href: match[2] }),
+);
 const declaredSidebar = inventory.modules.map(({ label, href }) => ({ label, href }));
 
 function scan(dir) {

@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
 import { AdvisorPublicSessionProvider } from "@/components/advisors/AdvisorPublicSessionProvider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import { STREAKBOOKS_BRAND } from "@/lib/brand-identity";
 import {
   hideRecoveryStatus,
   isStaleChunkError,
@@ -107,15 +108,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://streakbooks.com/" },
-      { property: "og:image", content: "https://streakbooks.com/og-image.png" },
+      { property: "og:image", content: `https://streakbooks.com${STREAKBOOKS_BRAND.logoSrc}` },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     // Apply the saved theme before first paint so dark mode never flashes light.
     scripts: [{ children: THEME_INIT_SCRIPT }],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "apple-touch-icon", href: "/brand/apple-touch-icon.png" },
+      { rel: "icon", href: STREAKBOOKS_BRAND.logoSrc, type: "image/png" },
+      { rel: "apple-touch-icon", href: STREAKBOOKS_BRAND.logoSrc },
     ],
   }),
   shellComponent: RootShell,

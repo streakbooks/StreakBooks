@@ -4,7 +4,8 @@
   "sideEffects": false,
   "type": "module",
   "scripts": {
-    "check:repository": "node scripts/check-repository-hygiene.mjs && node --test scripts/check-repository-hygiene.test.mjs",
+    "check:repository": "node scripts/check-repository-hygiene.mjs && node --test scripts/check-repository-hygiene.test.mjs && node scripts/check-brand-identity.mjs && node --test scripts/check-brand-identity.test.mjs",
+    "check:brand-identity": "node scripts/check-brand-identity.mjs && node --test scripts/check-brand-identity.test.mjs",
     "predev": "node scripts/copy-idp-runtime-assets.mjs",
     "dev": "vite dev --port 8080 --strictPort",
     "prebuild": "node scripts/copy-idp-runtime-assets.mjs",

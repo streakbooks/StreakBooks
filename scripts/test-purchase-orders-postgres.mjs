@@ -322,7 +322,33 @@ try {
   console.log(sql(read("tests/integration/purchase-agreements.sql")).trim());
   console.log(sql(read("tests/integration/procurement-controls.sql")).trim());
   console.log(sql(read("tests/integration/procurement-four-way-matching.sql")).trim());
+  migration("_supplier_order_confirmations.sql");
+  console.log(sql(read("tests/integration/purchase-order-supplier-confirmations.sql")).trim());
+  const confirmationRace = read("tests/integration/purchase-orders-supplier-confirmation-race.sql");
+  const runConfirmationRace = () =>
+    useDocker
+      ? promisify(execFile)("docker", [...prefix, ...dockerSqlArgs, "-c", confirmationRace], {
+          env,
+          maxBuffer: 1024 * 1024,
+        })
+      : promisify(execFile)(
+          path.join(localPostgresBin, "psql.exe"),
+          [...localPsqlArgs, "-c", confirmationRace],
+          {
+            env: localEnv,
+            maxBuffer: 1024 * 1024,
+          },
+        );
+  await Promise.all([runConfirmationRace(), runConfirmationRace(), runConfirmationRace()]);
+  console.log(
+    sql(read("tests/integration/purchase-orders-supplier-confirmation-race-check.sql")).trim(),
+  );
   console.log(sql(read("tests/integration/purchase-orders-reset.sql")).trim());
+  sql(read("supabase/rollback/20261206161044_supplier_order_confirmations.sql"));
+  sql(`DO $$ BEGIN
+    PERFORM public.po_test_assert(to_regprocedure('public.record_purchase_order_supplier_confirmation(uuid,uuid,uuid,date,text,jsonb)') IS NULL,'supplier confirmation rollback removes public RPC');
+    PERFORM public.po_test_assert(to_regprocedure('private.record_purchase_order_supplier_confirmation(uuid,uuid,uuid,date,text,jsonb)') IS NULL,'supplier confirmation rollback removes privileged implementation');
+  END $$;`);
   sql(read("supabase/rollback/20261205025556_procurement_four_way_matching.sql"));
   sql(`DO $$ DECLARE converter text := pg_get_functiondef('private.convert_purchase_order_atomic(uuid,uuid)'::regprocedure); activity text := pg_get_functiondef('public.get_purchase_order_activity(uuid,uuid)'::regprocedure); BEGIN
     PERFORM public.po_test_assert(NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='purchase_order_lines' AND column_name IN ('quantity_inspected','quantity_accepted')),'four-way rollback removes inspection counters');
@@ -330,7 +356,7 @@ try {
     PERFORM public.po_test_assert(position('purchase_order_receipt_inspections' in activity)=0,'four-way rollback restores activity contract');
   END $$;`);
   console.log(
-    `Purchase order integration suite passed: ${sql("SELECT count(*) FROM public.po_test_results;").trim()} SQL assertions, including ${scenarios.length} races of three real concurrent transactions, followed by the four-way rollback check. Isolated fixtures only; no live/staging database or external delivery was tested.`,
+    `Purchase order integration suite passed: ${sql("SELECT count(*) FROM public.po_test_results;").trim()} SQL assertions, including ${scenarios.length + 1} races of three real concurrent transactions, followed by purchase migration rollback checks. Isolated fixtures only; no live/staging database or external delivery was tested.`,
   );
 } catch (error) {
   const output = error?.stderr?.toString() || error?.stdout?.toString();

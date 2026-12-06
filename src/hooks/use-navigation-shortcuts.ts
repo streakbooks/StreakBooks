@@ -16,9 +16,9 @@ export function useNavigationShortcuts(
   const { can, ready } = useCan();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!enabled || !ready || !query.isSuccess) return;
+    if (!enabled || !ready || !query.isSuccess || query.data.invalid) return;
     const cleanups = NAVIGATION_SHORTCUTS.flatMap((action) => {
-      const bindings = effectiveBindings(query.data, action.id);
+      const bindings = effectiveBindings(query.data.value, action.id);
       if (!bindings.length || !canUseNavigationShortcut(action, can, requisitionsEnabled))
         return [];
       return [

@@ -34,12 +34,16 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const mutation = useMutation({
-    mutationFn: (preferences: ShortcutPreferences) => save({ data: preferences }),
+    mutationFn: (preferences: ShortcutPreferences) =>
+      save({ data: { value: preferences, revision: query.data?.revision ?? null } }),
     onSuccess: (preferences) => {
       client.setQueryData(shortcutQueryKey(userId), preferences);
       toast.success("Keyboard shortcuts saved");
     },
-    onError: (err) => setError(friendlyAuthError(err)),
+    onError: (err) => {
+      setError(friendlyAuthError(err));
+      void query.refetch();
+    },
   });
   function update(next: ShortcutPreferences, recover = false) {
     if ((!query.isSuccess && !recover) || mutation.isPending) return;
@@ -51,8 +55,8 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
       setError(err instanceof Error ? err.message : "Invalid shortcut.");
     }
   }
-  const prefs = query.data ?? {};
-  const disabled = !query.isSuccess || mutation.isPending;
+  const prefs = query.data?.value ?? {};
+  const disabled = !query.isSuccess || query.data.invalid || mutation.isPending;
   const visibleActions = SHORTCUT_ACTIONS.filter(
     (action) =>
       (category === "All" || category === action.category) &&
@@ -77,7 +81,7 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {query.isPending ? <p role="status">Loading shortcuts…</p> : null}
-        {query.isError ? (
+        {query.isError || query.data?.invalid ? (
           <div role="alert" className="flex flex-wrap items-center gap-2">
             Could not load saved shortcuts.
             <Button variant="outline" onClick={() => void query.refetch()}>
@@ -85,7 +89,7 @@ export function KeyboardShortcutsCard({ userId }: { userId: string }) {
             </Button>
             <Button
               variant="outline"
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || !query.isSuccess}
               onClick={() => {
                 if (window.confirm("Replace your saved shortcut preferences with defaults?"))
                   update({}, true);

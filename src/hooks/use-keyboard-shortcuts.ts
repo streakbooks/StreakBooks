@@ -23,12 +23,13 @@ export function useKeyboardShortcut(
   enabled = true,
 ) {
   const query = useShortcutPreferences(userId);
-  const bindings = query.isSuccess ? effectiveBindings(query.data, id) : [];
+  const bindings =
+    query.isSuccess && !query.data.invalid ? effectiveBindings(query.data.value, id) : [];
   useEffect(() => {
-    if (!enabled || !userId || !query.isSuccess) return;
+    if (!enabled || !userId || !query.isSuccess || query.data.invalid) return;
     return registerShortcut({
       id,
-      bindings: effectiveBindings(query.data ?? {}, id),
+      bindings: effectiveBindings(query.data.value ?? {}, id),
       available: () => true,
       execute: handler,
     });

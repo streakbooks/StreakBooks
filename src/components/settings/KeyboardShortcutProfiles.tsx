@@ -32,16 +32,20 @@ export function KeyboardShortcutProfiles({
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const mutation = useMutation({
-    mutationFn: (profiles: ShortcutProfile[]) => save({ data: profiles }),
+    mutationFn: (profiles: ShortcutProfile[]) =>
+      save({ data: { value: profiles, revision: query.data?.revision ?? null } }),
     onSuccess: (profiles) => {
       client.setQueryData(queryKey, profiles);
       setName("");
       toast.success("Shortcut profiles saved");
     },
-    onError: (err) => setError(friendlyAuthError(err)),
+    onError: (err) => {
+      setError(friendlyAuthError(err));
+      void query.refetch();
+    },
   });
-  const profiles = query.data ?? [];
-  const busy = disabled || !query.isSuccess || mutation.isPending;
+  const profiles = query.data?.value ?? [];
+  const busy = disabled || !query.isSuccess || query.data.invalid || mutation.isPending;
   function update(next: ShortcutProfile[]) {
     if (busy) return;
     setError("");
@@ -59,7 +63,7 @@ export function KeyboardShortcutProfiles({
         profile replaces the active bindings; later edits do not change saved snapshots.
       </p>
       {query.isPending ? <p role="status">Loading profiles…</p> : null}
-      {query.isError ? (
+      {query.isError || query.data?.invalid ? (
         <div role="alert">
           Could not load profiles.{" "}
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>

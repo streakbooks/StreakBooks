@@ -1,9 +1,30 @@
 /* eslint-disable react-refresh/only-export-components -- Screen fixture emulates the router's mixed exports. */
-import { forwardRef, type AnchorHTMLAttributes } from "react";
+import { forwardRef, useSyncExternalStore, type AnchorHTMLAttributes } from "react";
 import { role } from "./context";
 export const createFileRoute =
   (_path: string) =>
-  <T,>(options: T) => ({ options });
+  <T extends { validateSearch?: (value: Record<string, unknown>) => unknown }>(options: T) => ({
+    options,
+    useSearch() {
+      const search = useSyncExternalStore(
+        (notify) => {
+          window.addEventListener("popstate", notify);
+          return () => window.removeEventListener("popstate", notify);
+        },
+        () => location.search,
+      );
+      return options.validateSearch?.(Object.fromEntries(new URLSearchParams(search)));
+    },
+    useNavigate:
+      () =>
+      ({ search }: { search: { queue?: string } }) => {
+        const url = new URL(location.href);
+        if (search.queue) url.searchParams.set("queue", search.queue);
+        else url.searchParams.delete("queue");
+        history.pushState(null, "", url);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      },
+  });
 type Props = AnchorHTMLAttributes<HTMLAnchorElement> & {
   to: string;
   params?: Record<string, string>;

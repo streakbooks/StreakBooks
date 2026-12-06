@@ -101,3 +101,12 @@ describe("search term sanitiser", () => {
     expect(sanitiseSearchTerm("50%_off")).toBe("50 off");
   });
 });
+it("filters receiving commands by parent access and inspection policy", () => {
+  const queues = (view: boolean, inspectionEnabled: boolean) =>
+    buildPaletteActions((p) => view && p === "purchases.view", { inspectionEnabled }).flatMap(
+      (a) => (a.search?.["queue"] ? [a.search["queue"]] : []),
+    );
+  expect(queues(false, true)).toEqual([]);
+  expect(queues(true, false)).toEqual(["outstanding", "billable", "late"]);
+  expect(queues(true, true)).toContain("inspection");
+});

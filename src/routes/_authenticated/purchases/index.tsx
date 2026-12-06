@@ -3,6 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertCircle, CalendarClock, ClipboardCheck, FilePenLine, ArrowRight } from "lucide-react";
 import { useActiveCompany } from "@/hooks/use-active-company";
+import { useCan } from "@/hooks/use-can";
+import { visibleOrderQueues } from "@/lib/purchases/order-queues";
+import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
 import {
   getBillsWorkspaceSummary,
   getPurchasesOverview,
@@ -24,6 +27,13 @@ export const Route = createFileRoute("/_authenticated/purchases/")({
 function PurchasesOverview() {
   const { company, isPending } = useActiveCompany();
   const companyId = company?.id;
+  const { can } = useCan();
+  const getConfig = useServerFn(getOrganisationConfig);
+  const config = useQuery({
+    queryKey: ["organisation-config", companyId, "purchases"],
+    enabled: Boolean(companyId) && can("purchases.view"),
+    queryFn: () => getConfig({ data: { companyId: companyId!, category: "purchases" } }),
+  });
   const baseCurrency = company?.base_currency ?? "GBP";
   const fetchSummary = useServerFn(getBillsWorkspaceSummary);
   const fetchOverview = useServerFn(getPurchasesOverview);
@@ -130,6 +140,19 @@ function PurchasesOverview() {
         </>
       }
     >
+      {can("purchases.view") && (
+        <nav aria-label="Receiving and billing" className="mb-4 flex flex-wrap items-center gap-2">
+          {visibleOrderQueues(
+            config.isSuccess && config.data.document["four_way_matching"] === true,
+          ).map(([queue, label]) => (
+            <Button key={queue} asChild variant="outline" size="sm">
+              <Link to="/purchases/orders" search={{ queue }}>
+                {label}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
           <a

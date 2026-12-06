@@ -807,7 +807,7 @@ export const LAUNCHER_NAV_ITEMS = navItems.filter(
 );
 
 /** Permission-aware view models shared by the header, sidebar and launcher. */
-export type NavigationFeatures = { requisitionsEnabled?: boolean };
+export type NavigationFeatures = { requisitionsEnabled?: boolean; inspectionEnabled?: boolean };
 
 export function destinationEnabled(path: string, options: NavigationFeatures): boolean {
   return !/^\/purchases\/requisitions(?:\/|$)/.test(path) || options.requisitionsEnabled === true;

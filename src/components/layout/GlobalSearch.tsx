@@ -107,9 +107,11 @@ export function GlobalSearch({ className }: { className?: string }) {
 
   const requisitionsEnabled =
     purchasesConfig.isSuccess && purchasesConfig.data.document["requisitions_enabled"] === true;
+  const inspectionEnabled =
+    purchasesConfig.isSuccess && purchasesConfig.data.document["four_way_matching"] === true;
   const allActions = useMemo(
-    () => buildPaletteActions(can, { requisitionsEnabled }),
-    [can, requisitionsEnabled],
+    () => buildPaletteActions(can, { requisitionsEnabled, inspectionEnabled }),
+    [can, requisitionsEnabled, inspectionEnabled],
   );
   const actions = useMemo(() => {
     if (category !== "all" || q.trim() === "") return [];

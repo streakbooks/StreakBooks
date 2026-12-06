@@ -154,3 +154,29 @@ test("receiving queues respect inspection settings and open the source order", a
   await expect(page.getByRole("option", { name: "Outstanding deliveries" })).toBeVisible();
   await expect(page.getByRole("option", { name: "Awaiting inspection" })).toHaveCount(0);
 });
+test("queue links support keyboard selection, reload, history and disabled policies", async ({
+  page,
+}) => {
+  await page.goto("/?list=1&fourway=on&role=reader");
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox").fill("awaiting inspection");
+  await expect(dialog.getByRole("option", { name: /Awaiting inspection/i })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => page.evaluate(() => document.body.dataset.destination))
+    .toContain('"queue":"inspection"');
+  await page.goto("/?list=1&fourway=on&queue=inspection");
+  const status = page.getByRole("combobox", { name: "Order status" });
+  await expect(status).toHaveText("Awaiting inspection");
+  await status.click();
+  await page.getByRole("option", { name: "Outstanding deliveries" }).click();
+  await expect(page).toHaveURL(/queue=outstanding/);
+  await page.reload();
+  await expect(status).toHaveText("Outstanding deliveries");
+  await page.goBack();
+  await expect(status).toHaveText("Awaiting inspection");
+  await page.goto("/?list=1&queue=inspection");
+  await page.getByRole("button", { name: "All purchase orders" }).click();
+  await expect(status).toHaveText("All statuses");
+});

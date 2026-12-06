@@ -1,4 +1,5 @@
 import { CREATE_ACTIONS } from "@/lib/create-new/registry";
+import { visibleOrderQueues } from "@/lib/purchases/order-queues";
 import { createNavTarget } from "@/lib/create-new/menu";
 import type { Permission } from "@/lib/permissions";
 import { REPORT_CATALOG } from "@/lib/reports/catalog";
@@ -93,6 +94,18 @@ function buildNavigationActions(
     permission: "accounting.view",
     search: { tab: "deferrals" },
   });
+  const orders = byPath.get("/purchases/orders");
+  if (orders) {
+    for (const [queue, label] of visibleOrderQueues(options.inspectionEnabled)) {
+      byPath.set(`${orders.href}?queue=${queue}`, {
+        ...orders,
+        id: `orders-${queue}`,
+        label,
+        search: { queue },
+        keywords: `Purchases purchase orders receiving ${label}`,
+      });
+    }
+  }
   return [...byPath.values()];
 }
 

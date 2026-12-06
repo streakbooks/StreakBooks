@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { orderListSearch, visibleOrderQueues } from "@/lib/purchases/order-queues";
 import { useCan } from "@/hooks/use-can";
 import {
   Select,
@@ -51,12 +52,20 @@ type OrderRow = {
 
 export const Route = createFileRoute("/_authenticated/purchases/orders/")({
   component: OrdersList,
+  validateSearch: orderListSearch,
 });
 
 function OrdersList() {
   const { company } = useActiveCompany();
+  return <OrdersWorkspace key={company?.id} />;
+}
+
+function OrdersWorkspace() {
+  const { queue: status = "all" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const setStatus = (value: string) => void navigate({ search: orderListSearch({ queue: value }) });
+  const { company } = useActiveCompany();
   const { can } = useCan();
-  const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const fmt = useFormat();
@@ -72,6 +81,15 @@ function OrdersList() {
   const visible = rows;
 
   if (!companyId) return <EmptyState title="No organisation" description="Select a company." />;
+  if (status === "inspection" && query.isSuccess && !query.data.inspectionEnabled) {
+    return (
+      <EmptyState
+        title="Inspection is disabled"
+        description="Four-way matching is off for this organisation."
+        action={<Button onClick={() => setStatus("all")}>All purchase orders</Button>}
+      />
+    );
+  }
 
   return (
     <ListWorkspace
@@ -129,12 +147,7 @@ function OrdersList() {
                   ["pending", "Awaiting approval"],
                   ["approved", "Approved drafts"],
                   ["rejected", "Rejected drafts"],
-                  ["outstanding", "Outstanding deliveries"],
-                  ...(query.data.inspectionEnabled || status === "inspection"
-                    ? [["inspection", "Awaiting inspection"]]
-                    : []),
-                  ["billable", "Ready to bill"],
-                  ["late", "Late deliveries"],
+                  ...visibleOrderQueues(query.data.inspectionEnabled),
                   ["sent", "Sent"],
                   ["partially_received", "Partially received"],
                   ["billed", "Billed"],

@@ -17,7 +17,7 @@ Added a local, uncommitted supplier confirmation capture flow to sent/partially 
 | Local purchase order browser suite | **6 passed, 0 failed**, including line quantity/date capture and activity display. Mock-backed Playwright only; not authenticated staging. |
 | TypeScript | `npm run typecheck` passed after the UI changes. |
 | Migration identity | **441 unique versions** and **8 migration-history tests passed**. |
-| Hosted DB, CI, deployment | No migration applied to Supabase; no backup or authenticated staging evidence; no new CI run or production deployment. These remain open. |
+| Hosted DB, CI, deployment | PR #228 Actions run [#47673902033](https://github.com/streakbooks/StreakBooks/actions/runs/47673902033) completed with all 20 jobs failed; every job has an empty step list and retrieving a job log returns 404 `BlobNotFound`, so the Actions root cause is unverified. Commit statuses show both Vercel checks failed with explicit private-organization-on-Hobby upgrade links. No Supabase migration, target backup, authenticated staging, or production deployment occurred. Release remains open. |
 
 PUR-GAP-007 therefore advances to **partially implemented locally** for internal confirmation capture. Supplier portal submissions, provider delivery/acknowledgement, payment integrations, retries/webhooks, and external outcome reconciliation remain open. Draft [PR #228](https://github.com/streakbooks/StreakBooks/pull/228) carries the work from the current main checkpoint `5c6f756`; it is not merged. No hosted migration or deployment has occurred.
 

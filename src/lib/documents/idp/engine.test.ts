@@ -68,6 +68,86 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     expect(result.exceptions.map((x) => x.code)).not.toContain("totals_do_not_balance");
   });
 
+  it("recognizes Portuguese supplier and invoice-reference labels", () => {
+    const result = extractAccountingDocument(
+      [
+        {
+          engine: "portuguese-label-fixture",
+          pages: [
+            {
+              page: 1,
+              lines: [
+                { text: "Fatura" },
+                { text: "Estabelecimento: Mercearia Estrela Lda" },
+                { text: "Número da fatura: FAT-7781" },
+                { text: "Data da fatura: 17/04/2026" },
+              ],
+            },
+          ],
+        },
+      ],
+      [],
+      { languageHints: ["por"] },
+    );
+
+    expect(result.supplier?.value).toBe("Mercearia Estrela Lda");
+    expect(result.supplier?.method).toBe("supplier-label");
+    expect(result.reference?.value).toBe("FAT-7781");
+    expect(result.reference?.method).toBe("reference-label");
+    expect(result.issueDate?.value).toBe("2026-04-17");
+  });
+
+  it("finds a legal supplier entity below the invoice header without selecting the buyer", () => {
+    const result = extractAccountingDocument([
+      {
+        engine: "lower-page-entity-fixture",
+        pages: [
+          {
+            page: 1,
+            lines: [
+              { text: "TAX INVOICE" },
+              { text: "Bill to" },
+              { text: "Customer GmbH" },
+              ...Array.from({ length: 12 }, (_, index) => ({
+                text: `Invoice details ${index + 1}`,
+              })),
+              { text: "Acme Retail Ltd" },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    expect(result.supplier?.value).toBe("Acme Retail Ltd");
+    expect(result.supplier?.method).toBe("document-entity-header");
+  });
+
+  it("does not parse a Portuguese VAT rate as money and extracts the IVA amount", () => {
+    const result = extractAccountingDocument(
+      [
+        {
+          engine: "portuguese-iva-fixture",
+          pages: [
+            {
+              page: 1,
+              lines: [
+                { text: "Fatura" },
+                { text: "IVA 23%: EUR 4,50" },
+                { text: "Total a pagar: EUR 23,98" },
+              ],
+            },
+          ],
+        },
+      ],
+      [],
+      { languageHints: ["por"] },
+    );
+
+    expect(result.taxTotal?.value).toEqual({ minor: 450, currency: "EUR" });
+    expect(result.total?.value).toEqual({ minor: 2398, currency: "EUR" });
+    expect(result.taxRates.map((rate) => rate.value)).toContain(23);
+  });
+
   it("recognizes global ISO currency precision and abstains on ambiguous symbols", () => {
     const extractTotal = (text: string) =>
       extractAccountingDocument([
@@ -113,6 +193,58 @@ describe("StreakBooks provider-neutral IDP accounting engine", () => {
     ]);
     expect(dueOnly.issueDate).toBeUndefined();
     expect(dueOnly.dueDate?.value).toBe("2026-04-13");
+  });
+
+  it("uses selected Portuguese locale to capture invoice headers, references, dates and tax", () => {
+    const result = extractAccountingDocument(
+      [
+        {
+          engine: "portuguese-fixture",
+          pages: [
+            {
+              page: 1,
+              lines: [
+                { text: "Fatura" },
+                { text: "Lojas Benfica Lda" },
+                { text: "Fatura n.º FT-2026-0081" },
+                { text: "Data da emissão: 04/05/2026" },
+                { text: "Total de IVA: 23,00 €" },
+                { text: "Total a pagar: 123,00 €" },
+              ],
+            },
+          ],
+        },
+      ],
+      [],
+      { languageHints: ["por"] },
+    );
+
+    expect(result.kind.value).toBe("bill");
+    expect(result.supplier?.value).toBe("Lojas Benfica Lda");
+    expect(result.reference?.value).toBe("FT-2026-0081");
+    expect(result.issueDate?.value).toBe("2026-05-04");
+    expect(result.total?.value).toEqual({ minor: 12300, currency: "EUR" });
+    expect(result.taxTotal?.value).toEqual({ minor: 2300, currency: "EUR" });
+    expect(result.exceptions.map((exception) => exception.code)).not.toContain(
+      "date_order_ambiguous",
+    );
+  });
+
+  it("accepts a Portuguese invoice label without a number marker and rejects non-ID candidates", () => {
+    const extractReference = (lines: string[]) =>
+      extractAccountingDocument(
+        [
+          {
+            engine: "portuguese-reference-fixture",
+            pages: [{ page: 1, lines: lines.map((text) => ({ text })) }],
+          },
+        ],
+        [],
+        { languageHints: ["por"] },
+      );
+
+    expect(extractReference(["Fatura: FT-2026-0081"]).reference?.value).toBe("FT-2026-0081");
+    expect(extractReference(["Fatura", "Lojas Benfica Lda"]).reference).toBeUndefined();
   });
 
   it("extracts the billed customer separately for sales-invoice duplicate matching", () => {

@@ -196,8 +196,8 @@ export function PlatformPlansScreen({
               <TableRow>
                 <TableHead>Plan</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Monthly (USD)</TableHead>
-                <TableHead className="text-right">Yearly (USD)</TableHead>
+                <TableHead className="text-right">Monthly (base)</TableHead>
+                <TableHead className="text-right">Yearly (base)</TableHead>
                 <TableHead>Trial</TableHead>
                 <TableHead className="text-right">Subscribers</TableHead>
                 <TableHead>Versions</TableHead>

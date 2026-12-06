@@ -45,11 +45,14 @@ export async function runLocalDocumentCapture(input: {
   supplierProfiles?: SupplierProfile[];
   acceptedSupplierNames?: string[];
   rules?: IdpRule[];
+  languageHints?: string[];
 }): Promise<LocalCaptureResult> {
   const ocr = await recognizeDocumentLocally(input);
   const consensus = consensusOcr(ocr);
   const extraction = applyLearnedSupplierMemory(
-    extractAccountingDocument([consensus], input.supplierProfiles ?? []),
+    extractAccountingDocument([consensus], input.supplierProfiles ?? [], {
+      ...(input.languageHints ? { languageHints: input.languageHints } : {}),
+    }),
     input.acceptedSupplierNames ?? [],
   );
   const ruleResult = applyIdpRules(extraction, input.rules ?? []);

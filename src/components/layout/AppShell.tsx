@@ -37,6 +37,9 @@ import {
 } from "lucide-react";
 import {
   GLOBAL_NAV_MENUS,
+  groupWorkflowEntries,
+  groupWorkspaceItems,
+  activeWorkflowEntry,
   navItems,
   visibleLauncherNavigation,
   visiblePrimaryNavigation,
@@ -49,6 +52,7 @@ import { cn } from "@/lib/utils";
 import { friendlyAuthError, initialsFrom } from "@/lib/auth-helpers";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveCompany } from "@/hooks/use-active-company";
+import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
 import { useCan } from "@/hooks/use-can";
 import { CompanySwitcher } from "@/components/layout/CompanySwitcher";
 import { TransactionWorkspaceNavigation } from "@/components/layout/TransactionWorkspaceNavigation";
@@ -155,10 +159,25 @@ function UserMenu({ user }: { user: User }) {
   );
 }
 
+/** Follow the active company's procurement configuration and fail closed while it loads. */
+function usePurchaseRequisitionsEnabled(canViewPurchases: boolean) {
+  const { company } = useActiveCompany();
+  const getConfig = useServerFn(getOrganisationConfig);
+  const config = useQuery({
+    queryKey: ["organisation-config", company?.id, "purchases"],
+    queryFn: () => getConfig({ data: { companyId: company!.id, category: "purchases" } }),
+    enabled: Boolean(company?.id) && canViewPurchases,
+  });
+  return (
+    canViewPurchases && config.isSuccess && config.data.document["requisitions_enabled"] === true
+  );
+}
+
 function GroupedTopNavigation() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { can } = useCan();
-  const primaryMenus = visiblePrimaryNavigation(can);
+  const requisitionsEnabled = usePurchaseRequisitionsEnabled(can("purchases.view"));
+  const primaryMenus = visiblePrimaryNavigation(can, { requisitionsEnabled });
   const navRef = useRef<HTMLElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const moreMeasureRef = useRef<HTMLButtonElement>(null);
@@ -193,22 +212,36 @@ function GroupedTopNavigation() {
     const module = navItems.find((candidate) => candidate.to === item.entries[0]?.to);
     const settings = workspaceSettingsFor(item.entries[0]?.to ?? "");
     const canOpenSettings =
-      settings && (!settings.destination.permission || can(settings.destination.permission));
+      settings &&
+      !item.entries.some((entry) => entry.to === settings.destination.to) &&
+      (!settings.destination.permission || can(settings.destination.permission));
 
     return (
       <>
-        {item.entries.map((entry) => (
-          <DropdownMenuItem key={entry.to} asChild>
-            <Link
-              to={entry.to}
-              aria-current={isActive(entry.to) ? "page" : undefined}
-              className="gap-2"
-              onClick={() => setExpandedOverflowId(null)}
-            >
-              <item.icon className="size-4" aria-hidden />
-              <span>{entry.label}</span>
-            </Link>
-          </DropdownMenuItem>
+        {groupWorkflowEntries(item.id, item.entries).map((group, index) => (
+          <div key={group.label ?? "overview"}>
+            {index > 0 && <DropdownMenuSeparator />}
+            {group.label && (
+              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+                {group.label}
+              </DropdownMenuLabel>
+            )}
+            {group.entries.map((entry) => (
+              <DropdownMenuItem key={entry.to} asChild>
+                <Link
+                  to={entry.to}
+                  aria-current={
+                    activeWorkflowEntry(pathname, item.entries) === entry.to ? "page" : undefined
+                  }
+                  className="gap-2"
+                  onClick={() => setExpandedOverflowId(null)}
+                >
+                  <item.icon className="size-4" aria-hidden />
+                  <span>{entry.label}</span>
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </div>
         ))}
         {module ? (
           <>
@@ -363,16 +396,30 @@ function GroupedTopNavigation() {
         >
           <DropdownMenuLabel>{label}</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {entries.map((entry) => {
-            const selected = isActive(entry.to);
-            return (
-              <DropdownMenuItem key={entry.to} asChild>
-                <Link to={entry.to} aria-current={selected ? "page" : undefined} className="gap-2">
-                  <span>{entry.label}</span>
-                </Link>
-              </DropdownMenuItem>
-            );
-          })}
+          {groupWorkflowEntries(id, entries).map((group, index) => (
+            <div key={group.label ?? "overview"}>
+              {index > 0 && <DropdownMenuSeparator />}
+              {group.label && (
+                <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+                  {group.label}
+                </DropdownMenuLabel>
+              )}
+              {group.entries.map((entry) => {
+                const selected = activeWorkflowEntry(pathname, entries) === entry.to;
+                return (
+                  <DropdownMenuItem key={entry.to} asChild>
+                    <Link
+                      to={entry.to}
+                      aria-current={selected ? "page" : undefined}
+                      className="gap-2"
+                    >
+                      <span>{entry.label}</span>
+                    </Link>
+                  </DropdownMenuItem>
+                );
+              })}
+            </div>
+          ))}
           {(() => {
             const module = navItems.find((item) => item.to === entries[0]?.to);
             return module ? (
@@ -392,6 +439,7 @@ function GroupedTopNavigation() {
             ) : null;
           })()}
           {settings &&
+          !entries.some((entry) => entry.to === settings.destination.to) &&
           (!settings.destination.permission || can(settings.destination.permission)) ? (
             <>
               <DropdownMenuSeparator />
@@ -1058,7 +1106,8 @@ function NavList({
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { can } = useCan();
-  const primaryMenus = visiblePrimaryNavigation(can);
+  const requisitionsEnabled = usePurchaseRequisitionsEnabled(can("purchases.view"));
+  const primaryMenus = visiblePrimaryNavigation(can, { requisitionsEnabled });
   const brandingOrigin = useRouterState({
     select: (s) => (s.location.search as Record<string, unknown>)["from"],
   });
@@ -1095,7 +1144,7 @@ function NavList({
     !search || (item.label + " " + item.description).toLocaleLowerCase().includes(search);
   const matchesEntry = (label: string) => !search || label.toLocaleLowerCase().includes(search);
   const visibleWorkspaces = visibleLauncherNavigation(can);
-  const otherWorkspaceMatches = search ? visibleWorkspaces.filter(matches) : [];
+  const otherWorkspaceMatches = visibleWorkspaces.filter(matches);
   const routeActive = (path: string) =>
     path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(path + "/");
   const activeMenuIds = primaryMenus
@@ -1173,59 +1222,72 @@ function NavList({
           id={headingId + "-items"}
           className={cn("space-y-0.5 pl-5 pt-0.5", !expanded && "hidden")}
         >
-          {entries.map((entry) => {
-            const selected = routeActive(entry.to);
-            const module = navItems.find((item) => item.to === entry.to);
-            return (
-              <div key={entry.to} className="group/nav flex items-center gap-1 rounded-md">
-                <Link
-                  to={entry.to}
-                  onClick={(event) => {
-                    if (
-                      event.button === 0 &&
-                      !event.ctrlKey &&
-                      !event.metaKey &&
-                      !event.shiftKey &&
-                      !event.altKey
-                    )
-                      onNavigate?.();
-                  }}
-                  aria-current={selected ? "page" : undefined}
-                  data-active={selected ? "true" : undefined}
-                  className={cn(
-                    "flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11",
-                    selected && "bg-sidebar-accent text-sidebar-accent-foreground font-medium",
-                  )}
-                >
-                  <menu.icon className="size-3.5 shrink-0 opacity-70" aria-hidden />
-                  <span className="truncate">{entry.label}</span>
-                </Link>
-                {module ? (
-                  <button
-                    type="button"
-                    onClick={() => togglePin(module.to)}
-                    aria-label={(pins.includes(module.to) ? "Unpin " : "Pin ") + module.label}
-                    aria-pressed={pins.includes(module.to)}
-                    title={
-                      pins.includes(module.to) ? "Remove from favourites" : "Add to favourites"
-                    }
-                    className={cn(
-                      "grid size-8 shrink-0 place-items-center rounded-md text-sidebar-foreground/65 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:size-11",
-                      pins.includes(module.to)
-                        ? "text-sidebar-primary"
-                        : "opacity-70 lg:opacity-0 lg:group-hover/nav:opacity-100 lg:focus:opacity-100",
-                    )}
-                  >
-                    <Star
-                      className={cn("size-3.5", pins.includes(module.to) && "fill-current")}
-                      aria-hidden
-                    />
-                  </button>
-                ) : null}
-              </div>
-            );
-          })}
+          {groupWorkflowEntries(menu.id, entries).map((group, groupIndex) => (
+            <div
+              key={group.label ?? "overview"}
+              className={cn(groupIndex > 0 && "mt-1 border-t border-sidebar-border pt-1")}
+            >
+              {group.label && (
+                <div className="px-2 py-1 text-xs font-medium text-sidebar-foreground/65">
+                  {group.label}
+                </div>
+              )}
+              {group.entries.map((entry) => {
+                const selected = activeWorkflowEntry(pathname, menu.entries) === entry.to;
+                const module = navItems.find((item) => item.to === entry.to);
+                return (
+                  <div key={entry.to} className="group/nav flex items-center gap-1 rounded-md">
+                    <Link
+                      to={entry.to}
+                      onClick={(event) => {
+                        if (
+                          event.button === 0 &&
+                          !event.ctrlKey &&
+                          !event.metaKey &&
+                          !event.shiftKey &&
+                          !event.altKey
+                        )
+                          onNavigate?.();
+                      }}
+                      aria-current={selected ? "page" : undefined}
+                      data-active={selected ? "true" : undefined}
+                      className={cn(
+                        "flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11",
+                        selected && "bg-sidebar-accent text-sidebar-accent-foreground font-medium",
+                      )}
+                    >
+                      <menu.icon className="size-3.5 shrink-0 opacity-70" aria-hidden />
+                      <span className="truncate">{entry.label}</span>
+                    </Link>
+                    {module ? (
+                      <button
+                        type="button"
+                        onClick={() => togglePin(module.to)}
+                        aria-label={(pins.includes(module.to) ? "Unpin " : "Pin ") + module.label}
+                        aria-pressed={pins.includes(module.to)}
+                        title={
+                          pins.includes(module.to) ? "Remove from favourites" : "Add to favourites"
+                        }
+                        className={cn(
+                          "grid size-8 shrink-0 place-items-center rounded-md text-sidebar-foreground/65 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:size-11",
+                          pins.includes(module.to)
+                            ? "text-sidebar-primary"
+                            : "opacity-70 lg:opacity-0 lg:group-hover/nav:opacity-100 lg:focus:opacity-100",
+                        )}
+                      >
+                        <Star
+                          className={cn("size-3.5", pins.includes(module.to) && "fill-current")}
+                          aria-hidden
+                        />
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
           {settings &&
+          !menu.entries.some((entry) => entry.to === settings.destination.to) &&
           !search &&
           (!settings.destination.permission || can(settings.destination.permission)) ? (
             <div className="mt-1 border-t border-sidebar-border pt-1">
@@ -1282,19 +1344,20 @@ function NavList({
               aria-label="Other workspaces"
               className="mt-3 border-t border-sidebar-border pt-2"
             >
-              <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/65">
-                Other workspaces
-              </div>
-              {otherWorkspaceMatches.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  aria-current={item.to === activeTo ? "page" : undefined}
-                  className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-sidebar-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                >
-                  <item.icon className="size-4 shrink-0" aria-hidden />
-                  <span className="truncate">{item.label}</span>
-                </Link>
+              {!collapsed && (
+                <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/65">
+                  Other workspaces
+                </div>
+              )}
+              {groupWorkspaceItems(otherWorkspaceMatches).map((group) => (
+                <div key={group.id} role="group" aria-label={group.label ?? "Other workspaces"}>
+                  {!collapsed && group.label && (
+                    <div className="px-3 pt-2 pb-1 text-xs text-sidebar-foreground/65">
+                      {group.label}
+                    </div>
+                  )}
+                  {group.entries.map(makeLink)}
+                </div>
               ))}
             </div>
           ) : null}

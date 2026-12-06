@@ -25,6 +25,7 @@ import {
   type PurchaseAgreementType,
 } from "@/lib/purchases/agreements.functions";
 import { OrderEntryLines } from "@/components/orders/OrderEntryLines";
+import { ContactLookup } from "@/components/lookup";
 import { ListWorkspace } from "@/components/workspace/ListWorkspace";
 import { RecordWorkspace } from "@/components/workspace/RecordWorkspace";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
@@ -144,6 +145,7 @@ function AgreementsWorkspace({ companyId, currency }: { companyId: string; curre
     if (detailQuery.data)
       return (
         <AgreementDetail
+          companyId={companyId}
           agreement={detailQuery.data}
           suppliers={(suppliersQuery.data ?? []).map((supplier) => ({
             id: supplier.id,
@@ -194,6 +196,7 @@ function AgreementsWorkspace({ companyId, currency }: { companyId: string; curre
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All statuses</SelectItem>
+                {/* lookup-fixed-enum: Purchase agreement lifecycle statuses. */}
                 {purchaseAgreementStatuses.map((value) => (
                   <SelectItem key={value} value={value}>
                     {value}
@@ -353,6 +356,7 @@ function NewAgreementDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                {/* lookup-fixed-enum: Agreement types are a fixed workflow choice. */}
                 <SelectItem value="blanket">Blanket order</SelectItem>
                 <SelectItem value="template">Reusable template</SelectItem>
               </SelectContent>
@@ -364,20 +368,20 @@ function NewAgreementDialog({
               {suppliersQuery.isError ? (
                 <QueryErrorState queries={[suppliersQuery]} title="Could not load suppliers" />
               ) : (
-                <Select value={supplierId} onValueChange={setSupplierId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a supplier" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(suppliersQuery.data ?? [])
-                      .filter((row) => row.is_active)
-                      .map((row) => (
-                        <SelectItem key={row.id} value={row.id}>
-                          {row.name}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
+                <ContactLookup
+                  companyId={companyId}
+                  createKind="supplier"
+                  ariaLabel="Agreement supplier"
+                  value={supplierId}
+                  onChange={setSupplierId}
+                  contacts={
+                    (suppliersQuery.data ?? []).filter((row) => row.is_active) as Array<{
+                      id: string;
+                      name: string;
+                    }>
+                  }
+                  allowClear={false}
+                />
               )}
             </div>
           ) : null}
@@ -441,6 +445,7 @@ function NewAgreementDialog({
 }
 
 function AgreementDetail({
+  companyId,
   agreement,
   suppliers,
   canDraft,
@@ -450,6 +455,7 @@ function AgreementDetail({
   onBack,
   onManage,
 }: {
+  companyId: string;
   agreement: PurchaseAgreement;
   suppliers: Array<{ id: string; name: string }>;
   canDraft: boolean;
@@ -645,18 +651,15 @@ function AgreementDetail({
           {!blanket ? (
             <div className="space-y-2">
               <Label>Supplier</Label>
-              <Select value={supplierId} onValueChange={setSupplierId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a supplier" />
-                </SelectTrigger>
-                <SelectContent>
-                  {suppliers.map((supplier) => (
-                    <SelectItem key={supplier.id} value={supplier.id}>
-                      {supplier.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ContactLookup
+                companyId={companyId}
+                createKind="supplier"
+                ariaLabel="Release supplier"
+                value={supplierId}
+                onChange={setSupplierId}
+                contacts={suppliers}
+                allowClear={false}
+              />
             </div>
           ) : null}
           <div className="space-y-3">

@@ -236,10 +236,15 @@ export function CompanyAddonsPanel({
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{a.quantity}</TableCell>
                   <TableCell className="text-sm">
-                    {formatDay(a.startsAt)} – {a.endsAt ? formatDay(a.endsAt) : "no end date"}
+                    {formatDay(a.startsAt)} –{" "}
+                    {a.cancelledAt
+                      ? formatDay(a.cancelledAt)
+                      : a.endsAt
+                        ? formatDay(a.endsAt)
+                        : "no end date"}
                     {a.cancelledAt ? (
                       <span className="block text-xs text-muted-foreground">
-                        Cancelled {formatDay(a.cancelledAt)}
+                        Ended early on {formatDay(a.cancelledAt)}
                       </span>
                     ) : null}
                   </TableCell>

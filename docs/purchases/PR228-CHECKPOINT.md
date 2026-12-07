@@ -16,3 +16,7 @@ The full replay using npm.cmd test -- --maxWorkers=3 passed 5,081 tests with eig
 ## Advance settlement follow-up
 
 Migration 20261207150000 uses the payment and bill rates and allocated_on for subsequent FX recognition. Voiding before a subsequent allocation fails. Reversals use the requested date. The isolated supplier payment suite passed 236 assertions including eight concurrency scenarios and rollback. Next test repeated payment seeding and inconsistent legacy links, then continue payment release and procurement budget controls. See DEFERRED-RELEASE.md for independent external gates.
+
+## Demo replay
+
+The extracted seedSupplierPayment consumer passed six fixture cases within 27 demo tests. The RPC replay path no longer increments created counts. Next add a stable retry key to the bill payment panel and implement release controls for single and batch RPCs. Keep full authenticated repeat seeding in the deferred register.

@@ -137,3 +137,5 @@ Authenticated payment writers could bypass atomic allocation through direct tabl
 ### Later foreign advance settlement
 
 The base-denominated payment journal stored rate 1. Reading it for subsequent allocations misstated realised FX. Migration 20261207150000 takes the original transaction rates, recognises later allocations on their effective date and reverses FX on the chosen void date. payment-advance.sql covers split settlement, invalid early void, restored bill and zero net movement by account after reversal. Existing historical postings require independent review before any correction.
+
+Demo replay retest covered repeated payment calls, an existing linked legacy journal, missing or mismatched links and RPC replay counts. The helper test uses a simulated client. The independent database posting replay test verifies a single journal. The complete demo organisation remains unverified.

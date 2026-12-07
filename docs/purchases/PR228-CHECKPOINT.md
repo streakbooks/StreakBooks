@@ -20,3 +20,6 @@ Migration 20261207150000 uses the payment and bill rates and allocated_on for su
 ## Demo replay
 
 The extracted seedSupplierPayment consumer passed six fixture cases within 27 demo tests. The RPC replay path no longer increments created counts. Next add a stable retry key to the bill payment panel and implement release controls for single and batch RPCs. Keep full authenticated repeat seeding in the deferred register.
+
+## Payment release follow-up from e13b2284
+Preserved on codex/supplier-payment-release-followup. Pending migration, inverse, SQL tests and runner are isolated from #228. Before adoption, integrate pending responses in single, quick and batch payment forms, add settings and reviewer queue, then verify dual review, foreign payments, races and rollback. Do not deploy this draft.

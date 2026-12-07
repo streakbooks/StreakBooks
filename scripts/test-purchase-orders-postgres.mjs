@@ -418,6 +418,10 @@ try {
   );
   migration("_supplier_advance_fx_dates.sql");
   sql(read("tests/integration/payment-advance.sql"));
+  sql(fn(paymentsFile,"public.record_supplier_payment_batch"));
+  migration("_supplier_payment_release.sql");
+  sql(read("tests/integration/payment-release.sql"));
+  sql(read("supabase/rollback/20261207153000_supplier_payment_release.sql"));
   sql(read("supabase/rollback/20261207150000_supplier_advance_fx_dates.sql"));
   sql(read("supabase/rollback/20261207084500_supplier_payment_write_boundary.sql"));
   sql(read("supabase/rollback/20261207083000_supplier_payment_allocation_atomic.sql"));

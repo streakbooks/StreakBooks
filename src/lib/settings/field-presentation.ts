@@ -119,6 +119,11 @@ const FIELDS: Record<string, SettingsFieldPresentation> = {
     description: "Enable the document inbox preference; email delivery requires setup.",
     partialReason: "Bills inbox ingestion and delivery are not implemented yet.",
   },
+  "purchases.po_second_approval_minor": {
+    label: "Second purchase order approval (minor units)",
+    description:
+      "At or above this tax-inclusive total, two independent reviewers must approve. Applies in each order’s own currency at submission. Enter 0 for every order or leave blank for one reviewer.",
+  },
   "purchases.approval_threshold_minor": {
     label: "Bill approval threshold (minor units)",
     description: "Leave blank for no threshold. Values use cents, pence or paise.",

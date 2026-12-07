@@ -408,6 +408,13 @@ export const purchasesConfigSchema = z
     show_supplier_summary_default: z.boolean().default(true),
     bills_inbox_enabled: z.boolean().default(false),
     approval_threshold_minor: z.number().int().min(0).nullable().default(null),
+    po_second_approval_minor: z
+      .number()
+      .int()
+      .min(0)
+      .max(Number.MAX_SAFE_INTEGER)
+      .nullable()
+      .default(null),
     duplicate_detection: z.boolean().default(true),
     three_way_matching: z.boolean().default(false),
     four_way_matching: z.boolean().default(false),

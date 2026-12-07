@@ -16,6 +16,8 @@ const state: PurchaseOrderDetail = {
   created_by: "maker",
   submitted_by: mode === "pending" ? "maker" : null,
   submitted_at: null,
+  second_approval_threshold_minor: location.search.includes("dual=1") ? 0 : null,
+  first_reviewer_id: null,
   approved_by: null,
   approved_at: null,
   approval_comment: null,
@@ -60,7 +62,11 @@ export const managePurchaseOrder = async ({
     state.approval_state = "pending";
     state.submitted_by = "maker";
   }
-  if (data.action === "approve") state.approval_state = "approved";
+  if (data.action === "approve") {
+    if (state.second_approval_threshold_minor === 0 && !state.first_reviewer_id)
+      state.first_reviewer_id = "reviewer";
+    else state.approval_state = "approved";
+  }
   if (data.action === "send") state.status = "sent";
   if (data.action === "metadata")
     Object.assign(state, {

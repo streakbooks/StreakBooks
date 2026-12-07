@@ -675,6 +675,22 @@ export const SETTING_CAPABILITY_REGISTRY: readonly SettingCapability[] = [
     test: "tests/integration/procurement-four-way-matching.sql and purchase-order browser inspection flow",
   },
   {
+    key: "purchases.po_second_approval_minor",
+    label: "Second purchase order approval",
+    moduleId: "purchases",
+    route: "/settings/purchases/overview",
+    scope: "company",
+    defaultValue: "Blank (one independent reviewer)",
+    validation:
+      "Nullable non-negative safe integer validated by settings schema and database constraint",
+    permission: "company.settings.edit to configure and purchases.authorise to review",
+    entitlement: null,
+    persistence: "Versioned organisation_config purchases document and submission snapshot",
+    audit: "settings_change_log, purchase_order_events and purchase_order.first_review audit event",
+    consumer: "PO submission and independent approval trigger, purchase order detail",
+    test: "tests/integration/purchase-order-second-approval.sql",
+  },
+  {
     key: "purchases.po_price_tolerance_minor",
     label: "Purchase invoice amount tolerance",
     moduleId: "purchases",

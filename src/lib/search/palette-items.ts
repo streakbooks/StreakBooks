@@ -96,6 +96,13 @@ function buildNavigationActions(
   });
   const orders = byPath.get("/purchases/orders");
   if (orders) {
+    byPath.set(orders.href + "?queue=pending", {
+      ...orders,
+      id: "orders-pending",
+      label: "Purchase orders awaiting approval",
+      keywords: "purchases pending reviews approvals",
+      search: { queue: "pending" },
+    });
     for (const [queue, label] of visibleOrderQueues(options.inspectionEnabled)) {
       byPath.set(`${orders.href}?queue=${queue}`, {
         ...orders,

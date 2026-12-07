@@ -203,3 +203,15 @@ test("workflow flyouts support keyboard navigation and mobile disclosure", async
   await expect(page.getByRole("menuitem", { name: "Suppliers", exact: true })).toBeVisible();
   await expect(page.getByRole("menu")).toBeInViewport({ ratio: 1 });
 });
+test("first reviewer cannot release or repeat a conditional approval", async ({ page }) => {
+  await page.goto("/?state=pending&role=reviewer&dual=1");
+  await expect(page.getByText(/Two independent approvals required/)).toBeVisible();
+  await page.getByRole("button", { name: "Approve order", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Approve order", exact: true })
+    .click();
+  await expect(page.getByText(/1 of 2 approvals recorded/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve order", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mark as sent", exact: true })).toHaveCount(0);
+});

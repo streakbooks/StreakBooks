@@ -121,3 +121,7 @@ The product benchmark in [`docs/engineering/PURCHASES-COMPETITIVE-FEATURE-MATRIX
 ### Receiving queue retest · 2026-12-07
 
 The order list previously used received quantities even when inspection was required. Migration 20261207000500 uses accepted quantities in four-way companies. Four queue assertions passed in the isolated PostgreSQL suite and one additional browser fixture passed for visibility, filtering and order navigation. Hosted migration, authenticated inspection and accounting reconciliation remain pending.
+
+### Two-review order policy · 2026-12-07
+
+Migration 20261207001500 adds a submission snapshot and independent reviewer guard. Direct RPC tests under separate identities passed, including three concurrent retries yielding one first review. The browser fixture verified that the first reviewer cannot repeat approval or mark the order sent. Verify with three authenticated staging users, including settings persistence and rollback refusal while policy data exists. No hosted change made.

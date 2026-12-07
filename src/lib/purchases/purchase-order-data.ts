@@ -9,6 +9,9 @@ export type PurchaseOrderDetail = {
   approval_state?: "draft" | "pending" | "approved" | "rejected";
   created_by?: string;
   submitted_by?: string | null;
+  second_approval_threshold_minor?: number | null;
+  first_reviewer_id?: string | null;
+  first_reviewed_at?: string | null;
   submitted_at?: string | null;
   approved_by?: string | null;
   approved_at?: string | null;

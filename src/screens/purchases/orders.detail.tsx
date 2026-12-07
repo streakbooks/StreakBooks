@@ -447,10 +447,14 @@ export function PurchaseOrderDetailScreen({
     outstandingQuantity: outstanding,
     today: todayDate(),
   });
+  const twoReviews =
+    order.second_approval_threshold_minor != null &&
+    Number(order.total_minor) >= order.second_approval_threshold_minor;
   const canDecide =
     can("purchases.authorise") &&
     approval === "pending" &&
     order.submitted_by !== user.id &&
+    order.first_reviewer_id !== user.id &&
     order.created_by !== user.id;
   const receiptValid =
     receiptDate &&
@@ -702,6 +706,13 @@ export function PurchaseOrderDetailScreen({
               </Button>
             </>
           ) : null}
+          {twoReviews && approval === "pending" && (
+            <p role="status" className="w-full text-sm font-medium">
+              {order.first_reviewer_id
+                ? "1 of 2 approvals recorded. A different authorised reviewer must complete approval."
+                : "Two independent approvals required. Awaiting the first review."}
+            </p>
+          )}
           {canDecide ? (
             <>
               <Button size="sm" disabled={pending} onClick={() => openAction("approve")}>

@@ -328,26 +328,35 @@ try {
   console.log(sql(read("tests/integration/purchase-order-bill-variance.sql")).trim());
   migration("_purchase_receiving_queues.sql");
   console.log(sql(read("tests/integration/purchase-receiving-queues.sql")).trim());
+  migration("_purchase_order_second_approval.sql");
+  console.log(sql(read("tests/integration/purchase-order-second-approval.sql")).trim());
   const confirmationRace = read("tests/integration/purchase-orders-supplier-confirmation-race.sql");
-  const runConfirmationRace = () =>
+  const runConcurrent = (source) =>
     useDocker
-      ? promisify(execFile)("docker", [...prefix, ...dockerSqlArgs, "-c", confirmationRace], {
+      ? promisify(execFile)("docker", [...prefix, ...dockerSqlArgs, "-c", source], {
           env,
           maxBuffer: 1024 * 1024,
         })
       : promisify(execFile)(
           path.join(localPostgresBin, "psql.exe"),
-          [...localPsqlArgs, "-c", confirmationRace],
+          [...localPsqlArgs, "-c", source],
           {
             env: localEnv,
             maxBuffer: 1024 * 1024,
           },
         );
-  await Promise.all([runConfirmationRace(), runConfirmationRace(), runConfirmationRace()]);
+  const approvalRace = read("tests/integration/purchase-order-second-approval-race.sql");
+  await Promise.all(Array.from({ length: 3 }, () => runConcurrent(approvalRace)));
+  sql(`DO $$ DECLARE po uuid:=(SELECT value FROM public.po_test_context WHERE key='dual_race'); BEGIN
+    PERFORM public.po_test_assert(EXISTS(SELECT FROM public.purchase_orders WHERE id=po AND version=7 AND approval_state='pending' AND first_reviewer_id='00000000-0000-4000-8000-000000000003' AND approved_by IS NULL),'concurrent retries record exactly one first decision');
+    PERFORM public.po_test_assert((SELECT count(*) FROM public.audit_events WHERE entity_id=po AND action='purchase_order.first_review')=2,'one first review audited per submission');
+  END $$;`);
+  await Promise.all(Array.from({ length: 3 }, () => runConcurrent(confirmationRace)));
   console.log(
     sql(read("tests/integration/purchase-orders-supplier-confirmation-race-check.sql")).trim(),
   );
   console.log(sql(read("tests/integration/purchase-orders-reset.sql")).trim());
+  sql(read("supabase/rollback/20261207001500_purchase_order_second_approval.sql"));
   sql(read("supabase/rollback/20261207000500_purchase_receiving_queues.sql"));
   sql(read("supabase/rollback/20261206161044_supplier_order_confirmations.sql"));
   sql(`DO $$ BEGIN
@@ -368,7 +377,7 @@ try {
     PERFORM public.po_test_assert(position('purchase_order_receipt_inspections' in activity)=0,'four-way rollback restores activity contract');
   END $$;`);
   console.log(
-    `Purchase order integration suite passed: ${sql("SELECT count(*) FROM public.po_test_results;").trim()} SQL assertions, including ${scenarios.length + 1} races of three real concurrent transactions, followed by purchase migration rollback checks. Isolated fixtures only; no live/staging database or external delivery was tested.`,
+    `Purchase order integration suite passed: ${sql("SELECT count(*) FROM public.po_test_results;").trim()} SQL assertions, including ${scenarios.length + 2} races of three real concurrent transactions, followed by purchase migration rollback checks. Isolated fixtures only; no live/staging database or external delivery was tested.`,
   );
 } catch (error) {
   const output = error?.stderr?.toString() || error?.stdout?.toString();

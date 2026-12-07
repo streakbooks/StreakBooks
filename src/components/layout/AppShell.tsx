@@ -93,6 +93,7 @@ import {
 } from "@/lib/workspace-mode";
 import { useWorkspaceDirtyGuard } from "@/components/workspace/use-workspace-dirty-guard";
 import { toast } from "sonner";
+import { WorkflowMenuEntries } from "./WorkflowMenuEntries";
 import {
   DEFAULT_PERSONAL_APPEARANCE,
   type NavigationLayout,
@@ -218,31 +219,12 @@ function GroupedTopNavigation() {
 
     return (
       <>
-        {groupWorkflowEntries(item.id, item.entries).map((group, index) => (
-          <div key={group.label ?? "overview"}>
-            {index > 0 && <DropdownMenuSeparator />}
-            {group.label && (
-              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-                {group.label}
-              </DropdownMenuLabel>
-            )}
-            {group.entries.map((entry) => (
-              <DropdownMenuItem key={entry.to} asChild>
-                <Link
-                  to={entry.to}
-                  aria-current={
-                    activeWorkflowEntry(pathname, item.entries) === entry.to ? "page" : undefined
-                  }
-                  className="gap-2"
-                  onClick={() => setExpandedOverflowId(null)}
-                >
-                  <item.icon className="size-4" aria-hidden />
-                  <span>{entry.label}</span>
-                </Link>
-              </DropdownMenuItem>
-            ))}
-          </div>
-        ))}
+        <WorkflowMenuEntries
+          menu={item}
+          pathname={pathname}
+          compact={compactViewport}
+          onFollow={() => setExpandedOverflowId(null)}
+        />
         {module ? (
           <>
             <DropdownMenuSeparator />
@@ -396,30 +378,7 @@ function GroupedTopNavigation() {
         >
           <DropdownMenuLabel>{label}</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {groupWorkflowEntries(id, entries).map((group, index) => (
-            <div key={group.label ?? "overview"}>
-              {index > 0 && <DropdownMenuSeparator />}
-              {group.label && (
-                <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-                  {group.label}
-                </DropdownMenuLabel>
-              )}
-              {group.entries.map((entry) => {
-                const selected = activeWorkflowEntry(pathname, entries) === entry.to;
-                return (
-                  <DropdownMenuItem key={entry.to} asChild>
-                    <Link
-                      to={entry.to}
-                      aria-current={selected ? "page" : undefined}
-                      className="gap-2"
-                    >
-                      <span>{entry.label}</span>
-                    </Link>
-                  </DropdownMenuItem>
-                );
-              })}
-            </div>
-          ))}
+          <WorkflowMenuEntries menu={item} pathname={pathname} />
           {(() => {
             const module = navItems.find((item) => item.to === entries[0]?.to);
             return module ? (

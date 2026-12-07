@@ -180,3 +180,26 @@ test("queue links support keyboard selection, reload, history and disabled polic
   await page.getByRole("button", { name: "All purchase orders" }).click();
   await expect(status).toHaveText("All statuses");
 });
+test("workflow flyouts support keyboard navigation and mobile disclosure", async ({ page }) => {
+  await page.goto("/?menu=1&role=reader");
+  await page.getByRole("button", { name: "Purchases", exact: true }).click();
+  const procurement = page.getByRole("menuitem", { name: "Procurement", exact: true });
+  await procurement.focus();
+  await page.keyboard.press("ArrowRight");
+  const order = page.getByRole("menuitem", { name: "Purchase orders", exact: true });
+  await expect(order).toHaveAttribute("aria-current", "page");
+  await expect(order).toHaveAttribute("href", "/purchases/orders");
+  await expect(page.getByRole("menuitem", { name: "Purchase requests" })).toHaveCount(0);
+  await page.keyboard.press("ArrowLeft");
+  await expect(procurement).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Purchase settings" })).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 720 });
+  await page.reload();
+  await page.getByRole("button", { name: "Purchases", exact: true }).click();
+  await procurement.click();
+  await expect(order).toBeVisible();
+  await page.getByRole("menuitem", { name: "Supplier management" }).click();
+  await expect(order).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Suppliers", exact: true })).toBeVisible();
+  await expect(page.getByRole("menu")).toBeInViewport({ ratio: 1 });
+});

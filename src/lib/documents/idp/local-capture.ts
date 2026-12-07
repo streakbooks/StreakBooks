@@ -7,6 +7,7 @@ import {
 import type { PrivateDocumentDownload } from "./local-download";
 import { recognizeDocumentLocally } from "./local-ocr";
 import { applyIdpRules, type IdpRule, type RuleResult } from "./rules";
+import { suggestionsFromExtraction, type ExtractionSuggestions } from "./suggestions";
 export { readPrivateDocumentForLocalCapture } from "./local-download";
 import type { ExtractedStatementLine, InvoiceExtraction, SupplierProfile } from "./types";
 
@@ -14,29 +15,11 @@ export type LocalCaptureResult = {
   extraction: InvoiceExtraction;
   statementLines: ExtractedStatementLine[];
   pageSizes: Array<{ width: number; height: number }>;
-  suggestions: {
-    documentType?: "unclassified" | "receipt" | "bill" | "invoice" | "statement" | "other";
-    supplierName?: string;
-    reference?: string;
-    documentDate?: string;
-    currencyCode?: string;
-    totalMinor?: number;
-  };
+  suggestions: ExtractionSuggestions;
   confidence: Record<string, number>;
   ruleResult: RuleResult;
   warnings: string[];
 };
-
-function documentType(
-  kind: InvoiceExtraction["kind"]["value"],
-): NonNullable<LocalCaptureResult["suggestions"]["documentType"]> {
-  if (kind === "bill") return "bill";
-  if (kind === "receipt") return "receipt";
-  if (kind === "sales_invoice") return "invoice";
-  if (kind === "supplier_statement" || kind === "bank_statement") return "statement";
-  if (kind === "unknown") return "unclassified";
-  return "other";
-}
 
 export async function runLocalDocumentCapture(input: {
   bytes: Uint8Array;
@@ -56,24 +39,7 @@ export async function runLocalDocumentCapture(input: {
     input.acceptedSupplierNames ?? [],
   );
   const ruleResult = applyIdpRules(extraction, input.rules ?? []);
-  const suggestions: LocalCaptureResult["suggestions"] = {
-    documentType: documentType(extraction.kind.value),
-    ...(extraction.supplier ? { supplierName: extraction.supplier.value } : {}),
-    ...(extraction.reference ? { reference: extraction.reference.value } : {}),
-    ...(extraction.issueDate ? { documentDate: extraction.issueDate.value } : {}),
-    ...(extraction.currency ? { currencyCode: extraction.currency.value } : {}),
-    ...(extraction.total ? { totalMinor: extraction.total.value.minor } : {}),
-  };
-  const confidence: Record<string, number> = {};
-  const mapping = {
-    documentType: extraction.kind,
-    supplierName: extraction.supplier,
-    reference: extraction.reference,
-    documentDate: extraction.issueDate,
-    currencyCode: extraction.currency,
-    totalMinor: extraction.total,
-  };
-  for (const [key, field] of Object.entries(mapping)) if (field) confidence[key] = field.confidence;
+  const { suggestions, confidence } = suggestionsFromExtraction(extraction);
   return {
     extraction,
     statementLines:

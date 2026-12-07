@@ -334,6 +334,8 @@ try {
   migration("_supplier_payment_browse.sql");
   sql(read("tests/integration/payment-browse.sql"));
   migration("_supplier_payment_allocation_atomic.sql");
+  migration("_supplier_payment_write_boundary.sql");
+  sql(read("tests/integration/payment-write-boundary.sql"));
   sql(read("tests/integration/payment-allocation.sql"));
   const confirmationRace = read("tests/integration/purchase-orders-supplier-confirmation-race.sql");
   const runConcurrent = (source) =>
@@ -355,6 +357,25 @@ try {
   sql(`SELECT public.po_test_assert((SELECT unallocated_minor=30 FROM public.supplier_payments WHERE reference='old_10%')
     AND (SELECT amount_paid_minor=20 AND status='partly_paid' FROM public.purchase_bills WHERE id='80000000-0000-4000-8000-000000000003')
     AND (SELECT count(*)=2 FROM public.supplier_payment_allocations),'concurrent retries consume one payment balance once');`);
+  sql(read("tests/fixtures/workflows/payment-posting.sql"));
+  sql(
+    fn(
+      "supabase/migrations/20261024110200_sales_ar_receipt_credit_rpcs.sql",
+      "public.sales_is_deposit_account",
+    ),
+  );
+  for (const helper of ["ops_ap_control_account", "ops_minor_to_base", "ops_fx_account"]) {
+    sql(fn("supabase/migrations/20261025300100_ops_money_documents_rpcs.sql", "public." + helper));
+  }
+  const paymentsFile = "supabase/migrations/20261025300200_ops_purchases_payments_fx.sql";
+  sql(fn(paymentsFile, "public.ops_record_supplier_payment"));
+  sql(
+    "REVOKE ALL ON FUNCTION public.ops_record_supplier_payment(uuid,uuid,jsonb,date,uuid,text) FROM PUBLIC,anon,authenticated",
+  );
+  sql(fn(paymentsFile, "public.record_supplier_payment"));
+  sql(read("tests/integration/payment-posting.sql"));
+  sql(read("tests/integration/payment-fx-reconciliation.sql"));
+  sql(read("supabase/rollback/20261207084500_supplier_payment_write_boundary.sql"));
   sql(read("supabase/rollback/20261207083000_supplier_payment_allocation_atomic.sql"));
   sql(read("supabase/rollback/20261207082500_supplier_payment_browse.sql"));
   const approvalRace = read("tests/integration/purchase-order-second-approval-race.sql");

@@ -129,3 +129,7 @@ Migration 20261207001500 adds a submission snapshot and independent reviewer gua
 ### Payment integrity · 2026-12-07
 
 The list truncated history at 100 rows and used base currency for foreign payments. Server paging and per-row currency passed the historical query and JPY browser export tests. Allocation previously wrote separate requests with incomplete compensation. The new transaction passed second-bill failure rollback and three concurrent attempts against the same balance. See tests/integration/payment-browse.sql, payment-allocation.sql and payment-allocation-race.sql. These fixtures omit the full hosted FX triggers. Require staged ledger reconciliation and direct write permission review before release.
+
+### Payment write protection and posting · PR 228
+
+Authenticated payment writers could bypass atomic allocation through direct table DML. Migration 20261207084500 revokes writes and adds restrictive policies. Rollback removes the policies while preserving privilege revocation. New demo payments now use record_supplier_payment with a stable key and the canonical journal date. Inconsistent legacy links stop reseeding for reconciliation. A shared fixture named the precision column decimals instead of decimal_places. Correcting it enabled production FX conversion functions in isolated tests. The suite passed 229 assertions including eight concurrent scenarios. The complete demo seed and hosted trigger set remain unverified.

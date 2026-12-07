@@ -566,8 +566,8 @@ export async function seedDemoCompanyData(
     subtotal: 400_000,
     tax: 80_000,
     total: 480_000,
-    paid: 480_000,
-    status: "paid",
+    paid: 0,
+    status: "authorised",
     accountId: expenseId,
     description: "Office supplies Q2",
   });
@@ -675,42 +675,6 @@ export async function seedDemoCompanyData(
       created_by: userId,
     } as never);
     if (!error) documents += 1;
-  }
-
-  // Supplier payment
-  if (!(await existsBy(supabase, "supplier_payments", companyId, "reference", "SPAY-2001"))) {
-    const { data: bill } = await supabase
-      .from("purchase_bills" as never)
-      .select("id" as never)
-      .eq("company_id" as never, companyId as never)
-      .eq("bill_number" as never, "BILL-2001" as never)
-      .maybeSingle();
-    const { data: pay, error } = await supabase
-      .from("supplier_payments" as never)
-      .insert({
-        company_id: companyId,
-        contact_id: office,
-        payment_date: "2025-07-05",
-        bank_account_id: bankGl,
-        currency_code: DEMO_CURRENCY,
-        amount_minor: 480_000,
-        reference: "SPAY-2001",
-        memo: "Demo payment BILL-2001",
-        status: "authorised",
-        unallocated_minor: 0,
-        created_by: userId,
-      } as never)
-      .select("id")
-      .single();
-    if (!error && pay && bill) {
-      await supabase.from("supplier_payment_allocations" as never).insert({
-        company_id: companyId,
-        payment_id: (pay as { id: string }).id,
-        bill_id: (bill as { id: string }).id,
-        amount_minor: 480_000,
-      } as never);
-      documents += 1;
-    }
   }
 
   // Purchase credit note
@@ -857,6 +821,61 @@ export async function seedDemoCompanyData(
   let journalsPosted = 0;
   const journalByKey = new Map<string, string>();
   for (const spec of DEMO_JOURNAL_SPECS) {
+    if (spec.key === "demo:pay-2001") {
+      // Older seeds created the journal and payment separately. Never post a
+      // replacement for a legacy journal, even when its document is missing.
+      const key = `${spec.key}:${companyId}`;
+      const { data: legacy, error: lookupError } = await supabase
+        .from("journals" as never)
+        .select("id" as never)
+        .eq("company_id" as never, companyId as never)
+        .eq("idempotency_key" as never, key as never)
+        .maybeSingle();
+      if (lookupError) throw new Error(lookupError.message);
+      const { data: prior, error: paymentError } = await supabase
+        .from("supplier_payments" as never)
+        .select("posted_journal_id" as never)
+        .eq("company_id" as never, companyId as never)
+        .eq("reference" as never, "SPAY-2001" as never)
+        .maybeSingle();
+      if (paymentError) throw new Error(paymentError.message);
+      if (legacy || prior) {
+        const linked = (prior as { posted_journal_id: string | null } | null)?.posted_journal_id;
+        if (!linked || (legacy && linked !== (legacy as { id: string }).id))
+          throw new Error("Reconcile the existing SPAY-2001 journal before reseeding.");
+        continue;
+      }
+      const { data: bill, error: billError } = await supabase
+        .from("purchase_bills" as never)
+        .select("id" as never)
+        .eq("company_id" as never, companyId as never)
+        .eq("bill_number" as never, "BILL-2001" as never)
+        .single();
+      if (billError || !bill) throw new Error(billError?.message ?? "Missing BILL-2001");
+      const amount = Number(spec.lines.reduce((sum, line) => sum + line.debit, 0n));
+      const { data: posted, error } = await supabase.rpc(
+        "record_supplier_payment" as never,
+        {
+          payload: {
+            company_id: companyId,
+            contact_id: office,
+            payment_date: spec.date,
+            bank_account_id: bankGl,
+            currency_code: DEMO_CURRENCY,
+            amount_minor: amount,
+            reference: "SPAY-2001",
+            memo: spec.memo,
+            idempotency_key: key,
+            allocations: [{ bill_id: (bill as { id: string }).id, amount_minor: amount }],
+          },
+        } as never,
+      );
+      if (error || !(posted as { journal_id?: string } | null)?.journal_id)
+        throw new Error(error?.message ?? "Supplier payment journal missing");
+      documents += 1;
+      journalsPosted += 1;
+      continue;
+    }
     const lines = spec.lines.map((l) => {
       const account_id = byCode.get(l.code);
       if (!account_id) throw new Error(`Missing account ${l.code}`);
@@ -1175,16 +1194,6 @@ async function linkDemoDocumentsToJournals(
       .update({ posted_journal_id: purchaseCreditJid } as never)
       .eq("company_id" as never, companyId as never)
       .eq("credit_number" as never, "PCN-1" as never)
-      .is("posted_journal_id" as never, null as never);
-  }
-
-  const supplierPaymentJid = journalByKey.get("demo:pay-2001");
-  if (supplierPaymentJid) {
-    await supabase
-      .from("supplier_payments" as never)
-      .update({ posted_journal_id: supplierPaymentJid } as never)
-      .eq("company_id" as never, companyId as never)
-      .eq("reference" as never, "SPAY-2001" as never)
       .is("posted_journal_id" as never, null as never);
   }
 

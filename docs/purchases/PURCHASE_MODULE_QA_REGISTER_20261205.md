@@ -125,3 +125,7 @@ The order list previously used received quantities even when inspection was requ
 ### Two-review order policy · 2026-12-07
 
 Migration 20261207001500 adds a submission snapshot and independent reviewer guard. Direct RPC tests under separate identities passed, including three concurrent retries yielding one first review. The browser fixture verified that the first reviewer cannot repeat approval or mark the order sent. Verify with three authenticated staging users, including settings persistence and rollback refusal while policy data exists. No hosted change made.
+
+### Payment integrity · 2026-12-07
+
+The list truncated history at 100 rows and used base currency for foreign payments. Server paging and per-row currency passed the historical query and JPY browser export tests. Allocation previously wrote separate requests with incomplete compensation. The new transaction passed second-bill failure rollback and three concurrent attempts against the same balance. See tests/integration/payment-browse.sql, payment-allocation.sql and payment-allocation-race.sql. These fixtures omit the full hosted FX triggers. Require staged ledger reconciliation and direct write permission review before release.

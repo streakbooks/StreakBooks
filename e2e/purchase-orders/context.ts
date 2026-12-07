@@ -10,3 +10,4 @@ export const useActiveCompany = () => ({
 });
 export const friendlyAuthError = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+export const useCanDo = (permission: string) => useCan().can(permission);

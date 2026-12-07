@@ -230,3 +230,21 @@ export const listPurchaseOrders = async ({ data }: { data: { status: string } })
         ];
   return { rows, total: rows.length, page: 1, pageSize: 25, inspectionEnabled };
 };
+export const listPayments = async ({ data }: { data: { q: string; page: number } }) => {
+  const rows =
+    data.q === "missing"
+      ? []
+      : [
+          {
+            id: "p1",
+            payment_date: "2026-12-01",
+            currency_code: "JPY",
+            reference: "Tokyo-01",
+            amount_minor: 1250,
+            unallocated_minor: 100,
+            contacts: { name: "Supplier A" },
+            status: "paid",
+          },
+        ];
+  return { rows, total: rows.length };
+};

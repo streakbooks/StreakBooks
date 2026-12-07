@@ -12,6 +12,8 @@ import { visiblePrimaryNavigation } from "../../src/lib/nav";
 import { useCan } from "./context";
 import { Route as OrdersRoute } from "../../src/routes/_authenticated/purchases/orders.index";
 const OrdersList = OrdersRoute.options.component!;
+import { Route as PaymentsRoute } from "../../src/routes/_authenticated/purchases/payments.index";
+const PaymentsList = PaymentsRoute.options.component!;
 import { Toaster } from "../../src/components/ui/sonner";
 import "../../src/styles.css";
 const client = new QueryClient({
@@ -40,7 +42,9 @@ createRoot(document.getElementById("root")!).render(
       <GlobalSearch />
     </header>
     <main className="p-4">
-      {location.search.includes("list=1") ? (
+      {location.search.includes("payments=1") ? (
+        <PaymentsList />
+      ) : location.search.includes("list=1") ? (
         <OrdersList />
       ) : (
         <PurchaseOrderDetailScreen companyId="company" orderId="order" />

@@ -18,13 +18,15 @@ export function ListToolbar({
   shown: number;
   total: number;
   placeholder: string;
-  exportCsv?: {
-    company: string;
-    title: string;
-    currency: string;
-    headers: string[];
-    rows: CsvCell[][];
-  };
+  exportCsv?:
+    | undefined
+    | {
+        company: string;
+        title: string;
+        currency: string;
+        headers: string[];
+        rows: CsvCell[][];
+      };
 }) {
   return (
     <DataTableToolbar

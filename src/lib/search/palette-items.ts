@@ -94,6 +94,16 @@ function buildNavigationActions(
     permission: "accounting.view",
     search: { tab: "deferrals" },
   });
+  const payments = byPath.get("/purchases/payments");
+  if (payments) {
+    byPath.set(payments.href + "?queue=unallocated", {
+      ...payments,
+      id: "payments-unallocated",
+      label: "Unallocated supplier payments",
+      keywords: "purchases unapplied balances supplier advances overpayments",
+      search: { queue: "unallocated" },
+    });
+  }
   const orders = byPath.get("/purchases/orders");
   if (orders) {
     byPath.set(orders.href + "?queue=pending", {

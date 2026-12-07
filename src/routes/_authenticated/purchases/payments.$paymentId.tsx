@@ -76,7 +76,7 @@ function PaymentDocument() {
   // Open bills in the payment's currency, oldest due date first.
   const billsQ = useQuery({
     queryKey: ["bills-for-payment", companyId, pay?.contact_id, payCurrency],
-    enabled: Boolean(companyId && pay?.contact_id && canAllocate),
+    enabled: Boolean(companyId && pay?.contact_id && canAllocate && can("purchases.payment")),
     queryFn: () =>
       fetchBills({
         data: {
@@ -122,6 +122,7 @@ function PaymentDocument() {
         data: {
           companyId: companyId!,
           paymentId,
+          expectedMinor: unallocated,
           allocations: Object.entries(allocs)
             .map(([billId, amt]) => ({
               billId,
@@ -135,6 +136,7 @@ function PaymentDocument() {
       await queryClient.invalidateQueries({ queryKey: ["bills", companyId] });
       await queryClient.invalidateQueries({ queryKey: ["bills-for-payment", companyId] });
       setAllocs({});
+      await queryClient.invalidateQueries({ queryKey: ["payments", companyId] });
       toast.success("Payment allocated to bills");
     },
     onError: (error) => toast.error(friendlyAuthError(error)),

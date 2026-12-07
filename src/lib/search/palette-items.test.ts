@@ -107,6 +107,12 @@ it("filters receiving commands by parent access and inspection policy", () => {
       (a) => (a.search?.["queue"] ? [a.search["queue"]] : []),
     );
   expect(queues(false, true)).toEqual([]);
-  expect(queues(true, false)).toEqual(["pending", "outstanding", "billable", "late"]);
+  expect(queues(true, false)).toEqual([
+    "unallocated",
+    "pending",
+    "outstanding",
+    "billable",
+    "late",
+  ]);
   expect(queues(true, true)).toContain("inspection");
 });

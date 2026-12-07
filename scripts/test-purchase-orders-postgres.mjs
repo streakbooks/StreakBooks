@@ -330,6 +330,11 @@ try {
   console.log(sql(read("tests/integration/purchase-receiving-queues.sql")).trim());
   migration("_purchase_order_second_approval.sql");
   console.log(sql(read("tests/integration/purchase-order-second-approval.sql")).trim());
+  sql(read("tests/fixtures/workflows/payment-browse.sql"));
+  migration("_supplier_payment_browse.sql");
+  sql(read("tests/integration/payment-browse.sql"));
+  migration("_supplier_payment_allocation_atomic.sql");
+  sql(read("tests/integration/payment-allocation.sql"));
   const confirmationRace = read("tests/integration/purchase-orders-supplier-confirmation-race.sql");
   const runConcurrent = (source) =>
     useDocker
@@ -345,6 +350,13 @@ try {
             maxBuffer: 1024 * 1024,
           },
         );
+  const allocationRace = read("tests/integration/payment-allocation-race.sql");
+  await Promise.all(Array.from({ length: 3 }, () => runConcurrent(allocationRace)));
+  sql(`SELECT public.po_test_assert((SELECT unallocated_minor=30 FROM public.supplier_payments WHERE reference='old_10%')
+    AND (SELECT amount_paid_minor=20 AND status='partly_paid' FROM public.purchase_bills WHERE id='80000000-0000-4000-8000-000000000003')
+    AND (SELECT count(*)=2 FROM public.supplier_payment_allocations),'concurrent retries consume one payment balance once');`);
+  sql(read("supabase/rollback/20261207083000_supplier_payment_allocation_atomic.sql"));
+  sql(read("supabase/rollback/20261207082500_supplier_payment_browse.sql"));
   const approvalRace = read("tests/integration/purchase-order-second-approval-race.sql");
   await Promise.all(Array.from({ length: 3 }, () => runConcurrent(approvalRace)));
   sql(`DO $$ DECLARE po uuid:=(SELECT value FROM public.po_test_context WHERE key='dual_race'); BEGIN
@@ -377,7 +389,7 @@ try {
     PERFORM public.po_test_assert(position('purchase_order_receipt_inspections' in activity)=0,'four-way rollback restores activity contract');
   END $$;`);
   console.log(
-    `Purchase order integration suite passed: ${sql("SELECT count(*) FROM public.po_test_results;").trim()} SQL assertions, including ${scenarios.length + 2} races of three real concurrent transactions, followed by purchase migration rollback checks. Isolated fixtures only; no live/staging database or external delivery was tested.`,
+    `Purchase order integration suite passed: ${sql("SELECT count(*) FROM public.po_test_results;").trim()} SQL assertions, including ${scenarios.length + 3} races of three real concurrent transactions, followed by purchase migration rollback checks. Isolated fixtures only; no live/staging database or external delivery was tested.`,
   );
 } catch (error) {
   const output = error?.stderr?.toString() || error?.stdout?.toString();

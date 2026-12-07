@@ -215,3 +215,20 @@ test("first reviewer cannot release or repeat a conditional approval", async ({ 
   await expect(page.getByRole("button", { name: "Approve order", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Mark as sent", exact: true })).toHaveCount(0);
 });
+test("foreign payment rows and exported amounts keep their transaction currency", async ({
+  page,
+}) => {
+  await page.goto("/?payments=1&role=reader&queue=unallocated");
+  const row = page.getByRole("row").filter({ hasText: "Tokyo-01" });
+  await expect(row).toContainText("JPY");
+  await expect(row).toContainText("1,250");
+  await expect(page.getByRole("link", { name: "New payment" })).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  const csv = await (
+    await import("node:fs/promises")
+  ).readFile(await (await download).path(), "utf8");
+  expect(csv.replaceAll('"', "")).toContain("JPY,1250,100");
+  await page.getByPlaceholder(/Search supplier/).fill("missing");
+  await expect(page.getByText("No payments match these filters.")).toBeVisible();
+});

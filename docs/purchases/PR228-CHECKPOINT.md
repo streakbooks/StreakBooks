@@ -12,3 +12,7 @@ Next inspect the PR head and CI annotations, then exercise the supplier payment 
 
 Release remains pending target-specific backup and restore evidence for qugoaaizclvkzesptovm, hosted migration replay, authenticated staging, CI and Vercel eligibility. Prior Actions billing and Vercel Hobby restrictions must be rechecked. Continue release approvals, budgets, commitments, inventory and all remaining work in the competitive matrix and QA register. Do not merge on this checkpoint alone.
 The full replay using npm.cmd test -- --maxWorkers=3 passed 5,081 tests with eight skipped across 734 files. Neither timeouts nor assertions were relaxed. The payment protection commit contains all recovered changes listed above.
+
+## Advance settlement follow-up
+
+Migration 20261207150000 uses the payment and bill rates and allocated_on for subsequent FX recognition. Voiding before a subsequent allocation fails. Reversals use the requested date. The isolated supplier payment suite passed 236 assertions including eight concurrency scenarios and rollback. Next test repeated payment seeding and inconsistent legacy links, then continue payment release and procurement budget controls. See DEFERRED-RELEASE.md for independent external gates.

@@ -133,3 +133,7 @@ The list truncated history at 100 rows and used base currency for foreign paymen
 ### Payment write protection and posting · PR 228
 
 Authenticated payment writers could bypass atomic allocation through direct table DML. Migration 20261207084500 revokes writes and adds restrictive policies. Rollback removes the policies while preserving privilege revocation. New demo payments now use record_supplier_payment with a stable key and the canonical journal date. Inconsistent legacy links stop reseeding for reconciliation. A shared fixture named the precision column decimals instead of decimal_places. Correcting it enabled production FX conversion functions in isolated tests. The suite passed 229 assertions including eight concurrent scenarios. The complete demo seed and hosted trigger set remain unverified.
+
+### Later foreign advance settlement
+
+The base-denominated payment journal stored rate 1. Reading it for subsequent allocations misstated realised FX. Migration 20261207150000 takes the original transaction rates, recognises later allocations on their effective date and reverses FX on the chosen void date. payment-advance.sql covers split settlement, invalid early void, restored bill and zero net movement by account after reversal. Existing historical postings require independent review before any correction.

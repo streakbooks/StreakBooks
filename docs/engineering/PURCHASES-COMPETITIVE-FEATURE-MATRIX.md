@@ -110,3 +110,7 @@ P0 · Partial · [Zoho Books US vendor payments](https://www.zoho.com/us/books/h
 ### Supplier payment controls · PR 228
 
 P0 · Partial · The supplier advance workflow above now has direct DML denial on payments and allocations (20261207084500). The ordinary posting worker settles a GBP bill once and balances USD gain and loss cases against GBP AP and bank accounts in isolated PostgreSQL. Evidence lives in payment-write-boundary.sql, payment-posting.sql and payment-fx-reconciliation.sql under tests/integration. Remaining tests include mixed-rate partial settlement, foreign advances allocated later, period locks, reversals, batch release and authenticated reconciliation on the full trigger set.
+
+### Advance reconciliation · partial
+
+The Zoho vendor payments comparison above now includes later application and reversal in tests/integration/payment-advance.sql. A USD 100 advance at 0.75 applied in two parts to a bill at 0.80 produced GBP 5 gain. Reversing cleared the advance and FX journals by account. Refund integration, historic discrepancies, split rounding, non-two-decimal currencies and hosted reconciliation remain open.

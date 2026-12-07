@@ -375,6 +375,50 @@ try {
   sql(fn(paymentsFile, "public.record_supplier_payment"));
   sql(read("tests/integration/payment-posting.sql"));
   sql(read("tests/integration/payment-fx-reconciliation.sql"));
+  sql(read("tests/fixtures/workflows/payment-advance.sql"));
+  const fxFile = "supabase/migrations/20261025110000_fx_realised_unrealised.sql";
+  const fxSource = read(fxFile);
+  sql(
+    fxSource.slice(
+      fxSource.indexOf("CREATE TABLE IF NOT EXISTS public.fx_journal_tags"),
+      fxSource.indexOf("CREATE OR REPLACE FUNCTION public.fx_realise_allocation"),
+    ),
+  );
+  for (const name of ["fx_to_base_minor", "ledger_control_account", "ensure_fx_account"])
+    sql(fn("supabase/migrations/20261025090000_ac_foundation.sql", "public." + name));
+  for (const name of [
+    "fx_realise_allocation",
+    "fx_reverse_realised",
+    "trg_fx_alloc_delete",
+    "trg_fx_purchase_alloc_delete",
+  ])
+    sql(fn(fxFile, "public." + name));
+  sql(read("supabase/migrations/20261025310000_fx_inline_guard.sql"));
+  sql(
+    fxSource.slice(
+      fxSource.indexOf("CREATE TRIGGER fx_purchase_payment_update"),
+      fxSource.indexOf("FOR EACH ROW EXECUTE FUNCTION public.trg_fx_purchase_alloc_delete();") +
+        "FOR EACH ROW EXECUTE FUNCTION public.trg_fx_purchase_alloc_delete();".length,
+    ),
+  );
+  const dates = read(
+    "supabase/migrations/20261104081033_cash_source_links_and_report_snapshots.sql",
+  );
+  sql(
+    dates.slice(
+      dates.indexOf("CREATE FUNCTION private.date_supplier_cash_allocation"),
+      dates.indexOf("COMMENT ON COLUMN public.supplier_payment_allocations"),
+    ),
+  );
+  sql(
+    fn(
+      "supabase/migrations/20261117205000_supplier_payment_void_date.sql",
+      "public.reverse_supplier_payment",
+    ),
+  );
+  migration("_supplier_advance_fx_dates.sql");
+  sql(read("tests/integration/payment-advance.sql"));
+  sql(read("supabase/rollback/20261207150000_supplier_advance_fx_dates.sql"));
   sql(read("supabase/rollback/20261207084500_supplier_payment_write_boundary.sql"));
   sql(read("supabase/rollback/20261207083000_supplier_payment_allocation_atomic.sql"));
   sql(read("supabase/rollback/20261207082500_supplier_payment_browse.sql"));

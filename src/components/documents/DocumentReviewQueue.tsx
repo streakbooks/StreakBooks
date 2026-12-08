@@ -336,6 +336,7 @@ export function DocumentReviewQueue({
                   renderKey={companyId + ":" + selected.attachment_id}
                   onDownload={() => download.mutate()}
                   downloadPending={download.isPending}
+                  onRefresh={() => preview.refetch({ throwOnError: true })}
                   title={`Preview of ${selected.file_name}`}
                   className="h-[28rem] w-full overflow-auto rounded border bg-white"
                 />

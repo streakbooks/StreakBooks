@@ -5,10 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { FileText, Loader2, Paperclip, Upload, X } from "lucide-react";
 import { toast } from "sonner";
-import {
-  deleteBillAttachment,
-  uploadBillAttachment,
-} from "@/lib/purchases/purchases.functions";
+import { deleteBillAttachment, uploadBillAttachment } from "@/lib/purchases/purchases.functions";
 import { getAttachmentDownload } from "@/lib/documents/attachments.functions";
 import { downloadBase64 } from "@/lib/documents/upload-client";
 import { openSignedDownload } from "@/lib/documents/ui";
@@ -84,7 +81,8 @@ export function BillRelatedFilesOverlay({
   const scope = `${companyId}:${billId}`;
   const [selection, setSelection] = useState<{ scope: string; id: string } | null>(null);
   const selected =
-    (selection?.scope === scope && attachments.find((attachment) => attachment.id === selection.id)) ||
+    (selection?.scope === scope &&
+      attachments.find((attachment) => attachment.id === selection.id)) ||
     attachments.find((attachment) => attachment.id === focusAttachmentId) ||
     attachments.find(isPdf) ||
     attachments[0];
@@ -241,7 +239,9 @@ export function BillRelatedFilesOverlay({
 
           <div className="relative flex min-h-[320px] flex-col bg-muted/30">
             <div className="flex items-center justify-between gap-2 border-b border-border bg-background px-3 py-2">
-              <p className="truncate text-sm font-medium">{selected?.file_name || "Select a file"}</p>
+              <p className="truncate text-sm font-medium">
+                {selected?.file_name || "Select a file"}
+              </p>
               <div className="flex items-center gap-1">
                 {selected ? (
                   <Button

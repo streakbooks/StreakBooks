@@ -26,6 +26,8 @@ import {
   runLocalDocumentCapture,
 } from "@/lib/documents/idp/local-capture";
 import type { OcrSuggestions } from "@/lib/documents/ocr-model";
+import { formatExtractedValue } from "@/lib/documents/idp/display";
+import { retryNetworkFailures } from "@/lib/network-retry";
 import type { ExtractedStatementLine, InvoiceExtraction } from "@/lib/documents/idp/types";
 
 type AzureModel = "invoice" | "receipt" | "layout";
@@ -455,7 +457,8 @@ export function DocumentOcrPanel({
   const available = useQuery({
     queryKey: ["document-ocr-availability", companyId],
     queryFn: () => availabilityFn({ data: { companyId } }),
-    retry: false,
+    // Only browser network failures are retried; configuration errors are shown at once.
+    retry: retryNetworkFailures,
   });
   const start = useMutation({
     mutationFn: (input: {
@@ -1257,10 +1260,7 @@ export function DocumentOcrPanel({
               ).map(([label, field]) =>
                 field ? (
                   <div key={label} className="rounded border bg-background p-2 text-xs">
-                    <strong>{label}:</strong>{" "}
-                    {typeof field.value === "object" && field.value !== null
-                      ? JSON.stringify(field.value)
-                      : String(field.value)}
+                    <strong>{label}:</strong> {formatExtractedValue(field.value)}
                     <span className="ml-1 text-muted-foreground">
                       {Math.round(field.confidence * 100)}% · {field.method}
                     </span>

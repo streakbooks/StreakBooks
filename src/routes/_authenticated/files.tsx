@@ -25,6 +25,8 @@ import { toast } from "sonner";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { useCan } from "@/hooks/use-can";
 import { useFormat } from "@/hooks/use-format";
+import { retryNetworkFailures, withNetworkRetry } from "@/lib/network-retry";
+import { PdfCanvasPreview } from "@/components/documents/PdfCanvasPreview";
 import { DocumentReviewQueue } from "@/components/documents/DocumentReviewQueue";
 import { DocumentEmailInbox } from "@/components/documents/DocumentEmailInbox";
 import { DocumentClassificationPanel } from "@/components/documents/DocumentClassificationPanel";
@@ -386,7 +388,7 @@ function FilesPage() {
     queryKey: ["company-file-preview", companyId, selectedFile],
     enabled: Boolean(companyId && selectedFile),
     queryFn: () => fetchPreview({ data: { companyId: companyId!, attachmentId: selectedFile! } }),
-    retry: false,
+    retry: retryNetworkFailures,
   });
   useEffect(() => {
     const data = previewQ.data;
@@ -463,13 +465,16 @@ function FilesPage() {
   });
 
   const duplicateCheckM = useMutation({
+    // A read-only check: retried once when the browser could not reach the server.
     mutationFn: (input: UploadInput) =>
-      checkDuplicates({
-        data: {
-          companyId: input.sourceCompanyId,
-          candidates: input.files.map((file) => ({ fileName: file.name, sizeBytes: file.size })),
-        },
-      }),
+      withNetworkRetry(() =>
+        checkDuplicates({
+          data: {
+            companyId: input.sourceCompanyId,
+            candidates: input.files.map((file) => ({ fileName: file.name, sizeBytes: file.size })),
+          },
+        }),
+      ),
     onSuccess: (result, input) => {
       if (companyId !== input.sourceCompanyId) return;
       const localFlags = repeatedUploadFlags(input.files);
@@ -1554,12 +1559,10 @@ function FilesPage() {
                 referrerPolicy="no-referrer"
               />
             ) : (
-              <iframe
-                src={previewUrl}
+              <PdfCanvasPreview
+                url={previewUrl}
                 title={`Preview of ${selected.file_name}`}
-                sandbox=""
-                referrerPolicy="no-referrer"
-                className="mt-3 h-96 w-full rounded border bg-white"
+                className="mt-3 h-96 w-full overflow-auto rounded border bg-white"
               />
             )
           ) : null}

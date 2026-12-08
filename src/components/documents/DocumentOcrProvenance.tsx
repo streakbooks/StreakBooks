@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ScanText } from "lucide-react";
 import { getDocumentOcrProvenance } from "@/lib/documents/ocr.functions";
 import { ocrProvenanceLabel } from "@/lib/documents/ocr-provenance";
+import { retryNetworkFailures } from "@/lib/network-retry";
 
 /** "Processed by" line for a company document: which OCR provider and engine last read it. */
 export function DocumentOcrProvenance({
@@ -16,7 +17,7 @@ export function DocumentOcrProvenance({
   const provenance = useQuery({
     queryKey: ["document-ocr-provenance", companyId, attachmentId],
     queryFn: () => provenanceFn({ data: { companyId, attachmentId } }),
-    retry: false,
+    retry: retryNetworkFailures,
   });
   if (provenance.isPending || provenance.isError) return null;
   return (

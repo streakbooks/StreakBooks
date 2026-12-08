@@ -3,6 +3,7 @@ import * as pdfjs from "pdfjs-dist";
 import type { RenderTask } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { Button } from "@/components/ui/button";
+import { formatExtractedValue } from "@/lib/documents/idp/display";
 import type { InvoiceExtraction, Region } from "@/lib/documents/idp/types";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -19,7 +20,7 @@ type MapItem = {
 };
 
 function display(value: unknown): string {
-  return typeof value === "object" && value !== null ? JSON.stringify(value) : String(value);
+  return formatExtractedValue(value);
 }
 
 function mapItems(extraction: InvoiceExtraction): MapItem[] {
@@ -104,13 +105,12 @@ export function DocumentEvidenceMap({
           throw new Error("The requested evidence page is unavailable.");
         const pdfPage = await document.getPage(page);
         const scaleOne = pdfPage.getViewport({ scale: 1 });
-        const targetSize = pageSizes?.[page - 1];
-        const scale = targetSize?.width
-          ? targetSize.width / scaleOne.width
-          : Math.min(2, 2400 / Math.max(scaleOne.width, scaleOne.height));
+        // Always render at a readable resolution. Evidence coordinates may be in another unit
+        // (Azure reports PDF pages in inches); the overlay below maps them separately.
+        const scale = Math.min(2, 2400 / Math.max(scaleOne.width, scaleOne.height));
         const viewport = pdfPage.getViewport({ scale });
-        canvas.width = Math.max(1, Math.ceil(targetSize?.width || viewport.width));
-        canvas.height = Math.max(1, Math.ceil(targetSize?.height || viewport.height));
+        canvas.width = Math.max(1, Math.ceil(viewport.width));
+        canvas.height = Math.max(1, Math.ceil(viewport.height));
         renderTask = pdfPage.render({ canvas, viewport, background: "#ffffff" });
         await renderTask.promise;
       } else {
@@ -118,17 +118,21 @@ export function DocumentEvidenceMap({
         image.referrerPolicy = "no-referrer";
         image.src = fileUrl;
         await image.decode();
-        const targetSize = pageSizes?.[0];
-        const scale = targetSize?.width
-          ? targetSize.width / image.naturalWidth
-          : Math.min(1, 2400 / Math.max(image.naturalWidth, image.naturalHeight));
-        canvas.width = Math.max(1, Math.ceil(targetSize?.width || image.naturalWidth * scale));
-        canvas.height = Math.max(1, Math.ceil(targetSize?.height || image.naturalHeight * scale));
+        const scale = Math.min(1, 2400 / Math.max(image.naturalWidth, image.naturalHeight));
+        canvas.width = Math.max(1, Math.ceil(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.ceil(image.naturalHeight * scale));
         context.fillStyle = "#fff";
         context.fillRect(0, 0, canvas.width, canvas.height);
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
       }
-      if (!cancelled) setDimensions({ width: canvas.width, height: canvas.height });
+      // Overlay coordinate space: the page size the evidence was measured in, when known.
+      const measured = pageSizes?.[page - 1];
+      if (!cancelled)
+        setDimensions(
+          measured?.width && measured.height
+            ? { width: measured.width, height: measured.height }
+            : { width: canvas.width, height: canvas.height },
+        );
     };
 
     void render()

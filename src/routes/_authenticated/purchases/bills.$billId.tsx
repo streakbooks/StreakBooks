@@ -804,7 +804,8 @@ function BillDocumentWorkspace() {
   };
 
   const attachmentScope = `${companyId}:${billId}`;
-  const showDocumentPreview = previewScope === attachmentScope && (bill.attachments?.length ?? 0) > 0;
+  const showDocumentPreview =
+    previewScope === attachmentScope && (bill.attachments?.length ?? 0) > 0;
 
   return (
     <RecordWorkspace
@@ -817,9 +818,15 @@ function BillDocumentWorkspace() {
             }`
       }
       meta={<StatusBadge status={bill.status} />}
-      documentPreview={showDocumentPreview ? (
-        <RecordAttachmentPreview key={attachmentScope} companyId={companyId} attachments={bill.attachments} />
-      ) : null}
+      documentPreview={
+        showDocumentPreview ? (
+          <RecordAttachmentPreview
+            key={attachmentScope}
+            companyId={companyId}
+            attachments={bill.attachments}
+          />
+        ) : null
+      }
       onCloseDocumentPreview={() => setPreviewScope(null)}
       insights={
         <div className="space-y-4">

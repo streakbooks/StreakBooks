@@ -110,6 +110,8 @@ import { emptyPurchaseLine, type PurchaseLineFormState } from "@/lib/purchases/l
 import { createEmptyDocumentLines } from "@/lib/ui/document-line-defaults";
 import type { LineColumnKey } from "@/components/purchases/PurchasesDocumentLines";
 import { BillWorkspaceLayout } from "@/components/purchases/BillWorkspaceLayout";
+import { DraftAttachmentPreview } from "@/components/documents/DraftAttachmentPreview";
+import { draftPreviewType, type DraftPreviewFile } from "@/lib/documents/draft-preview";
 import { useTransactionNavigationGuard } from "@/components/workspace/use-transaction-navigation-guard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -474,6 +476,7 @@ export function NewBill({
   const [pendingAttachments, setPendingAttachments] = useState<
     Array<{ fileName: string; contentType: string; contentBase64: string; sizeBytes: number }>
   >([]);
+  const [draftPreview, setDraftPreview] = useState<{ companyId: string; file: DraftPreviewFile } | null>(null);
   const [internalNoteDraft, setInternalNoteDraft] = useState("");
 
   // Dialogs
@@ -1383,7 +1386,11 @@ export function NewBill({
         });
       }
     }
-    if (!documentId) setPendingAttachments(next);
+    if (!documentId) {
+      setPendingAttachments(next);
+      const preferred = next.slice(pendingAttachments.length).find(draftPreviewType);
+      if (preferred && companyId) setDraftPreview({ companyId, file: preferred });
+    }
   };
 
   const applyDocumentCapture = async (
@@ -1783,6 +1790,11 @@ export function NewBill({
     </>
   );
 
+  const activeDraftPreview =
+    draftPreview?.companyId === companyId && pendingAttachments.includes(draftPreview.file)
+      ? draftPreview.file
+      : null;
+
   return (
     <VoiceFields token={voiceToken}>
       <QueryErrorState queries={[prefsQ]} title="Could not load bill workspace preferences" />
@@ -1801,6 +1813,10 @@ export function NewBill({
         }}
         onSidebarTabChange={(t) => void savePrefsPatch({ sidebarTab: t })}
         stickyActions={stickySaveActions}
+        documentPreview={
+          activeDraftPreview ? <DraftAttachmentPreview file={activeDraftPreview} /> : null
+        }
+        onCloseDocumentPreview={() => setDraftPreview(null)}
         attachments={(attachmentsQ.data ?? []).map(
           (a: { id: string; file_name: string; content_type: string | null }) => ({
             id: a.id,
@@ -2528,6 +2544,16 @@ export function NewBill({
               {pendingAttachments.map((a, i) => (
                 <li key={`p-${i}`} className="flex items-center gap-2 text-muted-foreground">
                   {a.fileName} (pending save){" "}
+                  {draftPreviewType(a) ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setDraftPreview({ companyId, file: a })}
+                    >
+                      Preview
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="ghost"

@@ -1565,6 +1565,7 @@ function FilesPage() {
                   renderKey={companyId + ":" + selected.id}
                   onDownload={() => downloadM.mutate(selected.id)}
                   downloadPending={downloadM.isPending}
+                  onRefresh={() => previewQ.refetch({ throwOnError: true })}
                 title={`Preview of ${selected.file_name}`}
                 className="mt-3 h-96 w-full overflow-auto rounded border bg-white"
               />

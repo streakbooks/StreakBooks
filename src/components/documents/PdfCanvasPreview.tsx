@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 const THUMBNAIL_BATCH = 12;
 const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 4;
+const MAX_PRINT_PAGES = 50;
+const MAX_PRINT_PAGE_PIXELS = 2_000_000;
 
 function PageThumbnail({
   document,
@@ -100,6 +102,9 @@ export function PdfCanvasPreview({
   const [thumbnails, setThumbnails] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [printing, setPrinting] = useState(false);
+  const printWindowRef = useRef<Window | null>(null);
+  const printTaskRef = useRef<RenderTask | null>(null);
   const passwordCallback = useRef<((password: string) => void) | null>(null);
   const [passwordRequired, setPasswordRequired] = useState(false);
   const [password, setPassword] = useState("");
@@ -129,6 +134,7 @@ export function PdfCanvasPreview({
     setNotFound(false);
     setThumbnails(false);
     setNotice("");
+    setPrinting(false);
     viewerElement.replaceChildren();
 
     const load = async () => {
@@ -233,6 +239,10 @@ export function PdfCanvasPreview({
     return () => {
       cancelled = true;
       passwordCallback.current = null;
+      printTaskRef.current?.cancel();
+      printTaskRef.current = null;
+      printWindowRef.current?.close();
+      printWindowRef.current = null;
       viewerRef.current = null;
       busRef.current = null;
       try {
@@ -320,6 +330,78 @@ export function PdfCanvasPreview({
       setNotice("Fullscreen is unavailable in this browser.");
     }
   };
+  const printDocument = async () => {
+    if (!pdf || !ready || printing) return;
+    setNotice("");
+    if (pdf.numPages > MAX_PRINT_PAGES) {
+      setNotice("For documents over 50 pages, download the original and print locally if permitted.");
+      return;
+    }
+    const target = window.open("", "_blank");
+    if (!target) {
+      setNotice("Allow pop-ups to print this document.");
+      return;
+    }
+    target.opener = null;
+    printWindowRef.current = target;
+    setPrinting(true);
+    const active = () => printWindowRef.current === target && !target.closed;
+    try {
+      const { PermissionFlag } = await import("pdfjs-dist");
+      const permissions = await pdf.getPermissions();
+      if (!active()) return;
+      if (permissions !== null && !permissions.includes(PermissionFlag.PRINT)) {
+        throw new Error("The PDF does not permit printing.");
+      }
+      const doc = target.document;
+      doc.title = title;
+      const style = doc.createElement("style");
+      style.textContent =
+        "@page { margin: 0; } body { margin: 0; } .printed-page { break-after: page; display: flex; justify-content: center; align-items: center; } .printed-page:last-child { break-after: auto; } canvas { display: block; max-width: 100%; height: auto; }";
+      doc.head.appendChild(style);
+      for (let number = 1; number <= pdf.numPages; number++) {
+        if (!active()) return;
+        const printPage = await pdf.getPage(number);
+        if (!active()) return;
+        const base = printPage.getViewport({ scale: 1 });
+        if (!Number.isFinite(base.width * base.height) || base.width <= 0 || base.height <= 0) {
+          throw new Error("The PDF contains an invalid page size.");
+        }
+        const scale = Math.min(150 / 72, Math.sqrt(MAX_PRINT_PAGE_PIXELS / (base.width * base.height)));
+        const viewport = printPage.getViewport({ scale });
+        const canvas = doc.createElement("canvas");
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        const task = printPage.render({ canvas, viewport, background: "#ffffff" });
+        printTaskRef.current = task;
+        await task.promise;
+        if (!active()) return;
+        const wrapper = doc.createElement("div");
+        wrapper.className = "printed-page";
+        const pageName = "pdfPage" + number;
+        style.textContent += ` @page ${pageName} { size: ${base.width}pt ${base.height}pt; margin: 0; }`;
+        wrapper.style.setProperty("page", pageName);
+        canvas.style.width = `${base.width}pt`;
+        wrapper.appendChild(canvas);
+        doc.body.appendChild(wrapper);
+      }
+      if (!active()) return;
+      target.addEventListener("afterprint", () => target.close(), { once: true });
+      target.focus();
+      target.print();
+    } catch (error) {
+      if (active()) {
+        setNotice(error instanceof Error ? error.message : "Printing failed. Download the original if permitted.");
+        target.close();
+      }
+    } finally {
+      if (printWindowRef.current === target) {
+        printTaskRef.current = null;
+        setPrinting(false);
+      }
+    }
+  };
+
   const batchStart = Math.floor((page - 1) / THUMBNAIL_BATCH) * THUMBNAIL_BATCH + 1;
   const thumbnailPages = Array.from(
     { length: Math.max(0, Math.min(THUMBNAIL_BATCH, total - batchStart + 1)) },
@@ -362,6 +444,7 @@ export function PdfCanvasPreview({
           <Button type="button" size="sm" variant="ghost" disabled={!ready} aria-label="Rotate clockwise" onClick={() => rotate(90)}>↷</Button>
           <Button type="button" size="sm" variant="ghost" disabled={!ready} onClick={() => void toggleFullscreen()}>{fullscreen ? "Exit fullscreen" : "Fullscreen"}</Button>
           {onDownload ? <Button type="button" size="sm" variant="ghost" disabled={downloadPending} onClick={onDownload}>Download</Button> : null}
+          <Button type="button" size="sm" variant="ghost" disabled={!ready || printing} onClick={() => void printDocument()}>{printing ? "Preparing print…" : "Print"}</Button>
         </div>
         <div className="flex flex-wrap items-center gap-1 border-b p-1" role="search" aria-label="Find text in PDF">
           <input ref={searchRef} aria-label="Find text in PDF" placeholder="Find in PDF…" className="h-8 min-w-24 flex-1 rounded border bg-background px-2 text-xs" disabled={!ready} value={query} onChange={(event) => find(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); find(query, true, event.shiftKey); } }} />

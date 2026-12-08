@@ -9,6 +9,7 @@ import { openSignedDownload } from "@/lib/documents/ui";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { LookupSelect } from "@/components/lookup/LookupSelect";
 
 export function PrivateAttachmentPreview({
   companyId,
@@ -121,17 +122,18 @@ export function RecordAttachmentPreview({
       <div className="flex flex-wrap items-center gap-2">
         <label className="min-w-0 flex-1 space-y-1 text-xs font-medium">
           Attachment
-          <select
+          <LookupSelect
+            ariaLabel="Attachment"
+            companyId={companyId}
             value={selected.id}
-            onChange={(event) => setSelectedId(event.target.value)}
-            className="block h-8 w-full rounded border bg-background px-2 text-sm"
-          >
-            {attachments.map((attachment) => (
-              <option key={attachment.id} value={attachment.id}>
-                {attachment.file_name}
-              </option>
-            ))}
-          </select>
+            onChange={setSelectedId}
+            allowClear={false}
+            options={attachments.map((attachment) => ({
+              id: attachment.id,
+              label: attachment.file_name,
+              companyId,
+            }))}
+          />
         </label>
         <Button
           type="button"

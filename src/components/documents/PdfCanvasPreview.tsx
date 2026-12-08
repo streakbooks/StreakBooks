@@ -343,7 +343,9 @@ export function PdfCanvasPreview({
     if (!pdf || !ready || printing) return;
     setNotice("");
     if (pdf.numPages > MAX_PRINT_PAGES) {
-      setNotice("For documents over 50 pages, download the original and print locally if permitted.");
+      setNotice(
+        "For documents over 50 pages, download the original and print locally if permitted.",
+      );
       return;
     }
     const target = window.open("", "_blank");
@@ -376,7 +378,10 @@ export function PdfCanvasPreview({
         if (!Number.isFinite(base.width * base.height) || base.width <= 0 || base.height <= 0) {
           throw new Error("The PDF contains an invalid page size.");
         }
-        const scale = Math.min(150 / 72, Math.sqrt(MAX_PRINT_PAGE_PIXELS / (base.width * base.height)));
+        const scale = Math.min(
+          150 / 72,
+          Math.sqrt(MAX_PRINT_PAGE_PIXELS / (base.width * base.height)),
+        );
         const viewport = printPage.getViewport({ scale });
         const canvas = doc.createElement("canvas");
         canvas.width = Math.max(1, Math.floor(viewport.width));
@@ -400,7 +405,11 @@ export function PdfCanvasPreview({
       target.print();
     } catch (error) {
       if (active()) {
-        setNotice(error instanceof Error ? error.message : "Printing failed. Download the original if permitted.");
+        setNotice(
+          error instanceof Error
+            ? error.message
+            : "Printing failed. Download the original if permitted.",
+        );
         target.close();
       }
     } finally {
@@ -446,58 +455,283 @@ export function PdfCanvasPreview({
       }}
     >
       <div className="flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground">
-        <div className="flex flex-wrap items-center gap-1 border-b p-1" role="group" aria-label="PDF controls">
-          <Button type="button" size="sm" variant="ghost" disabled={!ready} aria-pressed={thumbnails} onClick={() => setThumbnails(!thumbnails)}>Pages</Button>
-          <Button type="button" size="sm" variant="ghost" disabled={!ready || page <= 1} aria-label="Previous page" onClick={() => goTo(page - 1)}>‹</Button>
+        <div
+          className="flex flex-wrap items-center gap-1 border-b p-1"
+          role="group"
+          aria-label="PDF controls"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!ready}
+            aria-pressed={thumbnails}
+            onClick={() => setThumbnails(!thumbnails)}
+          >
+            Pages
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!ready || page <= 1}
+            aria-label="Previous page"
+            onClick={() => goTo(page - 1)}
+          >
+            ‹
+          </Button>
           <div className="flex items-center gap-1">
-            <input aria-label="Page number" inputMode="numeric" className="h-8 w-12 rounded border bg-background px-1 text-center text-xs" disabled={!ready} value={pageInput} onChange={(event) => setPageInput(event.target.value)} onBlur={() => setPageInput(String(page))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); goTo(Number(pageInput)); } }} />
+            <input
+              aria-label="Page number"
+              inputMode="numeric"
+              className="h-8 w-12 rounded border bg-background px-1 text-center text-xs"
+              disabled={!ready}
+              value={pageInput}
+              onChange={(event) => setPageInput(event.target.value)}
+              onBlur={() => setPageInput(String(page))}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  goTo(Number(pageInput));
+                }
+              }}
+            />
             <span className="text-xs">/ {total || "–"}</span>
           </div>
-          <Button type="button" size="sm" variant="ghost" disabled={!ready || page >= total} aria-label="Next page" onClick={() => goTo(page + 1)}>›</Button>
-          <Button type="button" size="sm" variant="ghost" disabled={!ready || zoomPercent <= ZOOM_MIN * 100} aria-label="Zoom out" onClick={() => stepZoom(1 / 1.2)}>−</Button>
-          <select className="h-8 rounded border bg-background px-1 text-xs" aria-label="PDF zoom" disabled={!ready} value={scale} onChange={(event) => changeScale(event.target.value)}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!ready || page >= total}
+            aria-label="Next page"
+            onClick={() => goTo(page + 1)}
+          >
+            ›
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!ready || zoomPercent <= ZOOM_MIN * 100}
+            aria-label="Zoom out"
+            onClick={() => stepZoom(1 / 1.2)}
+          >
+            −
+          </Button>
+          <select
+            className="h-8 rounded border bg-background px-1 text-xs"
+            aria-label="PDF zoom"
+            disabled={!ready}
+            value={scale}
+            onChange={(event) => changeScale(event.target.value)}
+          >
             <option value="auto">Automatic zoom</option>
             <option value="page-width">Fit width</option>
             <option value="page-fit">Fit page</option>
             <option value="1">100%</option>
-            <option value="custom" disabled>{zoomPercent}%</option>
+            <option value="custom" disabled>
+              {zoomPercent}%
+            </option>
           </select>
-          <Button type="button" size="sm" variant="ghost" disabled={!ready || zoomPercent >= ZOOM_MAX * 100} aria-label="Zoom in" onClick={() => stepZoom(1.2)}>+</Button>
-          <Button type="button" size="sm" variant="ghost" disabled={!ready} aria-label="Rotate counterclockwise" onClick={() => rotate(-90)}>↶</Button>
-          <Button type="button" size="sm" variant="ghost" disabled={!ready} aria-label="Rotate clockwise" onClick={() => rotate(90)}>↷</Button>
-          <Button type="button" size="sm" variant="ghost" disabled={!ready} onClick={() => void toggleFullscreen()}>{fullscreen ? "Exit fullscreen" : "Fullscreen"}</Button>
-          {onDownload ? <Button type="button" size="sm" variant="ghost" disabled={downloadPending} onClick={onDownload}>Download</Button> : null}
-          <Button type="button" size="sm" variant="ghost" disabled={!ready || printing} onClick={() => void printDocument()}>{printing ? "Preparing print…" : "Print"}</Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!ready || zoomPercent >= ZOOM_MAX * 100}
+            aria-label="Zoom in"
+            onClick={() => stepZoom(1.2)}
+          >
+            +
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!ready}
+            aria-label="Rotate counterclockwise"
+            onClick={() => rotate(-90)}
+          >
+            ↶
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!ready}
+            aria-label="Rotate clockwise"
+            onClick={() => rotate(90)}
+          >
+            ↷
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!ready}
+            onClick={() => void toggleFullscreen()}
+          >
+            {fullscreen ? "Exit fullscreen" : "Fullscreen"}
+          </Button>
+          {onDownload ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={downloadPending}
+              onClick={onDownload}
+            >
+              Download
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!ready || printing}
+            onClick={() => void printDocument()}
+          >
+            {printing ? "Preparing print…" : "Print"}
+          </Button>
         </div>
-        <div className="flex flex-wrap items-center gap-1 border-b p-1" role="search" aria-label="Find text in PDF">
-          <input ref={searchRef} aria-label="Find text in PDF" placeholder="Find in PDF…" className="h-8 min-w-24 flex-1 rounded border bg-background px-2 text-xs" disabled={!ready} value={query} onChange={(event) => find(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); find(query, true, event.shiftKey); } }} />
-          <Button type="button" size="sm" variant="ghost" disabled={!ready || !query} aria-label="Previous match" onClick={() => find(query, true, true)}>↑</Button>
-          <Button type="button" size="sm" variant="ghost" disabled={!ready || !query} aria-label="Next match" onClick={() => find(query, true)}>↓</Button>
-          <span role="status" className="text-xs">{query ? (notFound ? "No matches" : matches.total ? `${matches.current} / ${matches.total}` : "Searching…") : ""}</span>
+        <div
+          className="flex flex-wrap items-center gap-1 border-b p-1"
+          role="search"
+          aria-label="Find text in PDF"
+        >
+          <input
+            ref={searchRef}
+            aria-label="Find text in PDF"
+            placeholder="Find in PDF…"
+            className="h-8 min-w-24 flex-1 rounded border bg-background px-2 text-xs"
+            disabled={!ready}
+            value={query}
+            onChange={(event) => find(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.stopPropagation();
+                find(query, true, event.shiftKey);
+              }
+            }}
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!ready || !query}
+            aria-label="Previous match"
+            onClick={() => find(query, true, true)}
+          >
+            ↑
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!ready || !query}
+            aria-label="Next match"
+            onClick={() => find(query, true)}
+          >
+            ↓
+          </Button>
+          <span role="status" className="text-xs">
+            {query
+              ? notFound
+                ? "No matches"
+                : matches.total
+                  ? `${matches.current} / ${matches.total}`
+                  : "Searching…"
+              : ""}
+          </span>
         </div>
-        {notice ? <p role="status" className="px-2 text-xs">{notice}</p> : null}
+        {notice ? (
+          <p role="status" className="px-2 text-xs">
+            {notice}
+          </p>
+        ) : null}
         {passwordRequired ? (
           <div className="space-y-2 border-b p-3">
-            <p role="status" className="text-sm">{wrongPassword ? "Incorrect PDF password. Try again." : "This PDF is password protected."}</p>
-            <input type="password" autoComplete="off" aria-label="PDF password" className="h-8 rounded border bg-background px-2 text-sm" value={password} onChange={(event) => setPassword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); submitPassword(); } }} />
-            <Button type="button" size="sm" disabled={!password} onClick={submitPassword}>Unlock</Button>
+            <p role="status" className="text-sm">
+              {wrongPassword
+                ? "Incorrect PDF password. Try again."
+                : "This PDF is password protected."}
+            </p>
+            <input
+              type="password"
+              autoComplete="off"
+              aria-label="PDF password"
+              className="h-8 rounded border bg-background px-2 text-sm"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  submitPassword();
+                }
+              }}
+            />
+            <Button type="button" size="sm" disabled={!password} onClick={submitPassword}>
+              Unlock
+            </Button>
           </div>
-        ) : status === "loading" ? <p role="status" className="p-2 text-sm">Rendering preview…</p> : null}
+        ) : status === "loading" ? (
+          <p role="status" className="p-2 text-sm">
+            Rendering preview…
+          </p>
+        ) : null}
         {status === "error" ? (
           <div role="alert" className="p-2 text-sm">
             Preview is not available. Retry or use the host's download action.
-            <Button type="button" size="sm" variant="outline" disabled={retrying} onClick={() => void retry()}>{retrying ? "Refreshing…" : "Retry"}</Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={retrying}
+              onClick={() => void retry()}
+            >
+              {retrying ? "Refreshing…" : "Retry"}
+            </Button>
           </div>
         ) : null}
         <div className="flex min-h-0 flex-1">
           {ready && thumbnails && pdf ? (
-            <aside className="w-28 shrink-0 overflow-auto border-r p-1" aria-label="Page thumbnails">
+            <aside
+              className="w-28 shrink-0 overflow-auto border-r p-1"
+              aria-label="Page thumbnails"
+            >
               <div className="flex justify-between">
-                <Button type="button" size="sm" variant="ghost" aria-label="Previous thumbnail group" disabled={batchStart === 1} onClick={() => goTo(batchStart - 1)}>‹</Button>
-                <Button type="button" size="sm" variant="ghost" aria-label="Next thumbnail group" disabled={batchStart + THUMBNAIL_BATCH > total} onClick={() => goTo(batchStart + THUMBNAIL_BATCH)}>›</Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Previous thumbnail group"
+                  disabled={batchStart === 1}
+                  onClick={() => goTo(batchStart - 1)}
+                >
+                  ‹
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Next thumbnail group"
+                  disabled={batchStart + THUMBNAIL_BATCH > total}
+                  onClick={() => goTo(batchStart + THUMBNAIL_BATCH)}
+                >
+                  ›
+                </Button>
               </div>
               {thumbnailPages.map((number) => (
-                <button key={number} type="button" aria-label={`Go to page ${number}`} aria-current={page === number ? "page" : undefined} className={`mb-1 flex w-full flex-col items-center gap-1 rounded border p-1 text-xs ${page === number ? "border-primary" : ""}`} onClick={() => goTo(number)}>
+                <button
+                  key={number}
+                  type="button"
+                  aria-label={`Go to page ${number}`}
+                  aria-current={page === number ? "page" : undefined}
+                  className={`mb-1 flex w-full flex-col items-center gap-1 rounded border p-1 text-xs ${page === number ? "border-primary" : ""}`}
+                  onClick={() => goTo(number)}
+                >
                   <PageThumbnail document={pdf} pageNumber={number} rotation={rotation} />
                   {number}
                 </button>
@@ -505,7 +739,12 @@ export function PdfCanvasPreview({
             </aside>
           ) : null}
           <div className="relative min-w-0 flex-1 bg-muted">
-            <div ref={containerRef} className="absolute inset-0 overflow-auto" tabIndex={0} aria-label="PDF pages">
+            <div
+              ref={containerRef}
+              className="absolute inset-0 overflow-auto"
+              tabIndex={0}
+              aria-label="PDF pages"
+            >
               <div ref={viewerElementRef} className="pdfViewer" />
             </div>
           </div>

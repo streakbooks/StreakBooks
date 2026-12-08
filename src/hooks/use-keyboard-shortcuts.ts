@@ -23,16 +23,23 @@ export function useKeyboardShortcut(
   enabled = true,
 ) {
   const query = useShortcutPreferences(userId);
-  const bindings =
-    query.isSuccess && !query.data.invalid ? effectiveBindings(query.data.value, id) : [];
+  // The optional-user command palette also appears in standalone record workspaces.
+  // Only its read-only search action retains defaults without a preference identity.
+  const standaloneSearch = !userId && id === "global.search";
+  const bindings = standaloneSearch
+    ? effectiveBindings({}, id)
+    : query.isSuccess && !query.data.invalid
+      ? effectiveBindings(query.data.value, id)
+      : [];
   useEffect(() => {
-    if (!enabled || !userId || !query.isSuccess || query.data.invalid) return;
+    if (!enabled) return;
+    if (!standaloneSearch && (!userId || !query.isSuccess || query.data.invalid)) return;
     return registerShortcut({
       id,
-      bindings: effectiveBindings(query.data.value ?? {}, id),
+      bindings: effectiveBindings(standaloneSearch ? {} : (query.data?.value ?? {}), id),
       available: () => true,
       execute: handler,
     });
-  }, [enabled, userId, id, handler, query.data, query.isSuccess]);
+  }, [enabled, userId, id, handler, query.data, query.isSuccess, standaloneSearch]);
   return bindings;
 }

@@ -4,8 +4,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { ClipboardCheck, Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
+import { useFormat } from "@/hooks/use-format";
+import { retryNetworkFailures } from "@/lib/network-retry";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import { DocumentOcrPanel } from "@/components/documents/DocumentOcrPanel";
+import { PdfCanvasPreview } from "@/components/documents/PdfCanvasPreview";
 import { DocumentOcrProvenance } from "@/components/documents/DocumentOcrProvenance";
 import { fillBlankReviewFields, type OcrSuggestions } from "@/lib/documents/ocr-model";
 import { getAttachmentDownload, getAttachmentPreview } from "@/lib/documents/attachments.functions";
@@ -67,6 +70,7 @@ export function DocumentReviewQueue({
   onClose: () => void;
 }) {
   const { can } = useCan();
+  const { baseCurrency } = useFormat();
   const canManage = ATTACHMENT_ENTITIES.company.manage.some((permission) => can(permission));
   const canApprove = canApproveDocument((permission) => can(permission));
   const client = useQueryClient();
@@ -100,7 +104,7 @@ export function DocumentReviewQueue({
   const preview = useQuery({
     queryKey: ["document-review-preview", companyId, selected?.attachment_id],
     enabled: Boolean(selected),
-    retry: false,
+    retry: retryNetworkFailures,
     queryFn: () => getPreview({ data: { companyId, attachmentId: selected!.attachment_id } }),
   });
   useEffect(() => {
@@ -311,12 +315,10 @@ export function DocumentReviewQueue({
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <iframe
-                  src={previewUrl}
+                <PdfCanvasPreview
+                  url={previewUrl}
                   title={`Preview of ${selected.file_name}`}
-                  sandbox=""
-                  referrerPolicy="no-referrer"
-                  className="h-[28rem] w-full rounded border bg-white"
+                  className="h-[28rem] w-full overflow-auto rounded border bg-white"
                 />
               )
             ) : null}
@@ -462,7 +464,7 @@ export function DocumentReviewQueue({
                   value={edit.currencyCode ?? ""}
                   maxLength={3}
                   disabled={!canManage}
-                  placeholder="USD"
+                  placeholder={baseCurrency}
                   onChange={(event) => update({ currencyCode: event.target.value })}
                 />
               </div>

@@ -1,4 +1,5 @@
 import { NAVIGATION_SHORTCUTS } from "./navigation-actions";
+import { PDF_VIEWER_SHORTCUTS } from "./pdf-viewer-actions";
 
 /** Keyboard bindings are preferences, never executable code or permission grants. */
 export const SHORTCUT_ACTIONS = [
@@ -23,6 +24,7 @@ export const SHORTCUT_ACTIONS = [
     description: "Find settings and modules while in the Settings workspace.",
     defaults: ["Ctrl+Shift+K", "Meta+Shift+K"],
   },
+  ...PDF_VIEWER_SHORTCUTS,
   ...NAVIGATION_SHORTCUTS,
 ] as const;
 

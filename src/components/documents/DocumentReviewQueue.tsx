@@ -164,6 +164,11 @@ export function DocumentReviewQueue({
     onError: (error) => toast.error(friendlyAuthError(error)),
   });
   const pages = Math.max(1, Math.ceil((queue.data?.total ?? 0) / 25));
+  // Totals are stored in minor units; history shows them as printed ("7198.00").
+  const historyValue = (field: string, value: string | null) =>
+    field === "total_minor" && value !== null && /^\d+$/.test(value)
+      ? minorToAmountText(Number(value), selected?.currency_code || baseCurrency)
+      : value;
   const update = (changes: Partial<ReviewFields>) =>
     setEdit((previous) => (previous ? { ...previous, ...changes } : null));
   const applyOcrSuggestions = (suggestions: OcrSuggestions) => {
@@ -327,6 +332,7 @@ export function DocumentReviewQueue({
               ) : (
                 <PdfCanvasPreview
                   url={previewUrl}
+                  renderKey={selected.attachment_id}
                   title={`Preview of ${selected.file_name}`}
                   className="h-[28rem] w-full overflow-auto rounded border bg-white"
                 />
@@ -365,8 +371,12 @@ export function DocumentReviewQueue({
                       </div>
                     ) : (
                       <p className="mt-2 break-words">
-                        Accepted {event.field_key.replaceAll("_", " ")}:{" "}
-                        {event.previous_value ?? "(empty)"} → {event.accepted_value}
+                        Accepted{" "}
+                        {event.field_key === "total_minor"
+                          ? "total"
+                          : event.field_key.replaceAll("_", " ")}
+                        : {historyValue(event.field_key, event.previous_value) ?? "(empty)"} →{" "}
+                        {historyValue(event.field_key, event.accepted_value)}
                       </p>
                     )}
                   </li>

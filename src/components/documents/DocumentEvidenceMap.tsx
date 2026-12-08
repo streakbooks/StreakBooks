@@ -243,7 +243,10 @@ export function DocumentEvidenceMap({
                         points={points}
                         fill={selected ? "rgba(249, 115, 22, 0.28)" : "rgba(20, 184, 166, 0.16)"}
                         stroke={selected ? "#ea580c" : "#0f766e"}
-                        strokeWidth={selected ? 4 : 2}
+                        strokeWidth={selected ? 3 : 1.5}
+                        // Evidence may be measured in inches (Azure) or pixels (local OCR):
+                        // keep outlines a constant screen width whatever the unit.
+                        vectorEffect="non-scaling-stroke"
                       >
                         <title>
                           {item.label}: {item.text}

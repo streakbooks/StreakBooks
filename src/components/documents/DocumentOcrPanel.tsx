@@ -194,7 +194,7 @@ const TITLES: Array<[keyof OcrSuggestions, string]> = [
   ["reference", "Reference"],
   ["documentDate", "Document date"],
   ["currencyCode", "Currency"],
-  ["totalMinor", "Amount in minor units"],
+  ["totalMinor", "Total"],
 ];
 
 /** OCR suggestions are advisory and are not saved until the user saves the review form. */
@@ -801,7 +801,13 @@ export function DocumentOcrPanel({
               if (value == null) return null;
               return (
                 <p key={key}>
-                  <strong>{title}:</strong> {String(value)}
+                  <strong>{title}:</strong>{" "}
+                  {key === "totalMinor" && typeof value === "number"
+                    ? formatExtractedValue({
+                        minor: value,
+                        currency: result.suggestions.currencyCode ?? "",
+                      })
+                    : String(value)}
                   {result.confidence[key] != null
                     ? ` · ${Math.round(result.confidence[key] * 100)}% model confidence`
                     : ""}

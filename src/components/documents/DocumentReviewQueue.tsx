@@ -332,7 +332,10 @@ export function DocumentReviewQueue({
               ) : (
                 <PdfCanvasPreview
                   url={previewUrl}
-                  renderKey={selected.attachment_id}
+                  key={companyId + ":" + selected.attachment_id}
+                  renderKey={companyId + ":" + selected.attachment_id}
+                  onDownload={() => download.mutate()}
+                  downloadPending={download.isPending}
                   title={`Preview of ${selected.file_name}`}
                   className="h-[28rem] w-full overflow-auto rounded border bg-white"
                 />

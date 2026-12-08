@@ -184,7 +184,9 @@ export function DocumentPreviewExtras({
                   size="sm"
                   aria-expanded={selectedAttachment?.id === attachment.id}
                   aria-label={"Preview " + attachment.file_name}
-                  onClick={() => setPreviewId((current) => current === attachment.id ? null : attachment.id)}
+                  onClick={() =>
+                    setPreviewId((current) => (current === attachment.id ? null : attachment.id))
+                  }
                 >
                   {selectedAttachment?.id === attachment.id ? "Hide" : "Preview"}
                 </Button>
@@ -207,7 +209,14 @@ export function DocumentPreviewExtras({
           </ul>
         )}
         {selectedAttachment && attachmentsQ.isSuccess ? (
-          <PrivateAttachmentPreview key={companyId + ":" + selectedAttachment.id} companyId={companyId} attachmentId={selectedAttachment.id} fileName={selectedAttachment.file_name} onDownload={() => download.mutate(selectedAttachment.id)} downloadPending={download.isPending} />
+          <PrivateAttachmentPreview
+            key={companyId + ":" + selectedAttachment.id}
+            companyId={companyId}
+            attachmentId={selectedAttachment.id}
+            fileName={selectedAttachment.file_name}
+            onDownload={() => download.mutate(selectedAttachment.id)}
+            downloadPending={download.isPending}
+          />
         ) : null}
       </section>
     </div>

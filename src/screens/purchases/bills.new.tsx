@@ -473,10 +473,20 @@ export function NewBill({
   const [formError, setFormError] = useState<string | null>(null);
   const [defaultsApplied, setDefaultsApplied] = useState(false);
   const [baseline, setBaseline] = useState<BillFormSnapshot | null>(null);
-  const [pendingAttachments, setPendingAttachments] = useState<
-    Array<{ fileName: string; contentType: string; contentBase64: string; sizeBytes: number }>
+  const [pendingAttachmentRows, setPendingAttachments] = useState<
+    Array<DraftPreviewFile & { companyId: string }>
   >([]);
-  const [draftPreview, setDraftPreview] = useState<{ companyId: string; file: DraftPreviewFile } | null>(null);
+  const pendingAttachments = pendingAttachmentRows.filter((file) => file.companyId === companyId);
+  const [draftPreview, setDraftPreview] = useState<{
+    companyId: string;
+    file: DraftPreviewFile;
+  } | null>(null);
+  const draftCompanyRef = useRef(companyId);
+  draftCompanyRef.current = companyId;
+  useEffect(() => {
+    setPendingAttachments((current) => current.filter((file) => file.companyId === companyId));
+    setDraftPreview(null);
+  }, [companyId]);
   const [internalNoteDraft, setInternalNoteDraft] = useState("");
 
   // Dialogs
@@ -1342,8 +1352,8 @@ export function NewBill({
   };
 
   const onFilesSelected = async (fileList: FileList | null) => {
-    if (!fileList?.length) return;
-    const next = [...pendingAttachments];
+    if (!fileList?.length || !companyId) return;
+    const next: Array<DraftPreviewFile & { companyId: string }> = [];
     for (const file of Array.from(fileList)) {
       const check = validateAttachmentFile({
         fileName: file.name,
@@ -1355,6 +1365,7 @@ export function NewBill({
         continue;
       }
       const buf = await file.arrayBuffer();
+      if (draftCompanyRef.current !== companyId) return;
       const bytes = new Uint8Array(buf);
       let binary = "";
       for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
@@ -1379,6 +1390,7 @@ export function NewBill({
         }
       } else {
         next.push({
+          companyId,
           fileName: file.name,
           contentType: file.type || "application/octet-stream",
           contentBase64,
@@ -1386,9 +1398,9 @@ export function NewBill({
         });
       }
     }
-    if (!documentId) {
-      setPendingAttachments(next);
-      const preferred = next.slice(pendingAttachments.length).find(draftPreviewType);
+    if (!documentId && draftCompanyRef.current === companyId) {
+      setPendingAttachments((current) => [...current, ...next]);
+      const preferred = next.find(draftPreviewType);
       if (preferred && companyId) setDraftPreview({ companyId, file: preferred });
     }
   };
@@ -1791,7 +1803,8 @@ export function NewBill({
   );
 
   const activeDraftPreview =
-    draftPreview?.companyId === companyId && pendingAttachments.includes(draftPreview.file)
+    draftPreview?.companyId === companyId &&
+    pendingAttachments.some((file) => file === draftPreview.file)
       ? draftPreview.file
       : null;
 
@@ -2558,7 +2571,7 @@ export function NewBill({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => setPendingAttachments((p) => p.filter((_, j) => j !== i))}
+                    onClick={() => setPendingAttachments((p) => p.filter((file) => file !== a))}
                   >
                     Remove
                   </Button>

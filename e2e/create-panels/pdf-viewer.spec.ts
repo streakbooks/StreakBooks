@@ -24,3 +24,37 @@ test("shared viewer reaches later pages and searches selectable PDF text without
   await expect(page.getByText("Downloads: 1", { exact: true })).toBeVisible();
   await expect(page.getByText("Form submissions: 0", { exact: true })).toBeVisible();
 });
+
+test("print renders every page into an isolated print document", async ({ page }) => {
+  await page.goto("/pdf-viewer.html");
+  const viewer = page.getByRole("region", { name: "Five page fixture" });
+  await expect(viewer.getByRole("button", { name: "Print", exact: true })).toBeEnabled({
+    timeout: 20000,
+  });
+  await page.evaluate(() => {
+    const nativeOpen = window.open.bind(window);
+    window.open = (...args: Parameters<typeof window.open>) => {
+      const target = nativeOpen(...args);
+      if (target) {
+        // Observe the browser print boundary without sending anything to a physical printer.
+        target.print = () => {
+          target.document.body.dataset.printed = "true";
+        };
+      }
+      return target;
+    };
+  });
+  const popupPromise = page.waitForEvent("popup");
+  await viewer.getByRole("button", { name: "Print", exact: true }).click();
+  const popup = await popupPromise;
+  try {
+    await expect(popup.locator("body")).toHaveAttribute("data-printed", "true", {
+      timeout: 20000,
+    });
+    await expect(popup.locator(".printed-page canvas")).toHaveCount(5);
+    expect(await popup.evaluate(() => window.opener === null)).toBe(true);
+    await expect(page.getByText("Form submissions: 0", { exact: true })).toBeVisible();
+  } finally {
+    await popup.close();
+  }
+});

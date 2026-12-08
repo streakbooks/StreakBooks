@@ -122,6 +122,8 @@ export function PdfCanvasPreview({
     const lifecycle = new AbortController();
     let destroy: (() => Promise<void>) | undefined;
     let cleanupViewer: (() => void) | undefined;
+    let resizeObserver: ResizeObserver | undefined;
+    let frame = 0;
     setStatus("loading");
     passwordCallback.current = null;
     setPasswordRequired(false);
@@ -177,6 +179,8 @@ export function PdfCanvasPreview({
         linkService,
         findController,
         enablePermissions: true,
+        textLayerMode: 1,
+        maxCanvasPixels: 16_777_216,
         annotationMode: pdfjs.AnnotationMode.DISABLE,
         annotationEditorMode: pdfjs.AnnotationEditorType.DISABLE,
         // Pass the lifecycle signal to viewer versions that support it.
@@ -187,6 +191,9 @@ export function PdfCanvasPreview({
       const onInit = () => {
         if (cancelled) return;
         viewer.currentScaleValue = "page-width";
+        frame = window.requestAnimationFrame(() => {
+          if (!cancelled) viewer.update();
+        });
         setPdf(document);
         setStatus("ready");
       };
@@ -240,6 +247,10 @@ export function PdfCanvasPreview({
       linkService.setViewer(viewer);
       linkService.setDocument(document, null);
       viewer.setDocument(document);
+      resizeObserver = new ResizeObserver(() => {
+        if (!cancelled && viewer.pdfDocument) viewer.update();
+      });
+      resizeObserver.observe(container);
     };
 
     void load().catch(() => {
@@ -247,6 +258,8 @@ export function PdfCanvasPreview({
     });
     return () => {
       cancelled = true;
+      resizeObserver?.disconnect();
+      window.cancelAnimationFrame(frame);
       passwordCallback.current = null;
       printTaskRef.current?.cancel();
       printTaskRef.current = null;
@@ -286,7 +299,9 @@ export function PdfCanvasPreview({
       return;
     }
     const next = Math.max(1, Math.min(total, Math.trunc(number)));
-    viewerRef.current.currentPageNumber = next;
+    const viewer = viewerRef.current;
+    viewer.scrollPageIntoView({ pageNumber: next });
+    viewer.update();
     setPageInput(String(next));
   };
   const changeScale = (value: string) => {
@@ -443,7 +458,7 @@ export function PdfCanvasPreview({
   return (
     <div
       ref={rootRef}
-      className={className}
+      className={`relative min-h-0 min-w-0 ${className ?? ""}`}
       role="region"
       aria-label={title}
       onKeyDown={(event) => {

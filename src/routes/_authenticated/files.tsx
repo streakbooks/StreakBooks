@@ -225,7 +225,7 @@ function FilesPage() {
   const activeView = folderId ? "all" : view;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkTarget, setBulkTarget] = useState("unfiled");
-  const [inlinePreviewUrl, setInlinePreviewUrl] = useState<string | null>(null);
+  const [inlinePreviewUrl, setInlinePreviewUrl] = useState<{ scope: string; base64: string; url: string } | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
   const [pendingFolderDelete, setPendingFolderDelete] = useState<{
@@ -400,9 +400,9 @@ function FilesPage() {
     const bytes = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
     const url = URL.createObjectURL(new Blob([bytes], { type: data.contentType }));
-    setInlinePreviewUrl(url);
+    setInlinePreviewUrl({ scope: `${companyId}:${selectedFile}`, base64: data.contentBase64, url });
     return () => URL.revokeObjectURL(url);
-  }, [previewQ.data]);
+  }, [previewQ.data, companyId, selectedFile]);
   // Selection is deliberately limited to the current result page and its permissions.
   useEffect(
     () => setSelectedIds([]),
@@ -700,7 +700,7 @@ function FilesPage() {
   );
   const preview = previewQ.data;
   const previewUrl =
-    preview?.kind === "url" ? preview.url : preview?.kind === "inline" ? inlinePreviewUrl : null;
+    preview?.kind === "url" ? preview.url : preview?.kind === "inline" && inlinePreviewUrl?.scope === `${companyId}:${selectedFile}` && inlinePreviewUrl.base64 === preview.contentBase64 ? inlinePreviewUrl.url : null;
 
   if (activeView === "trash") {
     return (

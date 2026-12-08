@@ -62,18 +62,18 @@ export function RecordWorkspace({
             insights && !documentPreview ? "xl:grid-cols-[minmax(0,1fr)_18rem]" : undefined,
           )}
         >
-        <div className="lb-record-workspace-main flex min-w-0 flex-col gap-4">
-          {children}
-          {timeline}
-        </div>
-        {insights ? (
-          <aside
-            className="lb-insight-rail min-w-0 rounded-xl border border-border/70 bg-card/60 p-4"
-            aria-label="Contextual insights"
-          >
-            {insights}
-          </aside>
-        ) : null}
+          <div className="lb-record-workspace-main flex min-w-0 flex-col gap-4">
+            {children}
+            {timeline}
+          </div>
+          {insights ? (
+            <aside
+              className="lb-insight-rail min-w-0 rounded-xl border border-border/70 bg-card/60 p-4"
+              aria-label="Contextual insights"
+            >
+              {insights}
+            </aside>
+          ) : null}
         </div>
         {documentPreview ? (
           <aside

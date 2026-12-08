@@ -264,7 +264,7 @@ describe("OCR server functions", () => {
 
   it("sends a consented, eligible document to the chosen model and audits it", async () => {
     useEnv(azureEnv);
-    fetchSpy.mockImplementation(async (url) => {
+    fetchSpy.mockImplementation(async (url: string | URL | Request) => {
       expect(String(url)).toContain("prebuilt-receipt:analyze");
       return new Response(null, {
         status: 202,

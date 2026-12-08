@@ -65,3 +65,39 @@ test("print renders every page into an isolated print document", async ({ page }
     await popup.close();
   }
 });
+
+test("unsaved attachments preview locally and can reopen without submitting the host form", async ({
+  page,
+}) => {
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method())) {
+      writes.push(request.url());
+    }
+  });
+  await page.goto("/pdf-viewer.html?draft");
+  const viewer = page.getByRole("region", { name: "Unsaved invoice.pdf" });
+  await expect(viewer.getByText("/ 5", { exact: true })).toBeVisible({ timeout: 20000 });
+  await page.getByRole("button", { name: "Hide draft" }).click();
+  await expect(viewer).toHaveCount(0);
+  await page.getByRole("button", { name: "Show draft" }).click();
+  await expect(viewer.getByText("/ 5", { exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText("Form submissions: 0", { exact: true })).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+test("large PDF navigation and thumbnail rendering remain bounded", async ({ page }) => {
+  await page.goto("/pdf-viewer.html?large");
+  const viewer = page.getByRole("region", { name: "Five page fixture" });
+  const input = viewer.getByRole("textbox", { name: "Page number" });
+  await expect(viewer.getByText("/ 100", { exact: true })).toBeVisible({ timeout: 20000 });
+  await input.fill("100");
+  await input.press("Enter");
+  await expect(input).toHaveValue("100");
+  await viewer.getByRole("button", { name: "Pages", exact: true }).click();
+  const thumbnails = viewer.getByRole("complementary", { name: "Page thumbnails" });
+  await expect(thumbnails.getByRole("button", { name: "Go to page 100" })).toBeVisible();
+  expect(await thumbnails.locator("canvas").count()).toBeLessThanOrEqual(12);
+  await viewer.getByRole("button", { name: "Print", exact: true }).click();
+  await expect(viewer.getByText(/For documents over 50 pages/)).toBeVisible();
+});

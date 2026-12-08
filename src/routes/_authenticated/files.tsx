@@ -225,7 +225,11 @@ function FilesPage() {
   const activeView = folderId ? "all" : view;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkTarget, setBulkTarget] = useState("unfiled");
-  const [inlinePreviewUrl, setInlinePreviewUrl] = useState<{ scope: string; base64: string; url: string } | null>(null);
+  const [inlinePreviewUrl, setInlinePreviewUrl] = useState<{
+    scope: string;
+    base64: string;
+    url: string;
+  } | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
   const [pendingFolderDelete, setPendingFolderDelete] = useState<{
@@ -700,7 +704,13 @@ function FilesPage() {
   );
   const preview = previewQ.data;
   const previewUrl =
-    preview?.kind === "url" ? preview.url : preview?.kind === "inline" && inlinePreviewUrl?.scope === `${companyId}:${selectedFile}` && inlinePreviewUrl.base64 === preview.contentBase64 ? inlinePreviewUrl.url : null;
+    preview?.kind === "url"
+      ? preview.url
+      : preview?.kind === "inline" &&
+          inlinePreviewUrl?.scope === `${companyId}:${selectedFile}` &&
+          inlinePreviewUrl.base64 === preview.contentBase64
+        ? inlinePreviewUrl.url
+        : null;
 
   if (activeView === "trash") {
     return (
@@ -1562,10 +1572,10 @@ function FilesPage() {
               <PdfCanvasPreview
                 url={previewUrl}
                 key={companyId + ":" + selected.id}
-                  renderKey={companyId + ":" + selected.id}
-                  onDownload={() => downloadM.mutate(selected.id)}
-                  downloadPending={downloadM.isPending}
-                  onRefresh={() => previewQ.refetch({ throwOnError: true })}
+                renderKey={companyId + ":" + selected.id}
+                onDownload={() => downloadM.mutate(selected.id)}
+                downloadPending={downloadM.isPending}
+                onRefresh={() => previewQ.refetch({ throwOnError: true })}
                 title={`Preview of ${selected.file_name}`}
                 className="mt-3 h-96 w-full overflow-auto rounded border bg-white"
               />

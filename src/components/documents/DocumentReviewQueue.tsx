@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import { DocumentOcrPanel } from "@/components/documents/DocumentOcrPanel";
+import { DocumentOcrProvenance } from "@/components/documents/DocumentOcrProvenance";
 import { fillBlankReviewFields, type OcrSuggestions } from "@/lib/documents/ocr-model";
 import { getAttachmentDownload, getAttachmentPreview } from "@/lib/documents/attachments.functions";
 import { ATTACHMENT_ENTITIES, formatFileSize } from "@/lib/documents/attachments";
@@ -319,6 +320,7 @@ export function DocumentReviewQueue({
                 />
               )
             ) : null}
+            <DocumentOcrProvenance companyId={companyId} attachmentId={selected.attachment_id} />
             <h4 className="font-semibold">Review and correction history</h4>
             {history.isError ? (
               <QueryErrorState queries={[history]} title="Could not load review history" />

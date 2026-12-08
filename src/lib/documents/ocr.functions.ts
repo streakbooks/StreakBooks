@@ -12,8 +12,16 @@ import {
   type AzureOcrModelKind,
 } from "@/lib/documents/ocr-config.server";
 import {
+  isAzureOcrEngine,
+  localOcrEngineRecord,
+  type OcrProvenance,
+  type OcrRunProvider,
+} from "@/lib/documents/ocr-provenance";
+import {
   AZURE_OCR_MODELS,
-  AZURE_OCR_PAGE_RANGE,
+  AZURE_OCR_STANDARD_LIMITS,
+  azureFileLimitProblem,
+  azureOcrPageRange,
   checkAzureOcr,
   signOcrJob,
   submitAzureOcr,
@@ -25,7 +33,12 @@ const migrationHint =
 
 type Rpc = { rpc: (name: string, args: Record<string, unknown>) => Promise<unknown> };
 
-/** Audit is best effort: provider work cannot be undone because logging is unavailable. */
+const AZURE_AUDIT_PROVIDER = "azure-document-intelligence";
+
+/**
+ * Audit is best effort: provider work cannot be undone because logging is unavailable.
+ * Details carry identifiers only (attachment, provider, model or engines), never OCR text.
+ */
 async function audit(
   supabase: unknown,
   companyId: string,
@@ -38,11 +51,43 @@ async function audit(
       _action: action,
       _entity_type: "company",
       _entity_id: companyId,
-      _details: { provider: "azure-document-intelligence", ...details },
+      _details: { provider: AZURE_AUDIT_PROVIDER, ...details },
     });
   } catch {
     // Logging outages must not block or retry provider calls.
   }
+}
+
+type RpcResult = { error: { code?: string; message?: string } | null };
+
+/**
+ * Records which provider and engine processed a document (document_ocr_runs, through the checked
+ * RPC that requires MANAGE on the company document). Returns false, never throws, when the
+ * migration is not applied yet or recording fails: provenance must not block OCR results.
+ */
+async function recordOcrRun(
+  supabase: unknown,
+  companyId: string,
+  attachmentId: string,
+  provider: OcrRunProvider,
+  engine: string,
+): Promise<boolean> {
+  try {
+    const result = (await (supabase as Rpc).rpc("record_document_ocr_run", {
+      _company_id: companyId,
+      _attachment_id: attachmentId,
+      _provider: provider,
+      _engine: engine,
+    })) as RpcResult | undefined;
+    return !result?.error;
+  } catch {
+    return false;
+  }
+}
+
+/** Missing table or function: the provenance migration is not applied to this database yet. */
+function provenanceUnavailable(code: string | undefined): boolean {
+  return code === "42P01" || code === "PGRST205" || code === "42883" || code === "PGRST202";
 }
 
 type Attachment = {
@@ -137,8 +182,9 @@ export const getDocumentOcrAvailability = createServerFn({ method: "GET" })
         configured: settings.azure.ready,
         missing: settings.azure.enabled ? settings.azure.missing : [],
         models: AZURE_OCR_MODEL_KINDS,
-        pageLimit: 3,
-        fileLimitMB: 8,
+        tier: settings.azure.limits.tier,
+        pageLimit: settings.azure.limits.maxPages,
+        fileLimitMB: settings.azure.limits.maxBytes / (1024 * 1024),
       },
     };
   });
@@ -172,6 +218,10 @@ export const startDocumentOcr = createServerFn({ method: "POST" })
       throw new Error(
         "Statements are not sent to Azure invoice or receipt models. Use local capture, or import bank statements through Banking.",
       );
+    // Tier limits (for example Free F0: 4 MB) are checked before the document is even downloaded.
+    const limits = config.limits ?? AZURE_OCR_STANDARD_LIMITS;
+    const tooLarge = azureFileLimitProblem(attachment.size_bytes ?? 0, limits);
+    if (tooLarge) throw new Error(tooLarge);
     const { data: blob, error } = await context.supabase.storage
       .from(COMPANY_DOCUMENTS_BUCKET)
       .download(attachment.storage_path!);
@@ -194,7 +244,8 @@ export const startDocumentOcr = createServerFn({ method: "POST" })
     await audit(context.supabase, data.companyId, "document.ocr.start", {
       attachment_id: data.attachmentId,
       model: AZURE_OCR_MODELS[data.model],
-      pages: AZURE_OCR_PAGE_RANGE,
+      pages: azureOcrPageRange(limits),
+      tier: limits.tier,
       consent: true,
     });
     return {
@@ -229,5 +280,71 @@ export const checkDocumentOcr = createServerFn({ method: "POST" })
         attachment_id: data.attachmentId,
         model: AZURE_OCR_MODELS[model],
       });
+    if (result.status === "completed")
+      await recordOcrRun(
+        context.supabase,
+        data.companyId,
+        data.attachmentId,
+        "azure",
+        AZURE_OCR_MODELS[model],
+      );
     return result;
+  });
+
+/**
+ * Records a completed local OCR run (PaddleOCR / Tesseract / PDF text, run in the browser).
+ * Stores the provider and engine identifiers only; the extracted text never reaches the server.
+ * Never contacts Azure and does not depend on any Azure setting.
+ */
+export const recordLocalDocumentOcr = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { companyId: string; attachmentId: string; engines: string[] }) => ({
+    companyId: assertUuid(input.companyId),
+    attachmentId: assertUuid(input.attachmentId, "file"),
+    engine: localOcrEngineRecord(input.engines),
+  }))
+  .handler(async ({ data, context }) => {
+    // Same right and document checks as the review form and Azure extraction.
+    await eligibleDocument(context.supabase, data.companyId, data.attachmentId);
+    const recorded = await recordOcrRun(
+      context.supabase,
+      data.companyId,
+      data.attachmentId,
+      "local",
+      data.engine,
+    );
+    await audit(context.supabase, data.companyId, "document.ocr.local.completed", {
+      attachment_id: data.attachmentId,
+      provider: "local",
+      engines: data.engine.split("+"),
+    });
+    return { recorded };
+  });
+
+/** The most recent OCR provenance of a company document, for anyone who can view it. */
+export const getDocumentOcrProvenance = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { companyId: string; attachmentId: string }) => ({
+    companyId: assertUuid(input.companyId),
+    attachmentId: assertUuid(input.attachmentId, "file"),
+  }))
+  .handler(async ({ data, context }): Promise<OcrProvenance | null> => {
+    await assertEntityAccess(context.supabase, data.companyId, "company", "view");
+    const { data: row, error } = await context.supabase
+      .from("document_ocr_runs" as never)
+      .select("provider, engine, created_at" as never)
+      .eq("company_id" as never, data.companyId as never)
+      .eq("attachment_id" as never, data.attachmentId as never)
+      .order("created_at" as never, { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) {
+      if (provenanceUnavailable(error.code)) return null;
+      throw new Error(error.message);
+    }
+    if (!row) return null;
+    const run = row as { provider: string; engine: string; created_at: string };
+    if (run.provider !== "local" && run.provider !== "azure") return null;
+    if (run.provider === "azure" && !isAzureOcrEngine(run.engine)) return null;
+    return { provider: run.provider, engine: run.engine, processedAt: run.created_at };
   });

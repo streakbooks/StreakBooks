@@ -24,7 +24,13 @@ vi.mock("@/lib/documents/attachments.functions", () => ({ assertEntityAccess: vi
 
 import { assertEntityAccess as assertEntityAccessImport } from "@/lib/documents/attachments.functions";
 import { signOcrJob } from "./ocr-provider.server";
-import { checkDocumentOcr, getDocumentOcrAvailability, startDocumentOcr } from "./ocr.functions";
+import {
+  checkDocumentOcr,
+  getDocumentOcrAvailability,
+  getDocumentOcrProvenance,
+  recordLocalDocumentOcr,
+  startDocumentOcr,
+} from "./ocr.functions";
 
 const assertEntityAccess = assertEntityAccessImport as unknown as ReturnType<typeof vi.fn>;
 const companyId = "11111111-1111-4111-8111-111111111111";
@@ -38,10 +44,20 @@ const azureEnv = {
   AZURE_DOCUMENT_INTELLIGENCE_KEY: "server-api-key-never-returned",
   DOCUMENT_OCR_JOB_SIGNING_KEY: "this-is-a-very-long-signing-secret-with-entropy",
 };
-const ENV_KEYS = ["DOCUMENT_OCR_PROVIDER", ...Object.keys(azureEnv)];
+const ENV_KEYS = [
+  "DOCUMENT_OCR_PROVIDER",
+  "AZURE_DOCUMENT_INTELLIGENCE_TIER",
+  ...Object.keys(azureEnv),
+];
 
 type Row = Record<string, unknown> | null;
-function supabaseFor(rows: { attachment?: Row; review?: Row; bytes?: number }) {
+function supabaseFor(rows: {
+  attachment?: Row;
+  review?: Row;
+  bytes?: number;
+  run?: Row;
+  runError?: { code: string; message: string };
+}) {
   const rpc = vi.fn(async () => ({ data: null, error: null }));
   const tables: string[] = [];
   const filters: Array<[string, unknown]> = [];
@@ -54,20 +70,25 @@ function supabaseFor(rows: { attachment?: Row; review?: Row; bytes?: number }) {
         return query;
       },
       is: () => query,
-      maybeSingle: async () => ({
-        data: table === "document_attachments" ? (rows.attachment ?? null) : (rows.review ?? null),
-        error: null,
-      }),
+      order: () => query,
+      limit: () => query,
+      maybeSingle: async () =>
+        table === "document_ocr_runs"
+          ? { data: rows.run ?? null, error: rows.runError ?? null }
+          : {
+              data:
+                table === "document_attachments"
+                  ? (rows.attachment ?? null)
+                  : (rows.review ?? null),
+              error: null,
+            },
     };
     return query;
   };
   const size = rows.bytes ?? 3;
-  const storage = {
-    from: () => ({
-      download: async () => ({ data: new Blob([new Uint8Array(size)]), error: null }),
-    }),
-  };
-  return { supabase: { from, storage, rpc }, rpc, tables, filters };
+  const download = vi.fn(async () => ({ data: new Blob([new Uint8Array(size)]), error: null }));
+  const storage = { from: () => ({ download }) };
+  return { supabase: { from, storage, rpc }, rpc, tables, filters, download };
 }
 const attachment = {
   id: attachmentId,
@@ -335,6 +356,217 @@ describe("OCR server functions", () => {
         context: { supabase, userId },
       } as never),
     ).rejects.toThrow("Invalid or expired");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("reports Free (F0) tier limits to the review screen", async () => {
+    useEnv({ ...azureEnv, AZURE_DOCUMENT_INTELLIGENCE_TIER: "F0" });
+    const { supabase } = supabaseFor({});
+    const result = await getDocumentOcrAvailability({
+      data: { companyId },
+      context: { supabase, userId },
+    } as never);
+    expect(result.azure).toMatchObject({ tier: "F0", pageLimit: 2, fileLimitMB: 4 });
+    useEnv(azureEnv);
+    const standard = await getDocumentOcrAvailability({
+      data: { companyId },
+      context: { supabase, userId },
+    } as never);
+    expect(standard.azure).toMatchObject({ tier: "standard", pageLimit: 3, fileLimitMB: 8 });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses files over the Free tier limit before downloading or sending them", async () => {
+    useEnv({ ...azureEnv, AZURE_DOCUMENT_INTELLIGENCE_TIER: "F0" });
+    const size = 5 * 1024 * 1024;
+    const { supabase, download, rpc } = supabaseFor({
+      attachment: { ...attachment, size_bytes: size },
+      review,
+      bytes: size,
+    });
+    await expect(
+      startDocumentOcr({
+        data: { companyId, attachmentId, consent: true, model: "invoice" },
+        context: { supabase, userId },
+      } as never),
+    ).rejects.toThrow("Azure Free (F0) tier accepts files up to 4 MB");
+    expect(download).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("asks Azure for the first 2 pages only on the Free tier and audits the tier", async () => {
+    useEnv({ ...azureEnv, AZURE_DOCUMENT_INTELLIGENCE_TIER: "F0" });
+    fetchSpy.mockImplementation(async (url: string | URL | Request) => {
+      expect(String(url)).toContain("prebuilt-invoice:analyze");
+      expect(String(url)).toContain("&pages=1-2");
+      return new Response(null, {
+        status: 202,
+        headers: {
+          "operation-location": `${azureEnv.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT}/documentintelligence/documentModels/prebuilt-invoice/analyzeResults/${resultId}?api-version=2024-11-30`,
+        },
+      });
+    });
+    const { supabase, rpc } = supabaseFor({ attachment, review });
+    await startDocumentOcr({
+      data: { companyId, attachmentId, consent: true, model: "invoice" },
+      context: { supabase, userId },
+    } as never);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith(
+      "record_app_audit_event",
+      expect.objectContaining({
+        _action: "document.ocr.start",
+        _details: expect.objectContaining({ pages: "1-2", tier: "F0" }),
+      }),
+    );
+  });
+
+  it("records Azure as the processing provider when a mocked extraction completes", async () => {
+    useEnv(azureEnv);
+    const config = {
+      configured: true as const,
+      endpoint: azureEnv.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT,
+      apiKey: azureEnv.AZURE_DOCUMENT_INTELLIGENCE_KEY,
+      signingKey: azureEnv.DOCUMENT_OCR_JOB_SIGNING_KEY,
+    };
+    const jobToken = signOcrJob(config, {
+      companyId,
+      attachmentId,
+      userId,
+      resultId,
+      issuedAt: Date.now(),
+      model: "invoice",
+    });
+    fetchSpy.mockImplementation(async () =>
+      Response.json({
+        status: "succeeded",
+        analyzeResult: {
+          content: "PRIVATE RAW DOCUMENT TEXT",
+          pages: [{ pageNumber: 1, width: 8.5, height: 11, lines: [] }],
+          documents: [{ fields: { VendorName: { valueString: "Vendor" } } }],
+        },
+      }),
+    );
+    const { supabase, rpc } = supabaseFor({ attachment, review });
+    const result = await checkDocumentOcr({
+      data: { companyId, attachmentId, jobToken },
+      context: { supabase, userId },
+    } as never);
+    expect(result.status).toBe("completed");
+    expect(rpc).toHaveBeenCalledWith("record_document_ocr_run", {
+      _company_id: companyId,
+      _attachment_id: attachmentId,
+      _provider: "azure",
+      _engine: "prebuilt-invoice",
+    });
+    for (const [, args] of rpc.mock.calls as unknown as Array<[string, unknown]>)
+      expect(JSON.stringify(args)).not.toContain("PRIVATE RAW DOCUMENT TEXT");
+  });
+
+  it("records a local OCR run with provider and engines only, without Azure settings or calls", async () => {
+    useEnv({});
+    const { supabase, rpc } = supabaseFor({ attachment, review });
+    const result = await recordLocalDocumentOcr({
+      data: {
+        companyId,
+        attachmentId,
+        engines: ["streakbooks-local-tesseract-eng", "streakbooks-local-paddleocr-ppocrv5"],
+      },
+      context: { supabase, userId },
+    } as never);
+    expect(result).toEqual({ recorded: true });
+    expect(assertEntityAccess).toHaveBeenCalledWith(supabase, companyId, "company", "manage");
+    expect(rpc).toHaveBeenCalledWith("record_document_ocr_run", {
+      _company_id: companyId,
+      _attachment_id: attachmentId,
+      _provider: "local",
+      _engine: "streakbooks-local-paddleocr-ppocrv5+streakbooks-local-tesseract-eng",
+    });
+    expect(rpc).toHaveBeenCalledWith("record_app_audit_event", {
+      _company_id: companyId,
+      _action: "document.ocr.local.completed",
+      _entity_type: "company",
+      _entity_id: companyId,
+      _details: {
+        provider: "local",
+        attachment_id: attachmentId,
+        engines: ["streakbooks-local-paddleocr-ppocrv5", "streakbooks-local-tesseract-eng"],
+      },
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses unknown engines or text in place of an engine before touching the database", async () => {
+    useEnv({});
+    const { supabase, rpc } = supabaseFor({ attachment, review });
+    for (const engines of [
+      [],
+      ["Total due 1,234.00 ACME Ltd"],
+      ["azure"],
+      "paddle",
+      Array(5).fill("streakbooks-local-pdfjs-text"),
+    ])
+      await expect(
+        recordLocalDocumentOcr({
+          data: { companyId, attachmentId, engines },
+          context: { supabase, userId },
+        } as never),
+      ).rejects.toThrow(/local OCR engine/);
+    expect(assertEntityAccess).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("does not record local runs for users without MANAGE or for another company's file", async () => {
+    useEnv({});
+    assertEntityAccess.mockRejectedValueOnce(new Error("Permission denied"));
+    const denied = supabaseFor({ attachment, review });
+    await expect(
+      recordLocalDocumentOcr({
+        data: { companyId, attachmentId, engines: ["streakbooks-local-pdfjs-text"] },
+        context: { supabase: denied.supabase, userId },
+      } as never),
+    ).rejects.toThrow("Permission denied");
+    expect(denied.rpc).not.toHaveBeenCalled();
+    const foreign = supabaseFor({ attachment: null, review });
+    await expect(
+      recordLocalDocumentOcr({
+        data: { companyId, attachmentId, engines: ["streakbooks-local-pdfjs-text"] },
+        context: { supabase: foreign.supabase, userId },
+      } as never),
+    ).rejects.toThrow("Document not found or access denied.");
+    expect(foreign.rpc).not.toHaveBeenCalled();
+  });
+
+  it("returns the latest provenance to viewers and tolerates an unapplied migration", async () => {
+    const { supabase, filters } = supabaseFor({
+      run: { provider: "azure", engine: "prebuilt-receipt", created_at: "2026-12-08T05:00:00Z" },
+    });
+    const latest = await getDocumentOcrProvenance({
+      data: { companyId, attachmentId },
+      context: { supabase, userId },
+    } as never);
+    expect(latest).toEqual({
+      provider: "azure",
+      engine: "prebuilt-receipt",
+      processedAt: "2026-12-08T05:00:00Z",
+    });
+    expect(assertEntityAccess).toHaveBeenCalledWith(supabase, companyId, "company", "view");
+    expect(filters).toEqual(
+      expect.arrayContaining([
+        ["company_id", companyId],
+        ["attachment_id", attachmentId],
+      ]),
+    );
+    const missing = supabaseFor({
+      runError: { code: "42P01", message: "relation does not exist" },
+    });
+    await expect(
+      getDocumentOcrProvenance({
+        data: { companyId, attachmentId },
+        context: { supabase: missing.supabase, userId },
+      } as never),
+    ).resolves.toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

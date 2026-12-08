@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Cloud, FileScan, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { friendlyAuthError } from "@/lib/auth-helpers";
 import {
   checkDocumentOcr,
   getDocumentOcrAvailability,
+  recordLocalDocumentOcr,
   startDocumentOcr,
 } from "@/lib/documents/ocr.functions";
 import { getAttachmentDownload } from "@/lib/documents/attachments.functions";
@@ -207,6 +208,8 @@ export function DocumentOcrPanel({
   const availabilityFn = useServerFn(getDocumentOcrAvailability);
   const startFn = useServerFn(startDocumentOcr);
   const checkFn = useServerFn(checkDocumentOcr);
+  const recordLocalFn = useServerFn(recordLocalDocumentOcr);
+  const queryClient = useQueryClient();
   const downloadFn = useServerFn(getAttachmentDownload);
   const supplierMemoryFn = useServerFn(listDocumentIdpSupplierMemory);
   const purchaseOrderMatchesFn = useServerFn(getDocumentIdpPurchaseOrderMatches);
@@ -482,6 +485,9 @@ export function DocumentOcrPanel({
     mutationFn: async (input: { companyId: string; attachmentId: string; jobToken: string }) => {
       const value = await checkFn({ data: input });
       if (value.status !== "completed") return { value };
+      void queryClient.invalidateQueries({
+        queryKey: ["document-ocr-provenance", input.companyId, input.attachmentId],
+      });
       // Azure results go through the same advisory checks and evidence preview as local capture.
       const advice = await adviseOn(input.companyId, value.accountingExtraction, []);
       let preview: Preview | undefined;
@@ -544,6 +550,15 @@ export function DocumentOcrPanel({
         acceptedSupplierNames,
       });
       const advice = await adviseOn(input.companyId, capture.extraction, capture.statementLines);
+      try {
+        // Provenance only (provider and engine identifiers); extracted text stays in the browser.
+        await recordLocalFn({ data: { ...input, engines: capture.engines } });
+      } catch {
+        // Recording which engine ran must never block the local result.
+      }
+      void queryClient.invalidateQueries({
+        queryKey: ["document-ocr-provenance", input.companyId, input.attachmentId],
+      });
       return { ...capture, advice, ...previewOf(downloaded.fileName, bytes) };
     },
     onSuccess: (value, input) => {
@@ -649,6 +664,13 @@ export function DocumentOcrPanel({
               {available.data.azure.fileLimitMB} MB) to Microsoft Azure for processing. Use it only
               when you are allowed to share this document with Microsoft.
             </p>
+            {available.data.azure.tier === "F0" ? (
+              <p className="text-xs text-muted-foreground">
+                Azure Free (F0) tier: only the first {available.data.azure.pageLimit} pages are read
+                and files over {available.data.azure.fileLimitMB} MB are refused. Use local OCR for
+                larger or longer documents.
+              </p>
+            ) : null}
             <label className="block text-xs font-medium">
               Document type
               <select
@@ -657,6 +679,7 @@ export function DocumentOcrPanel({
                 disabled={start.isPending || Boolean(jobToken)}
                 onChange={(event) => setAzureModel(event.target.value as AzureModel)}
               >
+                {/* lookup-fixed-enum: The three Azure prebuilt models, not selectable business records. */}
                 {(Object.keys(AZURE_MODEL_LABELS) as AzureModel[]).map((model) => (
                   <option key={model} value={model}>
                     {AZURE_MODEL_LABELS[model]}

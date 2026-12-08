@@ -35,7 +35,12 @@ describe("OCR provider configuration", () => {
       DOCUMENT_OCR_AZURE_ENABLED: "true",
     });
     expect(settings.defaultProvider).toBe("paddle");
-    expect(settings.azure).toEqual({ enabled: true, ready: true, missing: [] });
+    expect(settings.azure).toEqual({
+      enabled: true,
+      ready: true,
+      missing: [],
+      limits: { tier: "standard", maxPages: 3, maxBytes: 8 * 1024 * 1024 },
+    });
     expect(azureStartBlocker(settings, true)).toBeNull();
   });
 
@@ -99,5 +104,54 @@ describe("OCR provider configuration", () => {
     readOcrProviderSettings({});
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+});
+
+describe("Azure Free (F0) tier setting", () => {
+  it("reports Free-tier limits without enabling Azure on its own", () => {
+    const tierOnly = readOcrProviderSettings({
+      ...credentials,
+      AZURE_DOCUMENT_INTELLIGENCE_TIER: "F0",
+    });
+    expect(tierOnly.azure.enabled).toBe(false);
+    expect(tierOnly.defaultProvider).toBe("paddle");
+    expect(tierOnly.azure.limits).toMatchObject({
+      tier: "F0",
+      maxPages: 2,
+      maxBytes: 4 * 1024 * 1024,
+    });
+    const enabled = readOcrProviderSettings({
+      ...credentials,
+      DOCUMENT_OCR_AZURE_ENABLED: "true",
+      AZURE_DOCUMENT_INTELLIGENCE_TIER: "f0",
+    });
+    expect(enabled.azure).toMatchObject({ enabled: true, ready: true });
+    expect(enabled.azure.limits.tier).toBe("F0");
+  });
+
+  it("keeps standard limits for other tiers", () => {
+    for (const tier of [undefined, "", "S0", "standard"]) {
+      const settings = readOcrProviderSettings({
+        ...credentials,
+        DOCUMENT_OCR_AZURE_ENABLED: "true",
+        ...(tier === undefined ? {} : { AZURE_DOCUMENT_INTELLIGENCE_TIER: tier }),
+      });
+      expect(settings.azure.limits).toMatchObject({ tier: "standard", maxPages: 3 });
+      expect(settings.configErrors).toEqual([]);
+    }
+  });
+
+  it("turns Azure off on an invalid tier but leaves local OCR as the default", () => {
+    const settings = readOcrProviderSettings({
+      ...credentials,
+      DOCUMENT_OCR_PROVIDER: "azure",
+      AZURE_DOCUMENT_INTELLIGENCE_TIER: "premium",
+    });
+    expect(settings.configErrors).toEqual([
+      "AZURE_DOCUMENT_INTELLIGENCE_TIER must be F0, S0 or empty.",
+    ]);
+    expect(settings.azure.enabled).toBe(false);
+    expect(settings.defaultProvider).toBe("paddle");
+    expect(azureStartBlocker(settings, true)).toMatch(/OCR settings are invalid/);
   });
 });

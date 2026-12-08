@@ -55,6 +55,7 @@ import { useActiveCompany } from "@/hooks/use-active-company";
 import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcuts";
 import { useNavigationShortcuts } from "@/hooks/use-navigation-shortcuts";
+import { usePdfViewerShortcuts } from "@/hooks/use-pdf-viewer-shortcuts";
 import { useCan } from "@/hooks/use-can";
 import { CompanySwitcher } from "@/components/layout/CompanySwitcher";
 import { TransactionWorkspaceNavigation } from "@/components/layout/TransactionWorkspaceNavigation";
@@ -1579,6 +1580,8 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
     },
     !transactionMode && navigationLayout === "sidebar",
   );
+
+  usePdfViewerShortcuts(user.id, Boolean(company?.id) && !settingsPanel && !isPending);
 
   // Navigation shortcuts never abandon a transaction or embedded settings surface.
   useNavigationShortcuts(

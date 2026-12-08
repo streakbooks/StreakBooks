@@ -55,7 +55,7 @@ export function PrivateAttachmentPreview({
   return result.previewType === "image" ? (
     <img src={url} alt={fileName} referrerPolicy="no-referrer" className="max-h-[65vh] max-w-full rounded border object-contain" />
   ) : (
-    <PdfCanvasPreview url={url} renderKey={companyId + ":" + attachmentId} title={fileName} className="h-[65vh] min-h-80 w-full overflow-auto rounded border" onDownload={onDownload} downloadPending={downloadPending} />
+    <PdfCanvasPreview url={url} renderKey={companyId + ":" + attachmentId} title={fileName} className="h-[65vh] min-h-80 w-full overflow-auto rounded border" onDownload={onDownload} onRefresh={() => preview.refetch({ throwOnError: true })} downloadPending={downloadPending} />
   );
 }
 

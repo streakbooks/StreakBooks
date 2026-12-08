@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getAttachmentPreview } from "@/lib/documents/attachments.functions";
+import { getAttachmentDownload, getAttachmentPreview } from "@/lib/documents/attachments.functions";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { PdfCanvasPreview } from "@/components/documents/PdfCanvasPreview";
+import { downloadBase64 } from "@/lib/documents/upload-client";
+import { openSignedDownload } from "@/lib/documents/ui";
+import { friendlyAuthError } from "@/lib/auth-helpers";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 
 export function PrivateAttachmentPreview({
   companyId,
@@ -54,3 +59,70 @@ export function PrivateAttachmentPreview({
   );
 }
 
+/** Read-only record evidence navigator. No upload, editing or posting side effects. */
+export function RecordAttachmentPreview({
+  companyId,
+  attachments,
+}: {
+  companyId: string;
+  attachments: Array<{ id: string; file_name: string; content_type: string | null }>;
+}) {
+  const fetchDownload = useServerFn(getAttachmentDownload);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected =
+    attachments.find((attachment) => attachment.id === selectedId) ??
+    attachments.find(
+      (attachment) =>
+        attachment.content_type === "application/pdf" ||
+        attachment.file_name.toLowerCase().endsWith(".pdf"),
+    ) ??
+    attachments[0];
+  const download = useMutation({
+    mutationFn: (attachmentId: string) => fetchDownload({ data: { companyId, attachmentId } }),
+    onSuccess: (result) => {
+      if (result.kind === "url") openSignedDownload(result.url, result.fileName);
+      else downloadBase64(result.fileName, result.contentType, result.contentBase64);
+    },
+    onError: (error) => toast.error(friendlyAuthError(error)),
+  });
+
+  if (!selected) return <p className="p-3 text-sm text-muted-foreground">No attachments.</p>;
+
+  return (
+    <div className="min-w-0 space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="min-w-0 flex-1 space-y-1 text-xs font-medium">
+          Attachment
+          <select
+            value={selected.id}
+            onChange={(event) => setSelectedId(event.target.value)}
+            className="block h-8 w-full rounded border bg-background px-2 text-sm"
+          >
+            {attachments.map((attachment) => (
+              <option key={attachment.id} value={attachment.id}>
+                {attachment.file_name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={download.isPending}
+          onClick={() => download.mutate(selected.id)}
+        >
+          Download
+        </Button>
+      </div>
+      <PrivateAttachmentPreview
+        key={companyId + ":" + selected.id}
+        companyId={companyId}
+        attachmentId={selected.id}
+        fileName={selected.file_name}
+        onDownload={() => download.mutate(selected.id)}
+        downloadPending={download.isPending}
+      />
+    </div>
+  );
+}

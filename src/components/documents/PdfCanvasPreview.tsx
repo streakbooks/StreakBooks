@@ -179,6 +179,7 @@ export function PdfCanvasPreview({
         linkService,
         findController,
         enablePermissions: true,
+        enableAutoLinking: false,
         textLayerMode: 1,
         maxCanvasPixels: 16_777_216,
         annotationMode: pdfjs.AnnotationMode.DISABLE,

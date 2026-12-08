@@ -20,3 +20,15 @@ Migration 20261207150000 uses the payment and bill rates and allocated_on for su
 ## Demo replay
 
 The extracted seedSupplierPayment consumer passed six fixture cases within 27 demo tests. The RPC replay path no longer increments created counts. Next add a stable retry key to the bill payment panel and implement release controls for single and batch RPCs. Keep full authenticated repeat seeding in the deferred register.
+
+## Pre-merge review of e13b2284 and quick-payment retries
+
+Confirmed 43 commits and 79 files from 5c6f7564 before this increment. The four interrupted payment-release files and checkpoint are preserved separately at 4612e4e89951625e0c6583966fd5e21928a3370c. Keep that branch intact. Continue on a new branch based on merged main with that commit integrated.
+
+Quick bill payments now reuse a request key for identical retries on the mounted form and replace it on changed instructions or confirmed success. The two new tests cover both boundaries. This does not deduplicate independent forms or reloads.
+
+Two report exports exceeded five seconds under overlapping workloads. With build contention removed, all 736 files passed with two workers, 5,089 passing tests and eight skipped. No timeouts or assertions changed. TypeScript, repository-wide zero-warning lint, build, bundle, repository, migrations, modules, UI, navigation, lookups and 14 section/route checks passed. The four isolated browser suites passed 13 purchase, 128 UI, 118 platform and seven banking tests. No authenticated staging was implied.
+
+The purchase runner passed 236 assertions with eight races and rollback. Local PostgreSQL 19 applied 448 migrations from empty and ran the 24 full-schema scenarios, draft concurrency and education rollback/replay. Its temporary cluster did not finish fast shutdown before the cleanup deadline. Confirmed the exact temporary path and PID, stopped the disposable server and verified directory removal. The other SQL suites ran with local process transport replacing the absent Docker socket. The adapter needed Node's native async stderr handling and the tax race helper. Both affected suites passed on rerun.
+
+PostgreSQL 17.10 compatibility verification completed locally across all 18 quality workflow database suites using native binaries and isolated clusters. All 448 migrations replayed from empty, 24 full-schema scenarios passed, concurrent draft submission posted once, and education rollback/replay passed. The purchase suite passed 236 assertions including eight races and rollback. The eight skipped unit cases are opt-in Stripe Test Clock and Razorpay sandbox cases. Hosted targets remain unchanged. Deploy the database changes before the dependent application routes.

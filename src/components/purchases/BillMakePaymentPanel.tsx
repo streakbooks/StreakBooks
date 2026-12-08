@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { paymentAttempt } from "@/lib/purchases/payment-attempt";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
@@ -68,6 +69,7 @@ export function BillMakePaymentPanel({
   const qc = useQueryClient();
   const fetchAccounts = useServerFn(listPaymentAccounts);
   const postPayment = useServerFn(createAndPostPayment);
+  const [attempt] = useState(paymentAttempt);
 
   const today = new Date().toISOString().slice(0, 10);
   const canPay = ["authorised", "partly_paid"].includes(billStatus) && outstandingMinor > 0;
@@ -118,22 +120,22 @@ export function BillMakePaymentPanel({
       if (amountMinor > outstandingMinor) {
         throw new Error("Amount exceeds outstanding balance — overpayment blocked");
       }
-      return postPayment({
-        data: {
-          companyId,
-          contactId,
-          paymentDate,
-          bankAccountId,
-          currencyCode: currency,
-          amountMinor,
-          allocations: [{ billId, amountMinor }],
-          ...(reference.trim() ? { reference: reference.trim() } : {}),
-          ...(notes.trim() ? { memo: notes.trim() } : {}),
-        },
-      });
+      const data = {
+        companyId,
+        contactId,
+        paymentDate,
+        bankAccountId,
+        currencyCode: currency,
+        amountMinor,
+        allocations: [{ billId, amountMinor }],
+        ...(reference.trim() ? { reference: reference.trim() } : {}),
+        ...(notes.trim() ? { memo: notes.trim() } : {}),
+      };
+      return postPayment({ data: { ...data, idempotencyKey: attempt.keyFor(data) } });
     },
     onSuccess: async (result) => {
       await invalidate();
+      attempt.complete();
       toast.success(
         result.journalId ? "Payment recorded — AP and bank journal posted" : "Payment recorded",
       );

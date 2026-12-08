@@ -116,3 +116,5 @@ P0 · Partial · The supplier advance workflow above now has direct DML denial o
 The Zoho vendor payments comparison above now includes later application and reversal in tests/integration/payment-advance.sql. A USD 100 advance at 0.75 applied in two parts to a bill at 0.80 produced GBP 5 gain. Reversing cleared the advance and FX journals by account. Refund integration, historic discrepancies, split rounding, non-two-decimal currencies and hosted reconciliation remain open.
 
 Payment replay control · Partial. The demo payment consumer now reports zero newly created records on an idempotent replay. Six cases in seed-supplier-payment.test.ts supplement the database replay evidence. Full authenticated seeding remains open.
+
+Supplier payment duplicate prevention · Partial. Quick bill entry now provides the same retry-key protection as full entry for consecutive identical attempts in a mounted form. Evidence in BillMakePaymentPanel, payment-attempt.test.ts and payment-posting.sql. Cross-session duplicate detection and authenticated network-loss recovery remain open.

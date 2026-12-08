@@ -147,7 +147,7 @@ export function PdfCanvasPreview({
         enableXfa: false,
       });
       destroy = () => task.destroy();
-      task.onPassword = (updatePassword, reason) => {
+      task.onPassword = (updatePassword: (password: string) => void, reason: number) => {
         if (cancelled) return;
         passwordCallback.current = updatePassword;
         setPassword("");

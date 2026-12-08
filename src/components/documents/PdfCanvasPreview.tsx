@@ -460,6 +460,7 @@ export function PdfCanvasPreview({
       ref={rootRef}
       className={`relative min-h-0 min-w-0 ${className ?? ""}`}
       role="region"
+      data-pdf-viewer={ready ? "ready" : "unavailable"}
       aria-label={title}
       onKeyDown={(event) => {
         if (ready && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
@@ -481,6 +482,7 @@ export function PdfCanvasPreview({
             variant="ghost"
             disabled={!ready}
             aria-pressed={thumbnails}
+            data-pdf-action="thumbnails"
             onClick={() => setThumbnails(!thumbnails)}
           >
             Pages
@@ -491,6 +493,7 @@ export function PdfCanvasPreview({
             variant="ghost"
             disabled={!ready || page <= 1}
             aria-label="Previous page"
+            data-pdf-action="previous"
             onClick={() => goTo(page - 1)}
           >
             ‹
@@ -520,6 +523,7 @@ export function PdfCanvasPreview({
             variant="ghost"
             disabled={!ready || page >= total}
             aria-label="Next page"
+            data-pdf-action="next"
             onClick={() => goTo(page + 1)}
           >
             ›
@@ -530,6 +534,7 @@ export function PdfCanvasPreview({
             variant="ghost"
             disabled={!ready || zoomPercent <= ZOOM_MIN * 100}
             aria-label="Zoom out"
+            data-pdf-action="zoom-out"
             onClick={() => stepZoom(1 / 1.2)}
           >
             −
@@ -555,6 +560,7 @@ export function PdfCanvasPreview({
             variant="ghost"
             disabled={!ready || zoomPercent >= ZOOM_MAX * 100}
             aria-label="Zoom in"
+            data-pdf-action="zoom-in"
             onClick={() => stepZoom(1.2)}
           >
             +
@@ -575,6 +581,7 @@ export function PdfCanvasPreview({
             variant="ghost"
             disabled={!ready}
             aria-label="Rotate clockwise"
+            data-pdf-action="rotate"
             onClick={() => rotate(90)}
           >
             ↷
@@ -584,6 +591,7 @@ export function PdfCanvasPreview({
             size="sm"
             variant="ghost"
             disabled={!ready}
+            data-pdf-action="fullscreen"
             onClick={() => void toggleFullscreen()}
           >
             {fullscreen ? "Exit fullscreen" : "Fullscreen"}
@@ -594,6 +602,7 @@ export function PdfCanvasPreview({
               size="sm"
               variant="ghost"
               disabled={downloadPending}
+              data-pdf-action="download"
               onClick={onDownload}
             >
               Download
@@ -604,6 +613,7 @@ export function PdfCanvasPreview({
             size="sm"
             variant="ghost"
             disabled={!ready || printing}
+            data-pdf-action="print"
             onClick={() => void printDocument()}
           >
             {printing ? "Preparing print…" : "Print"}
@@ -616,6 +626,7 @@ export function PdfCanvasPreview({
         >
           <input
             ref={searchRef}
+            data-pdf-action="find"
             aria-label="Find text in PDF"
             placeholder="Find in PDF…"
             className="h-8 min-w-24 flex-1 rounded border bg-background px-2 text-xs"

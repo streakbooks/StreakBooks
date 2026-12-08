@@ -29,6 +29,8 @@ import {
 } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcuts";
+import { ariaBindings } from "@/lib/shortcuts/keybindings";
 
 const ENTITY_LABEL: Record<GlobalSearchHit["entity"], string> = {
   contact: "Contacts",
@@ -45,7 +47,7 @@ const ENTITY_LABEL: Record<GlobalSearchHit["entity"], string> = {
  * (invoices, bills by supplier invoice number, contacts, accounts, journals). Arrow keys and
  * Enter work through cmdk; the same palette opens from the button on small screens.
  */
-export function GlobalSearch({ className }: { className?: string }) {
+export function GlobalSearch({ className, userId }: { className?: string; userId?: string }) {
   const { company } = useActiveCompany();
   const { can } = useCan();
   const fmt = useFormat();
@@ -76,16 +78,7 @@ export function GlobalSearch({ className }: { className?: string }) {
     return () => window.removeEventListener("resize", reposition);
   }, [open]);
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setOpen((v) => !v);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  const bindings = useKeyboardShortcut(userId, "global.search", () => setOpen(true));
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(q.trim()), 250);
@@ -121,7 +114,9 @@ export function GlobalSearch({ className }: { className?: string }) {
   useEffect(() => {
     setIsMac(/mac|iphone|ipad/i.test(navigator.platform));
   }, []);
-  const shortcut = isMac ? "⌘K" : "Ctrl K";
+  const shortcut =
+    bindings.find((binding) => binding.startsWith(isMac ? "Meta+" : "Ctrl+")) ?? bindings[0];
+  const searchLabel = shortcut ? `Search (${shortcut})` : "Search";
   const hits = searchQ.data ?? [];
 
   function close() {
@@ -179,9 +174,9 @@ export function GlobalSearch({ className }: { className?: string }) {
         size="icon"
         ref={anchorRef}
         className={cn("shrink-0", className)}
-        aria-label={`Search (${shortcut})`}
-        aria-keyshortcuts="Control+K Meta+K"
-        title={`Search (${shortcut})`}
+        aria-label={searchLabel}
+        aria-keyshortcuts={ariaBindings(bindings)}
+        title={searchLabel}
         onClick={() => setOpen(true)}
       >
         <Search className="size-4" aria-hidden />

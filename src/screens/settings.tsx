@@ -90,6 +90,7 @@ import { FirmPermissionApprovals } from "@/components/firm/FirmPermissionApprova
 import { SettingsNav } from "@/components/settings/SettingsNav";
 import { SettingsMobileNav } from "@/components/settings/SettingsMobileNav";
 import { PersonalAppearanceCard } from "@/components/settings/PersonalAppearanceCard";
+import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcuts";
 import { SettingsOverviewPanel } from "@/components/settings/SettingsOverviewPanel";
 import { SettingsFeatureManager } from "@/components/settings/SettingsFeatureManager";
 import { SettingsAccountingLocksPanel } from "@/components/settings/SettingsAccountingLocksPanel";
@@ -221,17 +222,7 @@ export function SettingsForCompany({
   const [navFilter, setNavFilter] = useState("");
   const [cmdOpen, setCmdOpen] = useState(false);
 
-  useEffect(() => {
-    if (embeddedSection) return;
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setCmdOpen(true);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [embeddedSection]);
+  useKeyboardShortcut(userId, "settings.search", () => setCmdOpen(true), !embeddedSection);
 
   const selectSection = (id: string) => {
     if (embeddedSection) {
@@ -849,7 +840,19 @@ export function SettingsForCompany({
                   onOpenSearch={() => setCmdOpen(true)}
                 />
               ) : null}
-              {section === "personal" && userId ? <PersonalAppearanceCard userId={userId} /> : null}
+              {section === "personal" && userId ? (
+                <div className="space-y-4">
+                  <PersonalAppearanceCard userId={userId} />
+                  <Link
+                    to="/settings/$group/$page"
+                    params={{ group: "personal", page: "keyboard-shortcuts" }}
+                    search={{ section: "personal" }}
+                    className="block rounded-lg border bg-card p-4 text-sm font-medium hover:bg-accent"
+                  >
+                    Keyboard shortcuts — manage your keybindings
+                  </Link>
+                </div>
+              ) : null}
               {section === "features" ? (
                 <SettingsFeatureManager companyId={companyId} canEdit={canEdit} />
               ) : null}

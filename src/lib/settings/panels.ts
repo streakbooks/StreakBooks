@@ -1,6 +1,7 @@
 import { SETTINGS_CATEGORIES, type SettingsCategory } from "./categories";
 import type { SettingsDestination } from "./module-navigation";
 const specific = [
+  "keyboard-shortcuts",
   "branding",
   "numbering",
   "supplier-defaults",
@@ -56,6 +57,7 @@ export function panelLabel(panel: SettingsPanelId, owner?: string): string {
     return `${key.charAt(0).toUpperCase() + key.slice(1)} settings`;
   }
   return {
+    "keyboard-shortcuts": "Keyboard shortcuts",
     branding: owner === "purchases" ? "Purchase document themes" : "Invoice themes & branding",
     numbering: "Document numbering",
     "supplier-defaults": "Supplier defaults",

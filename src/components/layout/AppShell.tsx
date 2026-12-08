@@ -53,6 +53,9 @@ import { friendlyAuthError, initialsFrom } from "@/lib/auth-helpers";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
+import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcuts";
+import { useNavigationShortcuts } from "@/hooks/use-navigation-shortcuts";
+import { usePdfViewerShortcuts } from "@/hooks/use-pdf-viewer-shortcuts";
 import { useCan } from "@/hooks/use-can";
 import { CompanySwitcher } from "@/components/layout/CompanySwitcher";
 import { TransactionWorkspaceNavigation } from "@/components/layout/TransactionWorkspaceNavigation";
@@ -769,7 +772,7 @@ function PriorityUtilityActions({
         ))}
       </div>
       <div ref={fixedRef} className="flex shrink-0 flex-nowrap items-center gap-1">
-        <GlobalSearch />
+        <GlobalSearch userId={user.id} />
         <ThemeToggle />
         <HeaderTools
           userId={user.id}
@@ -1527,6 +1530,24 @@ function AppShellLayout({ children, user }: { children: ReactNode; user: User })
       return !v;
     });
   }
+
+  useKeyboardShortcut(
+    user.id,
+    "navigation.sidebar",
+    () => {
+      if (window.matchMedia("(min-width: 1024px)").matches) toggleCollapsed();
+    },
+    !transactionMode && navigationLayout === "sidebar",
+  );
+
+  usePdfViewerShortcuts(user.id, Boolean(company?.id) && !settingsPanel && !isPending);
+
+  // Navigation shortcuts never abandon a transaction or embedded settings surface.
+  useNavigationShortcuts(
+    user.id,
+    Boolean(company?.id) && !transactionMode && !settingsPanel && !isPending,
+    usePurchaseRequisitionsEnabled(can("purchases.view")),
+  );
 
   const isDemo = Boolean(company?.is_demo);
   const configurableTopLayout = navigationLayout === "top" && !transactionMode;

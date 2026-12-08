@@ -100,7 +100,9 @@ export function SettingsCommandPalette({
                   className="flex w-full flex-col items-start gap-1"
                 >
                   <span className="font-medium">{category.label}</span>
-                  <span className="text-xs text-muted-foreground">{category.description}</span>
+                  <span className="text-xs text-muted-foreground group-data-[selected=true]:text-foreground">
+                    {category.description}
+                  </span>
                 </Link>
               </CommandItem>
             ))}
@@ -124,10 +126,14 @@ export function SettingsCommandPalette({
                 >
                   <span>
                     <span className="block font-medium">{field.label}</span>
-                    <span className="text-xs text-muted-foreground">{field.section ?? "Tax"}</span>
+                    <span className="text-xs text-muted-foreground group-data-[selected=true]:text-foreground">
+                      {field.section ?? "Tax"}
+                    </span>
                   </span>
                   {field.status === "partial" ? (
-                    <span className="text-xs text-muted-foreground">Partial</span>
+                    <span className="text-xs text-muted-foreground group-data-[selected=true]:text-foreground">
+                      Partial
+                    </span>
                   ) : null}
                 </Link>
               </CommandItem>

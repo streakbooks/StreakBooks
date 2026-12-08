@@ -30,7 +30,7 @@ export function interpretLineGridKey(
   }
 
   if (key === "Enter") {
-    if (allowAddRowOnEnter && atLastRow) return { type: "add-row" };
+    if (allowAddRowOnEnter && atLastRow && !shiftKey) return { type: "add-row" };
     return { type: "move", rowDelta: shiftKey ? -1 : 1, colDelta: 0 };
   }
 

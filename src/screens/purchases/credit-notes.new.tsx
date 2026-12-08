@@ -45,7 +45,7 @@ import { Label } from "@/components/ui/label";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { createEmptyDocumentLines } from "@/lib/ui/document-line-defaults";
 import { interpretLineGridKey } from "@/lib/ui/line-grid-keyboard";
-import { parseLineGridClipboard } from "@/lib/ui/line-grid-paste";
+import { parseNumericGridClipboard } from "@/lib/ui/numeric-grid-clipboard";
 import { Trash2 } from "lucide-react";
 
 let lineKeySeed = 0;
@@ -197,6 +197,21 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
     rowIndex: number,
     colIndex: number,
   ) => {
+    if (mutation.isPending) return;
+    if (
+      event.nativeEvent.isComposing ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.defaultPrevented
+    )
+      return;
+    if (event.repeat && event.key === "Enter") {
+      event.preventDefault();
+      return;
+    }
+    const gridElement = event.currentTarget.closest('[data-slot="editable-line-item-grid"]');
+    if (!gridElement) return;
     const action = interpretLineGridKey(event.key, {
       shiftKey: event.shiftKey,
       atLastRow: rowIndex === lines.length - 1,
@@ -206,8 +221,8 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
     if (action.type === "add-row") {
       event.preventDefault();
       setLines((ls) => [...ls, blankLine()]);
-      queueMicrotask(() => {
-        document
+      requestAnimationFrame(() => {
+        gridElement
           .querySelector<HTMLElement>(`[data-cn-cell="${rowIndex + 1}-${colIndex}"]`)
           ?.focus();
       });
@@ -219,7 +234,7 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
     ) {
       event.preventDefault();
       const nextRow = Math.max(0, Math.min(lines.length - 1, rowIndex + action.rowDelta));
-      document.querySelector<HTMLElement>(`[data-cn-cell="${nextRow}-${colIndex}"]`)?.focus();
+      gridElement.querySelector<HTMLElement>(`[data-cn-cell="${nextRow}-${colIndex}"]`)?.focus();
     }
   };
 
@@ -228,15 +243,31 @@ export function NewCreditNote({ initialBillId }: { initialBillId?: string | unde
     rowIndex: number,
     field: "net" | "tax",
   ) => {
-    const grid = parseLineGridClipboard(event.clipboardData.getData("text"));
-    if (grid.length <= 1 && (grid[0]?.length ?? 0) <= 1) return;
+    if (mutation.isPending) return;
+    let grid: string[][] | null;
+    try {
+      grid = parseNumericGridClipboard(event.clipboardData.getData("text"));
+    } catch (error) {
+      event.preventDefault();
+      toast.error(friendlyAuthError(error));
+      return;
+    }
+    if (!grid) return;
     event.preventDefault();
+    if (
+      rowIndex + grid.length > Math.max(lines.length, 200) ||
+      grid.some((row) => row.length > (field === "net" ? 2 : 1))
+    ) {
+      toast.error("Pasted data exceeds the available credit-note rows or numeric columns.");
+      return;
+    }
+    const pastedRows = grid;
     setLines((current) => {
       const next = current.map((line) => ({ ...line }));
-      for (let r = 0; r < grid.length; r++) {
+      for (let r = 0; r < pastedRows.length; r++) {
         const targetRow = rowIndex + r;
         while (next.length <= targetRow) next.push(blankLine());
-        const cells = grid[r] ?? [];
+        const cells = pastedRows[r] ?? [];
         const row = next[targetRow]!;
         if (field === "net") {
           next[targetRow] = {

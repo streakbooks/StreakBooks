@@ -258,7 +258,10 @@ export function fillBlankReviewFields(
 ): ReviewFields {
   // Currency and minor units form one value. Never reinterpret a manual total
   // in a newly suggested currency or fill a total under a conflicting currency.
-  const currency = previous.currencyCode || (previous.totalMinor == null ? suggestions.currencyCode : null) || null;
+  const currency =
+    previous.currencyCode ||
+    (previous.totalMinor == null ? suggestions.currencyCode : null) ||
+    null;
   const canFillTotal = Boolean(currency && suggestions.currencyCode === currency);
   return {
     ...previous,

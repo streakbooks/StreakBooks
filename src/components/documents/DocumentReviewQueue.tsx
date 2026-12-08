@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
 import { useFormat } from "@/hooks/use-format";
 import { retryNetworkFailures } from "@/lib/network-retry";
+import { amountTextToMinor, minorToAmountText } from "@/lib/documents/review-amount";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import { DocumentOcrPanel } from "@/components/documents/DocumentOcrPanel";
 import { PdfCanvasPreview } from "@/components/documents/PdfCanvasPreview";
@@ -84,6 +85,9 @@ export function DocumentReviewQueue({
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [edit, setEdit] = useState<ReviewFields | null>(null);
+  // Text typed in the amount box, kept until it is a valid amount (stored as minor units).
+  const [amountDraft, setAmountDraft] = useState<string | null>(null);
+  const [amountInvalid, setAmountInvalid] = useState(false);
   const [inlineUrl, setInlineUrl] = useState<string | null>(null);
 
   const queue = useQuery({
@@ -94,7 +98,11 @@ export function DocumentReviewQueue({
       }),
   });
   const selected = queue.data?.rows.find((item) => item.id === selectedId) ?? null;
-  useEffect(() => setEdit(selected ? fieldsFor(selected) : null), [selected]);
+  useEffect(() => {
+    setEdit(selected ? fieldsFor(selected) : null);
+    setAmountDraft(null);
+    setAmountInvalid(false);
+  }, [selected]);
 
   const history = useQuery({
     queryKey: ["document-review-history", companyId, selected?.id],
@@ -161,6 +169,8 @@ export function DocumentReviewQueue({
   const applyOcrSuggestions = (suggestions: OcrSuggestions) => {
     if (!canManage) return;
     setEdit((previous) => (previous ? fillBlankReviewFields(previous, suggestions) : null));
+    setAmountDraft(null);
+    setAmountInvalid(false);
     toast.info("Suggestions filled only into blank fields. Verify and save the review manually.");
   };
 
@@ -370,6 +380,10 @@ export function DocumentReviewQueue({
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
+              if (amountInvalid) {
+                toast.error("Enter the total as printed on the document, for example 7198.00.");
+                return;
+              }
               save.mutate();
             }}
           >
@@ -469,22 +483,36 @@ export function DocumentReviewQueue({
                 />
               </div>
               <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="review-amount">Total in minor units (for example, cents)</Label>
+                <Label htmlFor="review-amount">Total ({edit.currencyCode || baseCurrency})</Label>
                 <Input
                   id="review-amount"
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={edit.totalMinor ?? ""}
-                  disabled={!canManage}
-                  onChange={(event) =>
-                    update({
-                      totalMinor: event.target.value === "" ? null : Number(event.target.value),
-                    })
+                  inputMode="decimal"
+                  value={
+                    amountDraft ??
+                    minorToAmountText(edit.totalMinor, edit.currencyCode || baseCurrency)
                   }
+                  placeholder="0.00"
+                  disabled={!canManage}
+                  aria-invalid={amountDraft !== null && amountInvalid}
+                  onChange={(event) => {
+                    const text = event.target.value;
+                    setAmountDraft(text);
+                    const minor = amountTextToMinor(text, edit.currencyCode || baseCurrency);
+                    setAmountInvalid(minor === undefined);
+                    if (minor !== undefined) update({ totalMinor: minor });
+                  }}
+                  onBlur={() => {
+                    if (!amountInvalid) setAmountDraft(null);
+                  }}
                 />
+                {amountDraft !== null && amountInvalid ? (
+                  <p role="alert" className="text-xs text-destructive">
+                    Enter the amount as printed, for example 7198.00.
+                  </p>
+                ) : null}
                 <p className="text-xs text-muted-foreground">
-                  Informational only. This amount never creates or changes a journal entry.
+                  The amount as printed on the document. Informational only: it never creates or
+                  changes a journal entry.
                 </p>
               </div>
             </div>

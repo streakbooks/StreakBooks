@@ -22,4 +22,3 @@ export function draftPreviewType(file: DraftPreviewFile): string | null {
   if (!expected || (type !== expected && type !== "application/octet-stream")) return null;
   return expected;
 }
-

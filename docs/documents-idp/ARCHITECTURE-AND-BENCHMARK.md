@@ -85,8 +85,10 @@ When a user explicitly chooses Azure (`src/lib/documents/ocr.functions.ts`):
 3. The user must tick a consent box for this document. Consent resets for every document.
 4. The attachment must be a private company document awaiting review, PDF/PNG/JPEG up to 8 MB.
    Documents classified as statements are refused (bank statements use the Banking import).
-5. The document (first 3 pages) goes to the chosen model; the browser receives only a signed job token
-   bound to company, file, user, result and model, valid for 45 minutes.
+5. The file must fit the configured Azure tier (see below), checked before the document is downloaded
+   or sent. The document (first 3 pages, or 2 on the Free tier) goes to the chosen model; the browser
+   receives only a signed job token bound to company, file, user, result and model, valid for 45
+   minutes.
 6. Start, completion and failure are audit-logged (`document.ocr.start|completed|failed`).
 
 | Document                  | Azure model (REST 2024-11-30, v4.0 GA)                                    |
@@ -105,6 +107,29 @@ rate limits (429), Azure outages (5xx) and timeouts count as "still processing" 
 `Retry-After`; expired results (404) ask for a new extraction; rejected credentials (401/403) are
 reported as a configuration problem. Provider responses are capped at 4 MB.
 
+### Azure pricing tier limits
+
+`AZURE_DOCUMENT_INTELLIGENCE_TIER` is optional. Leave it empty (or `S0`) for paid tiers: Azure reads
+the first 3 pages of files up to 8 MB (StreakBooks' own limits). Set `F0` for the Free tier: Azure
+refuses PDFs over 2 pages (page count read on the server; if it cannot be determined, only pages 1-2
+are requested) and files over 4 MB before anything is sent. The panel shows
+the active limits. Any other value is reported as a configuration error and leaves Azure off; local
+OCR is never affected by this setting.
+
+### Which provider processed a document
+
+Every completed run is recorded in `document_ocr_runs` (provider `local` or `azure` and the engine or
+model identifiers only, never extracted text). Local runs are recorded through the checked
+`record_local_document_ocr_run` RPC (MANAGE on the company document; it can only record `local`).
+Azure runs are recorded only by the server through `record_azure_document_ocr_run` (service role),
+after the signed job token, MANAGE permission and Azure's completed result were verified, keyed by
+the Azure result id so a repeated check never records or audits the same job twice. Users therefore
+cannot fabricate an Azure completion. Anyone who can view the document sees "OCR processed by: …" in
+the review screen. Local runs are also audit-logged as `document.ocr.local.completed` with the
+provider and engines only. Local OCR runs entirely in the browser;
+`src/lib/documents/idp/local-ocr-boundary.test.ts` fails if the local OCR modules ever import the Azure
+provider, server-only modules, server functions or Node built-ins.
+
 ### Activating Azure later
 
 1. Create an Azure Document Intelligence resource and copy its endpoint and key.
@@ -114,7 +139,8 @@ reported as a configuration problem. Provider responses are capped at 4 MB.
    (for example `openssl rand -base64 48`).
 5. Keep `DOCUMENT_OCR_PROVIDER=paddle`.
 6. Set `DOCUMENT_OCR_AZURE_ENABLED=true`.
-7. Redeploy on Vercel after changing environment variables (Project → Settings → Environment
+7. On the Azure Free tier, set `AZURE_DOCUMENT_INTELLIGENCE_TIER=F0`.
+8. Redeploy on Vercel after changing environment variables (Project → Settings → Environment
    Variables, then redeploy Preview/Production). Never commit these values.
 
 ## Capability status

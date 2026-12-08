@@ -6,6 +6,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import {
+  OCR_MAX_FILE_BYTES,
   parseAzureInvoiceSuggestions,
   parseAzureReceiptSuggestions,
   type OcrSuggestions,
@@ -28,12 +29,68 @@ export function isAzureOcrModelKind(value: unknown): value is AzureOcrModelKind 
 }
 /** Only the first pages are analysed: bounds cost and matches the review form's needs. */
 export const AZURE_OCR_PAGE_RANGE = "1-3";
+
+/**
+ * Azure pricing tiers with their own request limits. Only the Free (F0) tier is restricted
+ * further than StreakBooks' own limits; every other tier uses the standard limits.
+ */
+export type AzureOcrTier = "standard" | "F0";
+export type AzureOcrLimits = { tier: AzureOcrTier; maxPages: number; maxBytes: number };
+export const AZURE_OCR_STANDARD_LIMITS: AzureOcrLimits = {
+  tier: "standard",
+  maxPages: 3,
+  maxBytes: OCR_MAX_FILE_BYTES,
+};
+/** Free F0: Azure analyses only the first 2 pages and accepts files up to 4 MB. */
+export const AZURE_OCR_F0_LIMITS: AzureOcrLimits = {
+  tier: "F0",
+  maxPages: 2,
+  maxBytes: 4 * 1024 * 1024,
+};
+
+/**
+ * AZURE_DOCUMENT_INTELLIGENCE_TIER: empty, "S0" or "standard" for paid tiers, "F0" for Free.
+ * Invalid values are returned as an error; the caller reports them and keeps Azure off.
+ */
+export function readAzureOcrTier(raw: string | undefined): {
+  limits: AzureOcrLimits;
+  error?: string;
+} {
+  const value = (raw ?? "").trim().toLowerCase();
+  if (value === "f0") return { limits: AZURE_OCR_F0_LIMITS };
+  if (value === "" || value === "s0" || value === "standard")
+    return { limits: AZURE_OCR_STANDARD_LIMITS };
+  return {
+    limits: AZURE_OCR_STANDARD_LIMITS,
+    error: "AZURE_DOCUMENT_INTELLIGENCE_TIER must be F0, S0 or empty.",
+  };
+}
+
+export function azureOcrPageRange(limits: AzureOcrLimits = AZURE_OCR_STANDARD_LIMITS): string {
+  return `1-${limits.maxPages}`;
+}
+
+/** Why a file cannot be sent to Azure under the configured tier, or null when it can. */
+export function azureFileLimitProblem(byteLength: number, limits: AzureOcrLimits): string | null {
+  if (byteLength <= limits.maxBytes) return null;
+  const mb = (bytes: number) => Math.round((bytes / (1024 * 1024)) * 10) / 10;
+  return limits.tier === "F0"
+    ? `This file is ${mb(byteLength)} MB. The Azure Free (F0) tier accepts files up to ${mb(limits.maxBytes)} MB. Use local OCR for this document.`
+    : `This file is ${mb(byteLength)} MB. Azure extraction accepts files up to ${mb(limits.maxBytes)} MB. Use local OCR for this document.`;
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JOB_TTL_MS = 45 * 60 * 1000;
 
 export type OcrConfig =
   | { configured: false; missing: string[] }
-  | { configured: true; endpoint: string; apiKey: string; signingKey: string };
+  | {
+      configured: true;
+      endpoint: string;
+      apiKey: string;
+      signingKey: string;
+      /** Tier limits; the standard limits when not given. */
+      limits?: AzureOcrLimits;
+    };
 
 function providerEndpoint(input: string): string | null {
   try {
@@ -71,13 +128,14 @@ export function readOcrConfig(env: Record<string, string | undefined> = process.
         endpoint: endpoint!,
         apiKey,
         signingKey,
+        limits: readAzureOcrTier(env["AZURE_DOCUMENT_INTELLIGENCE_TIER"]).limits,
       };
 }
 
 type ReadyConfig = Extract<OcrConfig, { configured: true }>;
 
 function analyzeUrl(config: ReadyConfig, kind: AzureOcrModelKind): string {
-  return `${config.endpoint}/documentintelligence/documentModels/${AZURE_OCR_MODELS[kind]}:analyze?api-version=${VERSION}&pages=${AZURE_OCR_PAGE_RANGE}`;
+  return `${config.endpoint}/documentintelligence/documentModels/${AZURE_OCR_MODELS[kind]}:analyze?api-version=${VERSION}&pages=${azureOcrPageRange(config.limits)}`;
 }
 function resultUrl(config: ReadyConfig, kind: AzureOcrModelKind, resultId: string): string {
   if (!UUID.test(resultId)) throw new Error("Invalid extraction identifier.");
@@ -120,6 +178,12 @@ export async function submitAzureOcr(
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ resultId: string; retryAfterSeconds?: number }> {
   if (!isAzureOcrModelKind(kind)) throw new Error("Unsupported Azure model.");
+  // Tier limits are checked before any bytes leave the server.
+  const tooLarge = azureFileLimitProblem(
+    fileBytes.byteLength,
+    config.limits ?? AZURE_OCR_STANDARD_LIMITS,
+  );
+  if (tooLarge) throw new Error(tooLarge);
   let response: Response;
   try {
     response = await fetchImpl(analyzeUrl(config, kind), {

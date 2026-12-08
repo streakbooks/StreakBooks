@@ -19,6 +19,8 @@ export type LocalCaptureResult = {
   confidence: Record<string, number>;
   ruleResult: RuleResult;
   warnings: string[];
+  /** Identifiers of the local engines that produced text (provenance only, never content). */
+  engines: string[];
 };
 
 export async function runLocalDocumentCapture(input: {
@@ -54,6 +56,7 @@ export async function runLocalDocumentCapture(input: {
     suggestions,
     confidence,
     ruleResult,
+    engines: [...new Set(ocr.map((result) => result.engine))],
     warnings: [
       ...new Set(ocr.flatMap((result) => result.warnings ?? [])),
       ...extraction.exceptions.map((item) => item.message),

@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  AZURE_OCR_F0_LIMITS,
+  AZURE_OCR_STANDARD_LIMITS,
   azureFailureMessage,
+  azureFileLimitProblem,
   checkAzureInvoiceOcr,
   checkAzureOcr,
+  readAzureOcrTier,
   readOcrConfig,
   signOcrJob,
   submitAzureInvoiceOcr,
@@ -37,7 +41,10 @@ describe("Files OCR secure provider", () => {
         AZURE_DOCUMENT_INTELLIGENCE_KEY: cfg.apiKey,
         DOCUMENT_OCR_JOB_SIGNING_KEY: cfg.signingKey,
       }),
-    ).toEqual(cfgEndpoint("https://x.cognitiveservices.azure.com"));
+    ).toEqual({
+      ...cfgEndpoint("https://x.cognitiveservices.azure.com"),
+      limits: AZURE_OCR_STANDARD_LIMITS,
+    });
   });
 
   it("submits base64Source and returns only a validated result UUID", async () => {
@@ -415,3 +422,60 @@ describe("Azure models, transient errors and normalisation", () => {
 function cfgEndpoint(endpoint: string) {
   return { ...cfg, endpoint };
 }
+
+describe("Azure tier limits (AZURE_DOCUMENT_INTELLIGENCE_TIER)", () => {
+  const env = {
+    AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT: cfg.endpoint,
+    AZURE_DOCUMENT_INTELLIGENCE_KEY: cfg.apiKey,
+    DOCUMENT_OCR_JOB_SIGNING_KEY: cfg.signingKey,
+  };
+  const accepted = () =>
+    new Response(null, {
+      status: 202,
+      headers: {
+        "operation-location": `${cfg.endpoint}/documentintelligence/documentModels/prebuilt-invoice/analyzeResults/${resultId}?api-version=2024-11-30`,
+      },
+    });
+
+  it("uses the standard limits unless the Free tier is configured", () => {
+    expect(readAzureOcrTier(undefined).limits).toEqual(AZURE_OCR_STANDARD_LIMITS);
+    expect(readAzureOcrTier("S0").limits).toEqual(AZURE_OCR_STANDARD_LIMITS);
+    expect(readAzureOcrTier(" f0 ").limits).toEqual(AZURE_OCR_F0_LIMITS);
+    expect(AZURE_OCR_F0_LIMITS).toMatchObject({ maxPages: 2, maxBytes: 4 * 1024 * 1024 });
+    expect(AZURE_OCR_STANDARD_LIMITS).toMatchObject({ maxPages: 3, maxBytes: 8 * 1024 * 1024 });
+    expect(readAzureOcrTier("free").error).toMatch(/must be F0, S0 or empty/);
+    const ready = readOcrConfig({ ...env, AZURE_DOCUMENT_INTELLIGENCE_TIER: "F0" });
+    expect(ready.configured && ready.limits).toEqual(AZURE_OCR_F0_LIMITS);
+  });
+
+  it("requests only the tier's pages from Azure", async () => {
+    const free = vi.fn(async () => accepted());
+    await submitAzureOcr(
+      { ...cfg, limits: AZURE_OCR_F0_LIMITS },
+      new Uint8Array([1]),
+      "invoice",
+      free as unknown as typeof fetch,
+    );
+    expect(String((free.mock.calls[0] as unknown[])[0])).toContain("&pages=1-2");
+    const standard = vi.fn(async () => accepted());
+    await submitAzureOcr(cfg, new Uint8Array([1]), "invoice", standard as unknown as typeof fetch);
+    expect(String((standard.mock.calls[0] as unknown[])[0])).toContain("&pages=1-3");
+  });
+
+  it("refuses files over the Free tier size before contacting Azure, but not on other tiers", async () => {
+    const mock = vi.fn(async () => accepted());
+    const fiveMb = new Uint8Array(5 * 1024 * 1024);
+    await expect(
+      submitAzureOcr(
+        { ...cfg, limits: AZURE_OCR_F0_LIMITS },
+        fiveMb,
+        "invoice",
+        mock as unknown as typeof fetch,
+      ),
+    ).rejects.toThrow("The Azure Free (F0) tier accepts files up to 4 MB");
+    expect(mock).not.toHaveBeenCalled();
+    await submitAzureOcr(cfg, fiveMb, "invoice", mock as unknown as typeof fetch);
+    expect(mock).toHaveBeenCalledTimes(1);
+    expect(azureFileLimitProblem(4 * 1024 * 1024, AZURE_OCR_F0_LIMITS)).toBeNull();
+  });
+});

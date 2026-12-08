@@ -8,8 +8,17 @@
  *   existing on the server are never enough to select it.
  * - Reading configuration never calls Azure.
  */
-import { readOcrConfig, type OcrConfig } from "@/lib/documents/ocr-provider.server";
+import {
+  readAzureOcrTier,
+  readOcrConfig,
+  type AzureOcrLimits,
+  type OcrConfig,
+} from "@/lib/documents/ocr-provider.server";
 export {
+  AZURE_OCR_F0_LIMITS,
+  AZURE_OCR_STANDARD_LIMITS,
+  type AzureOcrLimits,
+  type AzureOcrTier,
   AZURE_OCR_MODEL_KINDS,
   AZURE_OCR_MODELS,
   isAzureOcrModelKind,
@@ -31,6 +40,8 @@ export type OcrProviderSettings = {
     ready: boolean;
     /** Names (never values) of missing or invalid Azure settings. */
     missing: string[];
+    /** Page and file-size limits of the configured Azure tier (AZURE_DOCUMENT_INTELLIGENCE_TIER). */
+    limits: AzureOcrLimits;
   };
 };
 
@@ -60,6 +71,8 @@ export function readOcrProviderSettings(
     "DOCUMENT_OCR_AZURE_ENABLED",
     configErrors,
   );
+  const tier = readAzureOcrTier(env["AZURE_DOCUMENT_INTELLIGENCE_TIER"]);
+  if (tier.error) configErrors.push(tier.error);
   const enabled = configErrors.length === 0 && (azureFlag || defaultProvider === "azure");
   if (configErrors.length) defaultProvider = "paddle";
   const credentials = readOcrConfig(env);
@@ -70,6 +83,7 @@ export function readOcrProviderSettings(
       enabled,
       ready: enabled && credentials.configured,
       missing: credentials.configured ? [] : credentials.missing,
+      limits: tier.limits,
     },
     credentials,
   };

@@ -4,7 +4,7 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import { PdfCanvasPreview } from "@/components/documents/PdfCanvasPreview";
 import "../../src/styles.css";
 
-function Fixture() {
+export function Fixture() {
   const [url, setUrl] = useState<string | null>(null);
   const [downloads, setDownloads] = useState(0);
   const [submissions, setSubmissions] = useState(0);
@@ -25,7 +25,9 @@ function Fixture() {
       }
       const bytes = await document.save();
       if (cancelled) return;
-      objectUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/pdf" }));
+      objectUrl = URL.createObjectURL(
+        new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
+      );
       setUrl(objectUrl);
     };
     void prepare();
@@ -36,8 +38,21 @@ function Fixture() {
   }, []);
   return (
     <main className="p-4">
-      <form onSubmit={(event) => { event.preventDefault(); setSubmissions((value) => value + 1); }}>
-        {url ? <PdfCanvasPreview url={url} renderKey="fixture" title="Five page fixture" className="h-[640px] w-full" onDownload={() => setDownloads((value) => value + 1)} /> : null}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          setSubmissions((value) => value + 1);
+        }}
+      >
+        {url ? (
+          <PdfCanvasPreview
+            url={url}
+            renderKey="fixture"
+            title="Five page fixture"
+            className="h-[640px] w-full"
+            onDownload={() => setDownloads((value) => value + 1)}
+          />
+        ) : null}
         <p>Downloads: {downloads}</p>
         <p>Form submissions: {submissions}</p>
       </form>

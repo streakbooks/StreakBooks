@@ -82,3 +82,17 @@ describe("editing a shortcut", () => {
     expect(() => validatePreferences({ "global.search": new Array(1) })).toThrow();
   });
 });
+
+describe("document viewer shortcuts", () => {
+  it("supports configurable document commands without reserving browser keys", () => {
+    expect(effectiveBindings({}, "pdf.find")).toEqual([]);
+    const preferences = validatePreferences({ "pdf.find": ["Alt+Shift+F"] });
+    expect(importShortcuts(exportShortcuts(preferences))).toEqual(preferences);
+    expect(resetCategory(preferences, "Documents")).toEqual({});
+  });
+
+  it("rejects collisions with application commands and reserved shortcuts", () => {
+    expect(() => validatePreferences({ "pdf.find": ["Ctrl+K"] })).toThrow(/assigned/);
+    expect(() => validatePreferences({ "pdf.print": ["Ctrl+P"] })).toThrow(/reserved/);
+  });
+});

@@ -4,6 +4,7 @@ import { assertUuid } from "@/lib/company-validation";
 import { assertEntityAccess } from "@/lib/documents/attachments.functions";
 import { COMPANY_DOCUMENTS_BUCKET } from "@/lib/documents/attachments";
 import { isOcrDocument, OCR_MAX_FILE_BYTES } from "@/lib/documents/ocr-model";
+import { countPdfPages } from "@/lib/documents/pdf-page-count.server";
 import {
   AZURE_OCR_MODEL_KINDS,
   azureStartBlocker,
@@ -15,7 +16,6 @@ import {
   isAzureOcrEngine,
   localOcrEngineRecord,
   type OcrProvenance,
-  type OcrRunProvider,
 } from "@/lib/documents/ocr-provenance";
 import {
   AZURE_OCR_MODELS,
@@ -61,27 +61,56 @@ async function audit(
 type RpcResult = { error: { code?: string; message?: string } | null };
 
 /**
- * Records which provider and engine processed a document (document_ocr_runs, through the checked
- * RPC that requires MANAGE on the company document). Returns false, never throws, when the
- * migration is not applied yet or recording fails: provenance must not block OCR results.
+ * Records a local (in-browser) OCR run through the checked user RPC, which requires MANAGE on the
+ * company document and can only ever record provider "local". Returns false, never throws, when
+ * the migration is not applied yet or recording fails: provenance must not block OCR results.
  */
-async function recordOcrRun(
+async function recordLocalOcrRun(
   supabase: unknown,
   companyId: string,
   attachmentId: string,
-  provider: OcrRunProvider,
   engine: string,
 ): Promise<boolean> {
   try {
-    const result = (await (supabase as Rpc).rpc("record_document_ocr_run", {
+    const result = (await (supabase as Rpc).rpc("record_local_document_ocr_run", {
       _company_id: companyId,
       _attachment_id: attachmentId,
-      _provider: provider,
       _engine: engine,
     })) as RpcResult | undefined;
     return !result?.error;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Records a completed Azure run. Only the server can do this (service role RPC), after verifying
+ * the signed job token, the user's MANAGE permission and Azure's completed result, so users
+ * cannot fabricate an Azure completion. Idempotent per Azure result id.
+ */
+async function recordAzureOcrRun(
+  companyId: string,
+  attachmentId: string,
+  model: AzureOcrModelKind,
+  resultId: string,
+  userId: string,
+): Promise<"recorded" | "duplicate" | "failed"> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = (await (supabaseAdmin as unknown as Rpc).rpc(
+      "record_azure_document_ocr_run",
+      {
+        _company_id: companyId,
+        _attachment_id: attachmentId,
+        _engine: AZURE_OCR_MODELS[model],
+        _source_ref: resultId,
+        _actor_user_id: userId,
+      },
+    )) as RpcResult & { data?: unknown };
+    if (error) return "failed";
+    return data ? "recorded" : "duplicate";
+  } catch {
+    return "failed";
   }
 }
 
@@ -232,6 +261,14 @@ export const startDocumentOcr = createServerFn({ method: "POST" })
     const bytes = new Uint8Array(await blob.arrayBuffer());
     if (bytes.byteLength !== attachment.size_bytes || bytes.byteLength > OCR_MAX_FILE_BYTES)
       throw new Error("Document changed or exceeded the OCR size limit.");
+    if (limits.tier === "F0") {
+      // The Free tier reads only the first pages; longer PDFs are refused rather than half-read.
+      const pages = countPdfPages(bytes);
+      if (pages !== null && pages > limits.maxPages)
+        throw new Error(
+          `This PDF has ${pages} pages. The Azure Free (F0) tier reads only the first ${limits.maxPages} pages, so it was not sent to Azure. Use local OCR for this document.`,
+        );
+    }
     const submitted = await submitAzureOcr(config, bytes, data.model);
     const jobToken = signOcrJob(config, {
       companyId: data.companyId,
@@ -275,19 +312,22 @@ export const checkDocumentOcr = createServerFn({ method: "POST" })
     await eligibleDocument(context.supabase, data.companyId, data.attachmentId);
     const model = claims.model ?? "invoice";
     const result = await checkAzureOcr(config, claims.resultId, model);
-    if (result.status !== "pending")
+    // A repeated check of an already recorded Azure job is not audited or recorded again.
+    const recorded =
+      result.status === "completed"
+        ? await recordAzureOcrRun(
+            data.companyId,
+            data.attachmentId,
+            model,
+            claims.resultId,
+            context.userId,
+          )
+        : null;
+    if (result.status !== "pending" && recorded !== "duplicate")
       await audit(context.supabase, data.companyId, `document.ocr.${result.status}`, {
         attachment_id: data.attachmentId,
         model: AZURE_OCR_MODELS[model],
       });
-    if (result.status === "completed")
-      await recordOcrRun(
-        context.supabase,
-        data.companyId,
-        data.attachmentId,
-        "azure",
-        AZURE_OCR_MODELS[model],
-      );
     return result;
   });
 
@@ -306,11 +346,10 @@ export const recordLocalDocumentOcr = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     // Same right and document checks as the review form and Azure extraction.
     await eligibleDocument(context.supabase, data.companyId, data.attachmentId);
-    const recorded = await recordOcrRun(
+    const recorded = await recordLocalOcrRun(
       context.supabase,
       data.companyId,
       data.attachmentId,
-      "local",
       data.engine,
     );
     await audit(context.supabase, data.companyId, "document.ocr.local.completed", {

@@ -520,6 +520,10 @@ export function DocumentOcrPanel({
       }
       if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
       previewUrl.current = preview?.previewUrl ?? null;
+      // The job is finished: no further checks of the same Azure result, and a new extraction
+      // needs fresh consent.
+      setJobToken(null);
+      setConfirmed(false);
       setResult({
         status: "completed",
         source: "azure",
@@ -666,9 +670,9 @@ export function DocumentOcrPanel({
             </p>
             {available.data.azure.tier === "F0" ? (
               <p className="text-xs text-muted-foreground">
-                Azure Free (F0) tier: only the first {available.data.azure.pageLimit} pages are read
-                and files over {available.data.azure.fileLimitMB} MB are refused. Use local OCR for
-                larger or longer documents.
+                Azure Free (F0) tier: PDFs over {available.data.azure.pageLimit} pages and files
+                over {available.data.azure.fileLimitMB} MB are refused before anything is sent. Use
+                local OCR for larger or longer documents.
               </p>
             ) : null}
             <label className="block text-xs font-medium">

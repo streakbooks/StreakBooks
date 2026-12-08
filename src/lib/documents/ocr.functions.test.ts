@@ -21,8 +21,14 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/documents/attachments.functions", () => ({ assertEntityAccess: vi.fn() }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    rpc: vi.fn(async () => ({ data: "99999999-9999-4999-8999-999999999999", error: null })),
+  },
+}));
 
 import { assertEntityAccess as assertEntityAccessImport } from "@/lib/documents/attachments.functions";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { signOcrJob } from "./ocr-provider.server";
 import {
   checkDocumentOcr,
@@ -33,6 +39,7 @@ import {
 } from "./ocr.functions";
 
 const assertEntityAccess = assertEntityAccessImport as unknown as ReturnType<typeof vi.fn>;
+const adminRpc = supabaseAdmin.rpc as unknown as ReturnType<typeof vi.fn>;
 const companyId = "11111111-1111-4111-8111-111111111111";
 const otherCompanyId = "22222222-2222-4222-8222-222222222222";
 const attachmentId = "33333333-3333-4333-8333-333333333333";
@@ -55,6 +62,7 @@ function supabaseFor(rows: {
   attachment?: Row;
   review?: Row;
   bytes?: number;
+  content?: Uint8Array;
   run?: Row;
   runError?: { code: string; message: string };
 }) {
@@ -86,7 +94,10 @@ function supabaseFor(rows: {
     return query;
   };
   const size = rows.bytes ?? 3;
-  const download = vi.fn(async () => ({ data: new Blob([new Uint8Array(size)]), error: null }));
+  const download = vi.fn(async () => ({
+    data: new Blob([(rows.content ?? new Uint8Array(size)) as BlobPart]),
+    error: null,
+  }));
   const storage = { from: () => ({ download }) };
   return { supabase: { from, storage, rpc }, rpc, tables, filters, download };
 }
@@ -110,6 +121,7 @@ describe("OCR server functions", () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     assertEntityAccess.mockReset();
+    adminRpc.mockClear();
     fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
       throw new Error("Unexpected network call");
     });
@@ -454,14 +466,32 @@ describe("OCR server functions", () => {
       context: { supabase, userId },
     } as never);
     expect(result.status).toBe("completed");
-    expect(rpc).toHaveBeenCalledWith("record_document_ocr_run", {
+    // Only the server (service role) records Azure runs, keyed by the Azure result id.
+    expect(adminRpc).toHaveBeenCalledWith("record_azure_document_ocr_run", {
       _company_id: companyId,
       _attachment_id: attachmentId,
-      _provider: "azure",
       _engine: "prebuilt-invoice",
+      _source_ref: resultId,
+      _actor_user_id: userId,
     });
-    for (const [, args] of rpc.mock.calls as unknown as Array<[string, unknown]>)
+    expect(rpc).not.toHaveBeenCalledWith("record_local_document_ocr_run", expect.anything());
+    expect(rpc).toHaveBeenCalledWith(
+      "record_app_audit_event",
+      expect.objectContaining({ _action: "document.ocr.completed" }),
+    );
+    for (const [, args] of [...rpc.mock.calls, ...adminRpc.mock.calls] as unknown as Array<
+      [string, unknown]
+    >)
       expect(JSON.stringify(args)).not.toContain("PRIVATE RAW DOCUMENT TEXT");
+
+    // Checking the same finished job again records and audits nothing new.
+    adminRpc.mockResolvedValueOnce({ data: null, error: null });
+    rpc.mockClear();
+    await checkDocumentOcr({
+      data: { companyId, attachmentId, jobToken },
+      context: { supabase, userId },
+    } as never);
+    expect(rpc).not.toHaveBeenCalledWith("record_app_audit_event", expect.anything());
   });
 
   it("records a local OCR run with provider and engines only, without Azure settings or calls", async () => {
@@ -477,12 +507,12 @@ describe("OCR server functions", () => {
     } as never);
     expect(result).toEqual({ recorded: true });
     expect(assertEntityAccess).toHaveBeenCalledWith(supabase, companyId, "company", "manage");
-    expect(rpc).toHaveBeenCalledWith("record_document_ocr_run", {
+    expect(rpc).toHaveBeenCalledWith("record_local_document_ocr_run", {
       _company_id: companyId,
       _attachment_id: attachmentId,
-      _provider: "local",
       _engine: "streakbooks-local-paddleocr-ppocrv5+streakbooks-local-tesseract-eng",
     });
+    expect(adminRpc).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledWith("record_app_audit_event", {
       _company_id: companyId,
       _action: "document.ocr.local.completed",
@@ -568,5 +598,28 @@ describe("OCR server functions", () => {
       } as never),
     ).resolves.toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses PDFs longer than the Free tier page limit before sending them to Azure", async () => {
+    useEnv({ ...azureEnv, AZURE_DOCUMENT_INTELLIGENCE_TIER: "F0" });
+    const threePages = new TextEncoder().encode(
+      "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n" +
+        "2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >> endobj\n%%EOF",
+    );
+    const { supabase, rpc } = supabaseFor({
+      attachment: { ...attachment, size_bytes: threePages.byteLength },
+      review,
+      content: threePages,
+    });
+    await expect(
+      startDocumentOcr({
+        data: { companyId, attachmentId, consent: true, model: "invoice" },
+        context: { supabase, userId },
+      } as never),
+    ).rejects.toThrow(
+      "This PDF has 3 pages. The Azure Free (F0) tier reads only the first 2 pages",
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

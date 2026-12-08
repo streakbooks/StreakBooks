@@ -111,19 +111,24 @@ reported as a configuration problem. Provider responses are capped at 4 MB.
 
 `AZURE_DOCUMENT_INTELLIGENCE_TIER` is optional. Leave it empty (or `S0`) for paid tiers: Azure reads
 the first 3 pages of files up to 8 MB (StreakBooks' own limits). Set `F0` for the Free tier: Azure
-reads only the first 2 pages and files over 4 MB are refused before anything is sent. The panel shows
+refuses PDFs over 2 pages (page count read on the server; if it cannot be determined, only pages 1-2
+are requested) and files over 4 MB before anything is sent. The panel shows
 the active limits. Any other value is reported as a configuration error and leaves Azure off; local
 OCR is never affected by this setting.
 
 ### Which provider processed a document
 
 Every completed run is recorded in `document_ocr_runs` (provider `local` or `azure` and the engine or
-model identifiers only, never extracted text), written only through the checked
-`record_document_ocr_run` RPC, which requires MANAGE on the company document. Anyone who can view the
-document sees "OCR processed by: …" in the review screen. Local runs are also audit-logged as
-`document.ocr.local.completed` with the provider and engines only. Local OCR runs entirely in the
-browser; `src/lib/documents/idp/local-ocr-boundary.test.ts` fails if the local OCR modules ever import
-the Azure provider, server-only modules, server functions or Node built-ins.
+model identifiers only, never extracted text). Local runs are recorded through the checked
+`record_local_document_ocr_run` RPC (MANAGE on the company document; it can only record `local`).
+Azure runs are recorded only by the server through `record_azure_document_ocr_run` (service role),
+after the signed job token, MANAGE permission and Azure's completed result were verified, keyed by
+the Azure result id so a repeated check never records or audits the same job twice. Users therefore
+cannot fabricate an Azure completion. Anyone who can view the document sees "OCR processed by: …" in
+the review screen. Local runs are also audit-logged as `document.ocr.local.completed` with the
+provider and engines only. Local OCR runs entirely in the browser;
+`src/lib/documents/idp/local-ocr-boundary.test.ts` fails if the local OCR modules ever import the Azure
+provider, server-only modules, server functions or Node built-ins.
 
 ### Activating Azure later
 

@@ -66,12 +66,17 @@ export function PdfCanvasPreview({
   renderKey,
   title,
   className,
+  onDownload,
+  downloadPending = false,
 }: {
   url: string;
   /** Stable attachment identity, rather than the periodically refreshed signed/blob URL. */
   renderKey: string;
   title: string;
   className?: string;
+  /** Calls the host's authorized download endpoint, never the preview URL. */
+  onDownload?: () => void;
+  downloadPending?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -95,6 +100,10 @@ export function PdfCanvasPreview({
   const [thumbnails, setThumbnails] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [notice, setNotice] = useState("");
+  const passwordCallback = useRef<((password: string) => void) | null>(null);
+  const [passwordRequired, setPasswordRequired] = useState(false);
+  const [password, setPassword] = useState("");
+  const [wrongPassword, setWrongPassword] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -105,6 +114,10 @@ export function PdfCanvasPreview({
     let destroy: (() => Promise<void>) | undefined;
     let cleanupViewer: (() => void) | undefined;
     setStatus("loading");
+    passwordCallback.current = null;
+    setPasswordRequired(false);
+    setPassword("");
+    setWrongPassword(false);
     setPdf(null);
     setPage(1);
     setPageInput("1");
@@ -134,6 +147,13 @@ export function PdfCanvasPreview({
         enableXfa: false,
       });
       destroy = () => task.destroy();
+      task.onPassword = (updatePassword, reason) => {
+        if (cancelled) return;
+        passwordCallback.current = updatePassword;
+        setPassword("");
+        setWrongPassword(reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD);
+        setPasswordRequired(true);
+      };
       const document = await task.promise;
       if (cancelled) return;
       const eventBus = new components.EventBus();
@@ -146,6 +166,7 @@ export function PdfCanvasPreview({
         eventBus,
         linkService,
         findController,
+        enablePermissions: true,
         annotationMode: pdfjs.AnnotationMode.DISABLE,
         annotationEditorMode: pdfjs.AnnotationEditorType.DISABLE,
         // Pass the lifecycle signal to viewer versions that support it.
@@ -211,6 +232,7 @@ export function PdfCanvasPreview({
     });
     return () => {
       cancelled = true;
+      passwordCallback.current = null;
       viewerRef.current = null;
       busRef.current = null;
       try {
@@ -229,6 +251,14 @@ export function PdfCanvasPreview({
     return () => window.document.removeEventListener("fullscreenchange", update);
   }, []);
 
+  const submitPassword = () => {
+    const submit = passwordCallback.current;
+    if (!submit || !password) return;
+    passwordCallback.current = null;
+    setPasswordRequired(false);
+    setPassword("");
+    submit(password);
+  };
   const ready = status === "ready" && pdf !== null;
   const total = pdf?.numPages ?? 0;
   const goTo = (number: number) => {
@@ -331,15 +361,22 @@ export function PdfCanvasPreview({
           <Button type="button" size="sm" variant="ghost" disabled={!ready} aria-label="Rotate counterclockwise" onClick={() => rotate(-90)}>↶</Button>
           <Button type="button" size="sm" variant="ghost" disabled={!ready} aria-label="Rotate clockwise" onClick={() => rotate(90)}>↷</Button>
           <Button type="button" size="sm" variant="ghost" disabled={!ready} onClick={() => void toggleFullscreen()}>{fullscreen ? "Exit fullscreen" : "Fullscreen"}</Button>
+          {onDownload ? <Button type="button" size="sm" variant="ghost" disabled={downloadPending} onClick={onDownload}>Download</Button> : null}
         </div>
         <div className="flex flex-wrap items-center gap-1 border-b p-1" role="search" aria-label="Find text in PDF">
-          <input ref={searchRef} aria-label="Find text in PDF" placeholder="Find in PDF…" className="h-8 min-w-24 flex-1 rounded border bg-background px-2 text-xs" disabled={!ready} value={query} onChange={(event) => find(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); find(query, true, event.shiftKey); } }} />
+          <input ref={searchRef} aria-label="Find text in PDF" placeholder="Find in PDF…" className="h-8 min-w-24 flex-1 rounded border bg-background px-2 text-xs" disabled={!ready} value={query} onChange={(event) => find(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); find(query, true, event.shiftKey); } }} />
           <Button type="button" size="sm" variant="ghost" disabled={!ready || !query} aria-label="Previous match" onClick={() => find(query, true, true)}>↑</Button>
           <Button type="button" size="sm" variant="ghost" disabled={!ready || !query} aria-label="Next match" onClick={() => find(query, true)}>↓</Button>
           <span role="status" className="text-xs">{query ? (notFound ? "No matches" : matches.total ? `${matches.current} / ${matches.total}` : "Searching…") : ""}</span>
         </div>
         {notice ? <p role="status" className="px-2 text-xs">{notice}</p> : null}
-        {status === "loading" ? <p role="status" className="p-2 text-sm">Rendering preview…</p> : null}
+        {passwordRequired ? (
+          <div className="space-y-2 border-b p-3">
+            <p role="status" className="text-sm">{wrongPassword ? "Incorrect PDF password. Try again." : "This PDF is password protected."}</p>
+            <input type="password" autoComplete="off" aria-label="PDF password" className="h-8 rounded border bg-background px-2 text-sm" value={password} onChange={(event) => setPassword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); submitPassword(); } }} />
+            <Button type="button" size="sm" disabled={!password} onClick={submitPassword}>Unlock</Button>
+          </div>
+        ) : status === "loading" ? <p role="status" className="p-2 text-sm">Rendering preview…</p> : null}
         {status === "error" ? (
           <div role="alert" className="p-2 text-sm">
             Preview is not available. Retry or use the host's download action.

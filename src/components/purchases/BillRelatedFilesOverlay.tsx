@@ -7,9 +7,12 @@ import { FileText, Loader2, Paperclip, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   deleteBillAttachment,
-  downloadBillAttachment,
   uploadBillAttachment,
 } from "@/lib/purchases/purchases.functions";
+import { getAttachmentDownload } from "@/lib/documents/attachments.functions";
+import { downloadBase64 } from "@/lib/documents/upload-client";
+import { openSignedDownload } from "@/lib/documents/ui";
+import { PrivateAttachmentPreview } from "@/components/documents/PrivateAttachmentPreview";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -73,66 +76,32 @@ export function BillRelatedFilesOverlay({
   focusAttachmentId = null,
 }: Props) {
   const qc = useQueryClient();
-  const doDownload = useServerFn(downloadBillAttachment);
+  const doDownload = useServerFn(getAttachmentDownload);
   const doUpload = useServerFn(uploadBillAttachment);
   const doDelete = useServerFn(deleteBillAttachment);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewName, setPreviewName] = useState<string>("");
-  const [previewKind, setPreviewKind] = useState<"pdf" | "image" | "other">("other");
-  const [loadingPreview, setLoadingPreview] = useState(false);
+  const scope = `${companyId}:${billId}`;
+  const [selection, setSelection] = useState<{ scope: string; id: string } | null>(null);
+  const selected =
+    (selection?.scope === scope && attachments.find((attachment) => attachment.id === selection.id)) ||
+    attachments.find((attachment) => attachment.id === focusAttachmentId) ||
+    attachments.find(isPdf) ||
+    attachments[0];
+  const selectedId = selected?.id;
 
   useEffect(() => {
-    if (!open) {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(null);
-      setSelectedId(null);
-      return;
-    }
-    const preferred =
-      (focusAttachmentId && attachments.find((a) => a.id === focusAttachmentId)) ||
-      attachments.find(isPdf) ||
-      attachments[0] ||
-      null;
-    if (preferred) void loadPreview(preferred);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- open/attachments drive initial selection
-  }, [open, focusAttachmentId]);
+    if (!open) setSelection(null);
+  }, [open]);
 
-  useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-    };
-  }, [previewUrl]);
-
-  const loadPreview = async (att: BillAttachmentRow) => {
-    setSelectedId(att.id);
-    setLoadingPreview(true);
-    setPreviewName(att.file_name);
-    try {
-      const file = await doDownload({ data: { companyId, attachmentId: att.id } });
-      const bin = atob(file.contentBase64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const type = file.contentType || att.content_type || "application/octet-stream";
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      const url = URL.createObjectURL(new Blob([bytes], { type }));
-      setPreviewUrl(url);
-      if (type.includes("pdf") || att.file_name.toLowerCase().endsWith(".pdf")) {
-        setPreviewKind("pdf");
-      } else if (type.startsWith("image/")) {
-        setPreviewKind("image");
-      } else {
-        setPreviewKind("other");
-      }
-    } catch (e) {
-      toast.error(friendlyAuthError(e));
-      setPreviewUrl(null);
-    } finally {
-      setLoadingPreview(false);
-    }
-  };
+  const download = useMutation({
+    mutationFn: (attachmentId: string) => doDownload({ data: { companyId, attachmentId } }),
+    onSuccess: (result) => {
+      if (result.kind === "url") openSignedDownload(result.url, result.fileName);
+      else downloadBase64(result.fileName, result.contentType, result.contentBase64);
+    },
+    onError: (error) => toast.error(friendlyAuthError(error)),
+  });
 
   const uploadM = useMutation({
     mutationFn: async (file: File) => {
@@ -162,9 +131,7 @@ export function BillRelatedFilesOverlay({
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["bill", companyId, billId] });
       toast.success("Attachment removed");
-      setSelectedId(null);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(null);
+      setSelection(null);
     },
     onError: (e) => toast.error(friendlyAuthError(e)),
   });
@@ -194,7 +161,7 @@ export function BillRelatedFilesOverlay({
                   <li key={a.id}>
                     <button
                       type="button"
-                      onClick={() => void loadPreview(a)}
+                      onClick={() => setSelection({ scope, id: a.id })}
                       className={cn(
                         "flex w-full items-start gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors",
                         selectedId === a.id
@@ -274,13 +241,17 @@ export function BillRelatedFilesOverlay({
 
           <div className="relative flex min-h-[320px] flex-col bg-muted/30">
             <div className="flex items-center justify-between gap-2 border-b border-border bg-background px-3 py-2">
-              <p className="truncate text-sm font-medium">{previewName || "Select a file"}</p>
+              <p className="truncate text-sm font-medium">{selected?.file_name || "Select a file"}</p>
               <div className="flex items-center gap-1">
-                {previewUrl ? (
-                  <Button size="sm" variant="outline" asChild>
-                    <a href={previewUrl} download={previewName} target="_blank" rel="noreferrer">
-                      Download
-                    </a>
+                {selected ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={download.isPending}
+                    onClick={() => download.mutate(selected.id)}
+                  >
+                    Download
                   </Button>
                 ) : null}
                 <Button
@@ -296,40 +267,19 @@ export function BillRelatedFilesOverlay({
               </div>
             </div>
             <div className="relative min-h-0 flex-1 overflow-hidden">
-              {loadingPreview ? (
-                <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="size-5 animate-spin" />
-                  Loading preview…
-                </div>
-              ) : !previewUrl ? (
-                <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
+              {open && selected ? (
+                <PrivateAttachmentPreview
+                  key={`${scope}:${selected.id}`}
+                  companyId={companyId}
+                  attachmentId={selected.id}
+                  fileName={selected.file_name}
+                  onDownload={() => download.mutate(selected.id)}
+                  downloadPending={download.isPending}
+                />
+              ) : (
+                <div className="flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
                   <FileText className="size-10 opacity-40" />
                   <p>Choose a file to preview, or upload a PDF.</p>
-                </div>
-              ) : previewKind === "pdf" ? (
-                <iframe
-                  title={previewName}
-                  src={previewUrl}
-                  className="h-[min(70vh,640px)] w-full border-0 bg-white"
-                />
-              ) : previewKind === "image" ? (
-                <div className="flex h-[min(70vh,640px)] items-center justify-center overflow-auto p-4">
-                  <img
-                    src={previewUrl}
-                    alt={previewName}
-                    className="max-h-full max-w-full object-contain"
-                  />
-                </div>
-              ) : (
-                <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-sm">
-                  <p className="text-muted-foreground">
-                    Inline preview is not available for this file type.
-                  </p>
-                  <Button size="sm" asChild>
-                    <a href={previewUrl} download={previewName}>
-                      Download file
-                    </a>
-                  </Button>
                 </div>
               )}
             </div>

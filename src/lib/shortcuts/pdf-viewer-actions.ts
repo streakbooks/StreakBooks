@@ -78,7 +78,11 @@ export function pdfShortcutTarget(id: (typeof PDF_VIEWER_SHORTCUTS)[number]["id"
   if (!root) return null;
   const action = id.slice(4);
   const target = root.querySelector<HTMLElement>(`[data-pdf-action="${action}"]`);
-  if (!target || target.matches(":disabled, [aria-disabled='true']") || !target.getClientRects().length) {
+  if (
+    !target ||
+    target.matches(":disabled, [aria-disabled='true']") ||
+    !target.getClientRects().length
+  ) {
     return null;
   }
   return target;

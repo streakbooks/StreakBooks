@@ -10,14 +10,23 @@ const TARGET_WIDTH = 1000;
  */
 export function PdfCanvasPreview({
   url,
+  renderKey,
   title,
   className,
 }: {
   url: string;
+  /**
+   * Identifies the document (for example the attachment id). Pages are re-rendered only when it
+   * changes: signed or blob URLs are recreated on every background refetch, which would otherwise
+   * make the preview flicker.
+   */
+  renderKey: string;
   title: string;
   className?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const urlRef = useRef(url);
+  urlRef.current = url;
   const [state, setState] = useState<
     { status: "loading" } | { status: "ready"; shown: number; total: number } | { status: "error" }
   >({ status: "loading" });
@@ -29,6 +38,7 @@ export function PdfCanvasPreview({
     let destroy: (() => Promise<void>) | undefined;
     setState({ status: "loading" });
     container.replaceChildren();
+    const source = urlRef.current;
 
     const render = async () => {
       const [pdfjs, worker] = await Promise.all([
@@ -36,7 +46,7 @@ export function PdfCanvasPreview({
         import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
       ]);
       pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-      const task = pdfjs.getDocument({ url, isEvalSupported: false, enableXfa: false });
+      const task = pdfjs.getDocument({ url: source, isEvalSupported: false, enableXfa: false });
       destroy = () => task.destroy();
       const pdf = await task.promise;
       const shown = Math.min(pdf.numPages, MAX_PREVIEW_PAGES);
@@ -63,7 +73,7 @@ export function PdfCanvasPreview({
       void destroy?.();
       container.replaceChildren();
     };
-  }, [url, title]);
+  }, [renderKey, title]);
 
   return (
     <div className={className} role="region" aria-label={title}>

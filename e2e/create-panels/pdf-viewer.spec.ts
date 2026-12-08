@@ -8,6 +8,8 @@ test("shared viewer reaches later pages and searches selectable PDF text without
   const input = viewer.getByRole("textbox", { name: "Page number" });
   await expect(input).toBeEnabled({ timeout: 20000 });
   await expect(viewer.getByText("/ 5", { exact: true })).toBeVisible();
+  const viewport = viewer.getByLabel("PDF pages");
+  await expect.poll(() => viewport.evaluate((element) => element.clientHeight)).toBeGreaterThan(0);
   await input.fill("5");
   await input.press("Enter");
   await expect(input).toHaveValue("5");
@@ -78,6 +80,9 @@ test("unsaved attachments preview locally and can reopen without submitting the 
   await page.goto("/pdf-viewer.html?draft");
   const viewer = page.getByRole("region", { name: "Unsaved invoice.pdf" });
   await expect(viewer.getByText("/ 5", { exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(viewer.locator('.page[data-page-number="1"] .textLayer')).toContainText(
+    "Invoice page 1",
+  );
   await page.getByRole("button", { name: "Hide draft" }).click();
   await expect(viewer).toHaveCount(0);
   await page.getByRole("button", { name: "Show draft" }).click();
@@ -94,6 +99,10 @@ test("large PDF navigation and thumbnail rendering remain bounded", async ({ pag
   await input.fill("100");
   await input.press("Enter");
   await expect(input).toHaveValue("100");
+  await expect(viewer.locator('.page[data-page-number="100"] .textLayer')).toContainText(
+    "Invoice page 100",
+    { timeout: 15000 },
+  );
   await viewer.getByRole("button", { name: "Pages", exact: true }).click();
   const thumbnails = viewer.getByRole("complementary", { name: "Page thumbnails" });
   await expect(thumbnails.getByRole("button", { name: "Go to page 100" })).toBeVisible();

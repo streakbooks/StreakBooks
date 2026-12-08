@@ -4,6 +4,7 @@ import type { RenderTask } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { Button } from "@/components/ui/button";
 import { formatExtractedValue } from "@/lib/documents/idp/display";
+import type { OcrSuggestions } from "@/lib/documents/ocr-model";
 import type { InvoiceExtraction, Region } from "@/lib/documents/idp/types";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -62,11 +63,15 @@ export function DocumentEvidenceMap({
   contentType,
   extraction,
   pageSizes,
+  suggestionForField,
+  onApplyField,
 }: {
   fileUrl: string;
   contentType: string | null;
   extraction: InvoiceExtraction;
   pageSizes?: Array<{ width: number; height: number }>;
+  suggestionForField?: (label: string) => OcrSuggestions | null;
+  onApplyField?: (suggestions: OcrSuggestions) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const items = useMemo(() => mapItems(extraction), [extraction]);
@@ -94,6 +99,7 @@ export function DocumentEvidenceMap({
     let renderTask: RenderTask | undefined;
     setLoading(true);
     setError(null);
+    setDimensions({ width: 0, height: 0 });
 
     const render = async () => {
       const context = canvas.getContext("2d", { alpha: false });
@@ -101,9 +107,11 @@ export function DocumentEvidenceMap({
       if (contentType === "application/pdf" || fileUrl.toLowerCase().includes(".pdf")) {
         loadingTask = pdfjs.getDocument({ url: fileUrl, isEvalSupported: false, enableXfa: false });
         const document = await loadingTask.promise;
+        if (cancelled) return;
         if (page > document.numPages)
           throw new Error("The requested evidence page is unavailable.");
         const pdfPage = await document.getPage(page);
+        if (cancelled) return;
         const scaleOne = pdfPage.getViewport({ scale: 1 });
         // Always render at a readable resolution. Evidence coordinates may be in another unit
         // (Azure reports PDF pages in inches); the overlay below maps them separately.
@@ -118,6 +126,7 @@ export function DocumentEvidenceMap({
         image.referrerPolicy = "no-referrer";
         image.src = fileUrl;
         await image.decode();
+        if (cancelled) return;
         const scale = Math.min(1, 2400 / Math.max(image.naturalWidth, image.naturalHeight));
         canvas.width = Math.max(1, Math.ceil(image.naturalWidth * scale));
         canvas.height = Math.max(1, Math.ceil(image.naturalHeight * scale));
@@ -217,8 +226,7 @@ export function DocumentEvidenceMap({
               {error}
             </p>
           ) : null}
-          {!error ? (
-            <div className="relative mx-auto w-fit max-w-full">
+          <div className={`relative mx-auto w-fit max-w-full ${error ? "hidden" : ""}`}>
               <canvas
                 ref={canvasRef}
                 className="block max-h-[38rem] max-w-full bg-white"
@@ -257,7 +265,6 @@ export function DocumentEvidenceMap({
                 </svg>
               ) : null}
             </div>
-          ) : null}
           {!loading && !error && pageItems.length === 0 ? (
             <p className="mt-2 text-xs text-muted-foreground">
               No positioned evidence is available for this page.
@@ -268,7 +275,9 @@ export function DocumentEvidenceMap({
           className="max-h-[42rem] space-y-2 overflow-auto"
           aria-label="Extracted fields and evidence"
         >
-          {items.map((item) => (
+          {items.map((item) => {
+            const suggestion = suggestionForField?.(item.label);
+            return (
             <div key={item.id} className="rounded-md border bg-background p-2 text-xs">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <strong>{item.label}</strong>
@@ -293,8 +302,14 @@ export function DocumentEvidenceMap({
                   </Button>
                 ))}
               </div>
+              {suggestion && onApplyField ? (
+                <Button size="sm" type="button" variant="outline" className="mt-2 h-7 px-2 text-[11px]" onClick={() => onApplyField(suggestion)}>
+                  Fill blank review field
+                </Button>
+              ) : null}
             </div>
-          ))}
+            );
+          })}
           {!items.length ? (
             <p className="text-xs text-muted-foreground">No fields include source evidence.</p>
           ) : null}

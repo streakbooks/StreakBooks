@@ -1,15 +1,33 @@
 /**
- * Azure Document Intelligence REST v4.0 invoice OCR.
+ * Azure Document Intelligence REST v4.0 (2024-11-30 GA): invoice, receipt and layout models.
  * Runs only in trusted server functions; the API key and raw document bytes
- * must never be returned to the browser.
+ * must never be returned to the browser. Nothing here runs unless a server function was asked,
+ * by an explicit user action with consent, to use Azure (see ocr-config.server.ts).
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { parseAzureInvoiceSuggestions } from "@/lib/documents/ocr-model";
+import {
+  parseAzureInvoiceSuggestions,
+  parseAzureReceiptSuggestions,
+  type OcrSuggestions,
+} from "@/lib/documents/ocr-model";
 import { extractAccountingDocument } from "@/lib/documents/idp/engine";
+import { suggestionsFromExtraction } from "@/lib/documents/idp/suggestions";
 import type { InvoiceExtraction, OcrResult, Point } from "@/lib/documents/idp/types";
 
 const VERSION = "2024-11-30";
-const MODEL = "prebuilt-invoice";
+/** Azure models StreakBooks maps into its provider-neutral IDP contract. */
+export const AZURE_OCR_MODELS = {
+  invoice: "prebuilt-invoice",
+  receipt: "prebuilt-receipt",
+  layout: "prebuilt-layout",
+} as const;
+export type AzureOcrModelKind = keyof typeof AZURE_OCR_MODELS;
+export const AZURE_OCR_MODEL_KINDS = Object.keys(AZURE_OCR_MODELS) as AzureOcrModelKind[];
+export function isAzureOcrModelKind(value: unknown): value is AzureOcrModelKind {
+  return typeof value === "string" && (AZURE_OCR_MODEL_KINDS as string[]).includes(value);
+}
+/** Only the first pages are analysed: bounds cost and matches the review form's needs. */
+export const AZURE_OCR_PAGE_RANGE = "1-3";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JOB_TTL_MS = 45 * 60 * 1000;
 
@@ -56,30 +74,73 @@ export function readOcrConfig(env: Record<string, string | undefined> = process.
       };
 }
 
-function analyzeUrl(config: Extract<OcrConfig, { configured: true }>): string {
-  return `${config.endpoint}/documentintelligence/documentModels/${MODEL}:analyze?api-version=${VERSION}&pages=1-3`;
+type ReadyConfig = Extract<OcrConfig, { configured: true }>;
+
+function analyzeUrl(config: ReadyConfig, kind: AzureOcrModelKind): string {
+  return `${config.endpoint}/documentintelligence/documentModels/${AZURE_OCR_MODELS[kind]}:analyze?api-version=${VERSION}&pages=${AZURE_OCR_PAGE_RANGE}`;
 }
-function resultUrl(config: Extract<OcrConfig, { configured: true }>, resultId: string): string {
+function resultUrl(config: ReadyConfig, kind: AzureOcrModelKind, resultId: string): string {
   if (!UUID.test(resultId)) throw new Error("Invalid extraction identifier.");
-  return `${config.endpoint}/documentintelligence/documentModels/${MODEL}/analyzeResults/${resultId}?api-version=${VERSION}`;
+  return `${config.endpoint}/documentintelligence/documentModels/${AZURE_OCR_MODELS[kind]}/analyzeResults/${resultId}?api-version=${VERSION}`;
 }
 
-export async function submitAzureInvoiceOcr(
-  config: Extract<OcrConfig, { configured: true }>,
+/** Retry-After in whole seconds, bounded so a provider cannot stall the review screen. */
+export function retryAfterSeconds(response: Response): number | undefined {
+  const raw = response.headers.get("retry-after");
+  if (!raw) return undefined;
+  const seconds = /^\d+$/.test(raw.trim())
+    ? Number(raw.trim())
+    : Math.ceil((Date.parse(raw) - Date.now()) / 1000);
+  if (!Number.isFinite(seconds)) return undefined;
+  return Math.max(1, Math.min(60, seconds));
+}
+
+function isTimeout(error: unknown): boolean {
+  return error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+}
+
+/** Provider HTTP failures as user-facing messages. Never includes the key or response body. */
+export function azureFailureMessage(status: number, wait?: number): string {
+  if (status === 401 || status === 403)
+    return "Azure rejected the server credentials. Ask an administrator to check the Azure Document Intelligence key and endpoint.";
+  if (status === 429)
+    return `Azure is rate-limiting requests. Try again${wait ? ` in about ${wait} seconds` : " shortly"}, or use local OCR.`;
+  if (status === 400 || status === 415 || status === 422)
+    return "Azure could not read this file. Check that it is a valid PDF, PNG or JPEG, or use local OCR.";
+  if (status === 404) return "The Azure result is no longer available. Start a new extraction.";
+  if (status >= 500)
+    return "Azure Document Intelligence is temporarily unavailable. Try again shortly, or use local OCR.";
+  return "OCR provider did not accept this document.";
+}
+
+export async function submitAzureOcr(
+  config: ReadyConfig,
   fileBytes: Uint8Array,
+  kind: AzureOcrModelKind,
   fetchImpl: typeof fetch = fetch,
-): Promise<string> {
-  const response = await fetchImpl(analyzeUrl(config), {
-    method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(20000),
-    headers: {
-      "Ocp-Apim-Subscription-Key": config.apiKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ base64Source: Buffer.from(fileBytes).toString("base64") }),
-  });
-  if (response["status"] !== 202) throw new Error("OCR provider did not accept this document.");
+): Promise<{ resultId: string; retryAfterSeconds?: number }> {
+  if (!isAzureOcrModelKind(kind)) throw new Error("Unsupported Azure model.");
+  let response: Response;
+  try {
+    response = await fetchImpl(analyzeUrl(config, kind), {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(20000),
+      headers: {
+        "Ocp-Apim-Subscription-Key": config.apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ base64Source: Buffer.from(fileBytes).toString("base64") }),
+    });
+  } catch (error) {
+    // Submission is not retried automatically: a repeated POST could be billed twice.
+    if (isTimeout(error))
+      throw new Error("Azure did not respond in time. Try again, or use local OCR.");
+    throw new Error("Could not reach Azure Document Intelligence. Try again, or use local OCR.");
+  }
+  if (response["status"] !== 202)
+    throw new Error(azureFailureMessage(response["status"], retryAfterSeconds(response)));
+  const model = AZURE_OCR_MODELS[kind];
   const operation = response.headers.get("operation-location");
   if (!operation) throw new Error("OCR provider did not provide a result identifier.");
   let parsed: URL;
@@ -88,7 +149,7 @@ export async function submitAzureInvoiceOcr(
   } catch {
     throw new Error("Unexpected OCR result location.");
   }
-  const expectedPrefix = `${config.endpoint}/documentintelligence/documentModels/${MODEL}/analyzeResults/`;
+  const expectedPrefix = `${config.endpoint}/documentintelligence/documentModels/${model}/analyzeResults/`;
   if (
     !parsed.toString().startsWith(expectedPrefix) ||
     parsed.origin !== config.endpoint ||
@@ -99,7 +160,17 @@ export async function submitAzureInvoiceOcr(
     throw new Error("Unexpected OCR result location.");
   const id = parsed.pathname.slice(new URL(expectedPrefix).pathname.length);
   if (!UUID.test(id)) throw new Error("Invalid OCR result identifier.");
-  return id;
+  const wait = retryAfterSeconds(response);
+  return { resultId: id, ...(wait ? { retryAfterSeconds: wait } : {}) };
+}
+
+/** Invoice-model submission (kept for existing callers and tests). */
+export async function submitAzureInvoiceOcr(
+  config: ReadyConfig,
+  fileBytes: Uint8Array,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  return (await submitAzureOcr(config, fileBytes, "invoice", fetchImpl)).resultId;
 }
 
 export type OcrJobClaims = {
@@ -108,17 +179,16 @@ export type OcrJobClaims = {
   userId: string;
   resultId: string;
   issuedAt: number;
+  /** Azure model the result belongs to. Absent in tokens issued before model choice: invoice. */
+  model?: AzureOcrModelKind;
 };
-export function signOcrJob(
-  config: Extract<OcrConfig, { configured: true }>,
-  claims: OcrJobClaims,
-): string {
+export function signOcrJob(config: ReadyConfig, claims: OcrJobClaims): string {
   const encoded = Buffer.from(JSON.stringify(claims)).toString("base64url");
   const signature = createHmac("sha256", config.signingKey).update(encoded).digest("base64url");
   return `${encoded}.${signature}`;
 }
 export function verifyOcrJob(
-  config: Extract<OcrConfig, { configured: true }>,
+  config: ReadyConfig,
   token: string,
   scope: { companyId: string; attachmentId: string; userId: string },
   now: number = Date.now(),
@@ -147,6 +217,7 @@ export function verifyOcrJob(
     parsed.attachmentId !== scope.attachmentId ||
     parsed.userId !== scope.userId ||
     !UUID.test(parsed.resultId ?? "") ||
+    (parsed.model !== undefined && !isAzureOcrModelKind(parsed.model)) ||
     typeof parsed.issuedAt !== "number" ||
     !Number.isFinite(parsed.issuedAt) ||
     parsed.issuedAt > now + 5000 ||
@@ -213,27 +284,83 @@ function azureOcrEvidence(input: unknown): OcrResult {
   };
 }
 
-export async function checkAzureInvoiceOcr(
-  config: Extract<OcrConfig, { configured: true }>,
-  resultId: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<
-  | { status: "pending" }
+export type AzureOcrCheck =
+  | { status: "pending"; retryAfterSeconds?: number }
   | { status: "failed"; message: string }
   | {
       status: "completed";
-      suggestions: ReturnType<typeof parseAzureInvoiceSuggestions>["suggestions"];
+      model: AzureOcrModelKind;
+      suggestions: OcrSuggestions;
       confidence: Record<string, number>;
       warnings: string[];
       accountingExtraction: InvoiceExtraction;
-    }
-> {
-  const response = await fetchImpl(resultUrl(config, resultId), {
-    method: "GET",
-    redirect: "error",
-    signal: AbortSignal.timeout(15000),
-    headers: { "Ocp-Apim-Subscription-Key": config.apiKey },
-  });
+      pageSizes: Array<{ width: number; height: number }>;
+    };
+
+/** Structured fields come from the chosen model; evidence always comes from the shared engine. */
+export function normalizeAzureResult(
+  payload: Record<string, unknown>,
+  kind: AzureOcrModelKind,
+): Extract<AzureOcrCheck, { status: "completed" }> {
+  const evidence = azureOcrEvidence(payload);
+  const accountingExtraction = extractAccountingDocument([evidence]);
+  const pageSizes = evidence.pages.map((page) => ({
+    width: page.width ?? 0,
+    height: page.height ?? 0,
+  }));
+  if (kind === "layout") {
+    // No structured model: suggestions come from the same deterministic engine as local capture.
+    const { suggestions, confidence } = suggestionsFromExtraction(accountingExtraction);
+    const warnings = accountingExtraction.exceptions.map((item) => item.message);
+    if (accountingExtraction.kind.value === "bank_statement")
+      warnings.unshift(
+        "This looks like a bank statement. Import it through the bank statement workflow instead.",
+      );
+    return {
+      status: "completed",
+      model: kind,
+      suggestions: suggestions as OcrSuggestions,
+      confidence,
+      warnings,
+      accountingExtraction,
+      pageSizes,
+    };
+  }
+  const parsed =
+    kind === "receipt"
+      ? parseAzureReceiptSuggestions(payload)
+      : parseAzureInvoiceSuggestions(payload);
+  // The invoice model reads purchase and sales invoices alike; the engine decides which it is.
+  if (kind === "invoice" && accountingExtraction.kind.value === "sales_invoice")
+    parsed.suggestions.documentType = "invoice";
+  return { status: "completed", model: kind, ...parsed, accountingExtraction, pageSizes };
+}
+
+export async function checkAzureOcr(
+  config: ReadyConfig,
+  resultId: string,
+  kind: AzureOcrModelKind,
+  fetchImpl: typeof fetch = fetch,
+): Promise<AzureOcrCheck> {
+  if (!isAzureOcrModelKind(kind)) throw new Error("Unsupported Azure model.");
+  let response: Response;
+  try {
+    response = await fetchImpl(resultUrl(config, kind, resultId), {
+      method: "GET",
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
+      headers: { "Ocp-Apim-Subscription-Key": config.apiKey },
+    });
+  } catch (error) {
+    // Polling is read-only, so a timeout or network blip just means "check again".
+    if (isTimeout(error)) return { status: "pending", retryAfterSeconds: 5 };
+    return { status: "pending", retryAfterSeconds: 10 };
+  }
+  if (response.status === 429 || response.status >= 500)
+    return { status: "pending", retryAfterSeconds: retryAfterSeconds(response) ?? 10 };
+  if (response.status === 404) return { status: "failed", message: azureFailureMessage(404) };
+  if (response.status === 401 || response.status === 403)
+    throw new Error(azureFailureMessage(response.status));
   if (!response.ok) throw new Error("Could not check the OCR provider result.");
   // Avoid buffering an unbounded provider response.
   if (Number(response.headers.get("content-length") ?? 0) > 4_000_000)
@@ -262,19 +389,33 @@ export async function checkAzureInvoiceOcr(
     throw new Error("OCR provider returned invalid JSON.");
   }
   const status = payload["status"];
-  if (status === "running" || status === "notStarted") return { status: "pending" };
+  if (status === "running" || status === "notStarted") {
+    const wait = retryAfterSeconds(response);
+    return wait ? { status: "pending", retryAfterSeconds: wait } : { status: "pending" };
+  }
   if (status === "failed" || status === "canceled")
     return { status: "failed", message: "OCR extraction could not be completed." };
   if (status !== "succeeded") throw new Error("Unknown OCR provider status.");
   try {
-    const result = parseAzureInvoiceSuggestions(payload);
-    const evidence = azureOcrEvidence(payload);
-    const accountingExtraction = extractAccountingDocument([evidence]);
-    return { status: "completed", ...result, accountingExtraction };
+    return normalizeAzureResult(payload, kind);
   } catch {
     return {
       status: "failed",
-      message: "No structured invoice fields were found. Enter the details manually.",
+      message:
+        kind === "receipt"
+          ? "No structured receipt fields were found. Enter the details manually."
+          : kind === "layout"
+            ? "No readable text was found. Enter the details manually."
+            : "No structured invoice fields were found. Enter the details manually.",
     };
   }
+}
+
+/** Invoice-model polling (kept for existing callers and tests). */
+export async function checkAzureInvoiceOcr(
+  config: ReadyConfig,
+  resultId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<AzureOcrCheck> {
+  return checkAzureOcr(config, resultId, "invoice", fetchImpl);
 }

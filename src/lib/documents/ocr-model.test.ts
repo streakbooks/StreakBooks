@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  OCR_MAX_FILE_BYTES,
   fillBlankReviewFields,
   isOcrDocument,
   minorUnits,
   parseAzureInvoiceSuggestions,
-  OCR_MAX_FILE_BYTES,
+  parseAzureReceiptSuggestions,
 } from "./ocr-model";
 
 describe("Files OCR suggestion mapping", () => {
@@ -164,5 +165,45 @@ describe("Files OCR suggestion mapping", () => {
     expect(result.suggestions["supplierName"]).not.toContain("\u202e");
     expect(result.confidence["supplierName"]).toBe(1);
     expect(result.confidence["reference"]).toBe(0);
+  });
+});
+
+describe("Azure receipt suggestions", () => {
+  it("maps merchant, date and total with confidence", () => {
+    const result = parseAzureReceiptSuggestions({
+      status: "succeeded",
+      analyzeResult: {
+        documents: [
+          {
+            fields: {
+              MerchantName: { valueString: "Corner Cafe", confidence: 0.97 },
+              TransactionDate: { valueDate: "2026-12-02", confidence: 0.9 },
+              Total: { valueCurrency: { amount: 4.5, currencyCode: "gbp" }, confidence: 0.88 },
+            },
+          },
+        ],
+      },
+    });
+    expect(result.suggestions).toEqual({
+      documentType: "receipt",
+      supplierName: "Corner Cafe",
+      documentDate: "2026-12-02",
+      currencyCode: "GBP",
+      totalMinor: 450,
+    });
+    expect(result.confidence).toMatchObject({ supplierName: 0.97, totalMinor: 0.88 });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("never invents missing or invalid values", () => {
+    const result = parseAzureReceiptSuggestions({
+      status: "succeeded",
+      analyzeResult: {
+        documents: [{ fields: { TransactionDate: { valueDate: "2026-02-31" }, Total: {} } }],
+      },
+    });
+    expect(result.suggestions).toEqual({ documentType: "receipt" });
+    expect(result.warnings.length).toBe(3);
+    expect(() => parseAzureReceiptSuggestions({ status: "running" })).toThrow();
   });
 });

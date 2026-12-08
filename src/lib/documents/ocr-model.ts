@@ -172,6 +172,56 @@ export function parseAzureInvoiceSuggestions(input: unknown): {
 }
 
 /**
+ * Azure prebuilt-receipt (v4.0) → review suggestions. Receipts often print no currency code; when
+ * Azure returns none the total is left for manual entry rather than guessed from the company currency.
+ */
+export function parseAzureReceiptSuggestions(input: unknown): {
+  suggestions: OcrSuggestions;
+  confidence: Record<string, number>;
+  warnings: string[];
+} {
+  const payload: AzureAnalyzeResult =
+    input && typeof input === "object" ? (input as AzureAnalyzeResult) : {};
+  const document = payload.analyzeResult?.documents?.[0];
+  if (payload.status !== "succeeded" || !document?.fields)
+    throw new Error("No structured receipt information was available from OCR.");
+
+  const fields = document.fields;
+  const suggestions: OcrSuggestions = { documentType: "receipt" };
+  const confidence: Record<string, number> = {};
+  const warnings: string[] = [];
+  function add<K extends keyof OcrSuggestions>(
+    field: K,
+    source: AzureField | undefined,
+    value: OcrSuggestions[K],
+  ) {
+    if (value == null) return;
+    suggestions[field] = value;
+    if (typeof source?.confidence === "number" && Number.isFinite(source.confidence))
+      confidence[field] = Math.max(0, Math.min(1, source.confidence));
+  }
+
+  add("supplierName", fields["MerchantName"], pick(fields["MerchantName"], 160));
+  add("documentDate", fields["TransactionDate"], isoDate(fields["TransactionDate"]?.valueDate));
+  const total = fields["Total"];
+  const currency =
+    typeof total?.valueCurrency?.currencyCode === "string"
+      ? total.valueCurrency.currencyCode.trim().toUpperCase()
+      : null;
+  if (currency && /^[A-Z]{3}$/.test(currency)) {
+    add("currencyCode", total, currency);
+    add("totalMinor", total, minorUnits(total?.valueCurrency?.amount, currency));
+    if (suggestions.totalMinor == null)
+      warnings.push("Check amount and currency minor units manually.");
+  } else {
+    warnings.push("The receipt shows no currency code; enter the currency and total manually.");
+  }
+  if (!suggestions.documentDate) warnings.push("Receipt date was not found or was invalid.");
+  if (!suggestions.supplierName) warnings.push("Merchant name was not found.");
+  return { suggestions, confidence, warnings };
+}
+
+/**
  * OCR suggestions never replace manually entered details or change lifecycle status.
  * Save review remains an explicit, version-checked human action.
  */

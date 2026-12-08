@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  azureFailureMessage,
   checkAzureInvoiceOcr,
+  checkAzureOcr,
   readOcrConfig,
   signOcrJob,
   submitAzureInvoiceOcr,
+  submitAzureOcr,
   verifyOcrJob,
 } from "./ocr-provider.server";
 
@@ -192,6 +195,220 @@ describe("Files OCR secure provider", () => {
     await expect(checkAzureInvoiceOcr(cfg, resultId, corrupt as typeof fetch)).rejects.toThrow(
       "invalid JSON",
     );
+  });
+});
+
+const operation = (model: string) =>
+  `${cfg.endpoint}/documentintelligence/documentModels/${model}/analyzeResults/${resultId}?api-version=2024-11-30`;
+
+describe("Azure models, transient errors and normalisation", () => {
+  it("submits receipts and general documents to their own models and binds the token to the model", async () => {
+    for (const [kind, model] of [
+      ["receipt", "prebuilt-receipt"],
+      ["layout", "prebuilt-layout"],
+    ] as const) {
+      const mock = vi.fn(async (url: string) => {
+        expect(url).toContain(`${model}:analyze`);
+        expect(url).toContain("api-version=2024-11-30");
+        return new Response(null, {
+          status: 202,
+          headers: { "operation-location": operation(model), "retry-after": "3" },
+        });
+      });
+      expect(
+        await submitAzureOcr(cfg, new Uint8Array([1]), kind, mock as unknown as typeof fetch),
+      ).toEqual({ resultId, retryAfterSeconds: 3 });
+    }
+    // A result location for a different model than the one requested is rejected.
+    const mismatch = async () =>
+      new Response(null, {
+        status: 202,
+        headers: { "operation-location": operation("prebuilt-invoice") },
+      });
+    await expect(
+      submitAzureOcr(cfg, new Uint8Array([1]), "receipt", mismatch as typeof fetch),
+    ).rejects.toThrow("Unexpected OCR result location");
+    const claims = {
+      userId,
+      companyId,
+      attachmentId,
+      resultId,
+      issuedAt: 1_800_000_000_000,
+      model: "receipt" as const,
+    };
+    const token = signOcrJob(cfg, claims);
+    expect(
+      verifyOcrJob(cfg, token, { companyId, userId, attachmentId }, claims.issuedAt + 1000).model,
+    ).toBe("receipt");
+    const forged = signOcrJob(cfg, { ...claims, model: "custom-model" as never });
+    expect(() =>
+      verifyOcrJob(cfg, forged, { companyId, userId, attachmentId }, claims.issuedAt + 1000),
+    ).toThrow("Invalid or expired");
+  });
+
+  it("explains provider failures without exposing secrets, and never retries a submission", async () => {
+    for (const status of [401, 403, 429, 400, 500, 503]) {
+      const mock = vi.fn(
+        async () =>
+          new Response("detail with server-api-key", { status, headers: { "retry-after": "7" } }),
+      );
+      const error = await submitAzureOcr(
+        cfg,
+        new Uint8Array([1]),
+        "invoice",
+        mock as unknown as typeof fetch,
+      ).catch((e: Error) => e);
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toBe(azureFailureMessage(status, 7));
+      expect((error as Error).message).not.toContain("server-api-key");
+      expect(mock).toHaveBeenCalledTimes(1);
+    }
+    expect(azureFailureMessage(429, 7)).toContain("about 7 seconds");
+    const timeout = async () => {
+      throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    };
+    await expect(
+      submitAzureOcr(cfg, new Uint8Array([1]), "invoice", timeout as typeof fetch),
+    ).rejects.toThrow("did not respond in time");
+  });
+
+  it("treats rate limits, outages and timeouts while polling as still processing", async () => {
+    const limited = async () =>
+      new Response(null, { status: 429, headers: { "retry-after": "12" } });
+    expect(await checkAzureOcr(cfg, resultId, "invoice", limited as typeof fetch)).toEqual({
+      status: "pending",
+      retryAfterSeconds: 12,
+    });
+    const outage = async () => new Response(null, { status: 503 });
+    expect(await checkAzureOcr(cfg, resultId, "invoice", outage as typeof fetch)).toMatchObject({
+      status: "pending",
+    });
+    const timeout = async () => {
+      throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    };
+    expect(await checkAzureOcr(cfg, resultId, "invoice", timeout as typeof fetch)).toMatchObject({
+      status: "pending",
+    });
+    const expired = async () => new Response(null, { status: 404 });
+    expect(await checkAzureOcr(cfg, resultId, "invoice", expired as typeof fetch)).toMatchObject({
+      status: "failed",
+    });
+    const denied = async () => new Response(null, { status: 401 });
+    await expect(checkAzureOcr(cfg, resultId, "invoice", denied as typeof fetch)).rejects.toThrow(
+      "credentials",
+    );
+  });
+
+  it("normalises receipts, keeps confidence and evidence, and leaves missing values missing", async () => {
+    const mock = vi.fn(async (url: string) => {
+      expect(url).toContain("/prebuilt-receipt/analyzeResults/");
+      return Response.json({
+        status: "succeeded",
+        analyzeResult: {
+          pages: [
+            {
+              pageNumber: 1,
+              width: 600,
+              height: 900,
+              lines: [
+                { content: "Corner Cafe", polygon: [0, 0, 100, 0, 100, 20, 0, 20] },
+                { content: "Receipt date 2026-12-02" },
+                { content: "TOTAL 4.50" },
+              ],
+            },
+          ],
+          documents: [
+            {
+              fields: {
+                MerchantName: { valueString: "Corner Cafe", confidence: 0.97 },
+                TransactionDate: { valueDate: "2026-12-02", confidence: 0.9 },
+                // No currency code printed: the amount must not be guessed.
+                Total: { valueCurrency: { amount: 4.5 }, confidence: 0.88 },
+              },
+            },
+          ],
+        },
+      });
+    });
+    const result = await checkAzureOcr(cfg, resultId, "receipt", mock as unknown as typeof fetch);
+    if (result.status !== "completed") throw new Error("expected a completed receipt");
+    expect(result.model).toBe("receipt");
+    expect(result.suggestions).toEqual({
+      documentType: "receipt",
+      supplierName: "Corner Cafe",
+      documentDate: "2026-12-02",
+    });
+    expect(result.suggestions.totalMinor).toBeUndefined();
+    expect(result.suggestions.currencyCode).toBeUndefined();
+    expect(result.confidence).toEqual({ supplierName: 0.97, documentDate: 0.9 });
+    expect(result.warnings.join(" ")).toMatch(/no currency code/);
+    expect(result.pageSizes).toEqual([{ width: 600, height: 900 }]);
+    expect(result.accountingExtraction.engines[0]?.id).toBe("azure-document-intelligence");
+  });
+
+  it("classifies a sales invoice read by the invoice model as a sales invoice", async () => {
+    const mock = async () =>
+      Response.json({
+        status: "succeeded",
+        analyzeResult: {
+          pages: [
+            {
+              pageNumber: 1,
+              lines: [
+                { content: "SALES INVOICE" },
+                { content: "Bill to: Riverside Studio" },
+                { content: "Invoice No: S-104" },
+                { content: "Invoice Date: 2026-12-03" },
+                { content: "Currency: GBP" },
+                { content: "Total: £120.00" },
+              ],
+            },
+          ],
+          documents: [
+            {
+              fields: {
+                CustomerName: { valueString: "Riverside Studio" },
+                InvoiceId: { valueString: "S-104", confidence: 0.94 },
+                InvoiceTotal: {
+                  valueCurrency: { amount: 120, currencyCode: "GBP" },
+                  confidence: 0.9,
+                },
+              },
+            },
+          ],
+        },
+      });
+    const result = await checkAzureOcr(cfg, resultId, "invoice", mock as typeof fetch);
+    if (result.status !== "completed") throw new Error("expected a completed invoice");
+    expect(result.accountingExtraction.kind.value).toBe("sales_invoice");
+    expect(result.suggestions.documentType).toBe("invoice");
+    expect(result.suggestions.totalMinor).toBe(12000);
+  });
+
+  it("derives general-document suggestions from the shared engine and flags bank statements", async () => {
+    const mock = async () =>
+      Response.json({
+        status: "succeeded",
+        analyzeResult: {
+          pages: [
+            {
+              pageNumber: 1,
+              lines: [
+                { content: "BANK STATEMENT" },
+                { content: "Account number 12345678" },
+                { content: "Opening balance 100.00" },
+                { content: "Closing balance 80.00" },
+              ],
+            },
+          ],
+        },
+      });
+    const result = await checkAzureOcr(cfg, resultId, "layout", mock as typeof fetch);
+    if (result.status !== "completed") throw new Error("expected a completed layout result");
+    expect(result.model).toBe("layout");
+    expect(result.accountingExtraction.kind.value).toBe("bank_statement");
+    expect(result.warnings[0]).toMatch(/bank statement workflow/);
+    expect(result.suggestions.totalMinor).toBeUndefined();
   });
 });
 

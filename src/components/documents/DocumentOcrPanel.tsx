@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FileScan, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { Cloud, FileScan, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
@@ -25,10 +25,22 @@ import {
   runLocalDocumentCapture,
 } from "@/lib/documents/idp/local-capture";
 import type { OcrSuggestions } from "@/lib/documents/ocr-model";
-import type { InvoiceExtraction } from "@/lib/documents/idp/types";
+import type { ExtractedStatementLine, InvoiceExtraction } from "@/lib/documents/idp/types";
+
+type AzureModel = "invoice" | "receipt" | "layout";
+const AZURE_MODEL_LABELS: Record<AzureModel, string> = {
+  invoice: "Invoice (purchase or sales)",
+  receipt: "Receipt",
+  layout: "Other scanned document (text and layout)",
+};
+const AZURE_MODEL_IDS: Record<AzureModel, string> = {
+  invoice: "prebuilt-invoice",
+  receipt: "prebuilt-receipt",
+  layout: "prebuilt-layout",
+};
 
 type Result =
-  | { status: "pending" }
+  | { status: "pending"; retryAfterSeconds?: number }
   | { status: "failed"; message: string }
   | {
       status: "completed";
@@ -37,6 +49,7 @@ type Result =
       warnings: string[];
       accountingExtraction: InvoiceExtraction;
       source: "local" | "azure";
+      model?: AzureModel;
       previewUrl?: string;
       previewContentType?: string;
       pageSizes?: Array<{ width: number; height: number }>;
@@ -203,6 +216,7 @@ export function DocumentOcrPanel({
   const statementReconciliationFn = useServerFn(getDocumentIdpSupplierStatementReconciliation);
   const { can } = useCan();
   const [confirmed, setConfirmed] = useState(false);
+  const [azureModel, setAzureModel] = useState<AzureModel>("invoice");
   const [jobToken, setJobToken] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const liveScope = useRef(`${companyId}:${attachmentId}`);
@@ -210,7 +224,9 @@ export function DocumentOcrPanel({
   liveScope.current = `${companyId}:${attachmentId}`;
 
   useEffect(() => {
+    // Consent is per document: never reuse it for another file or company.
     setConfirmed(false);
+    setAzureModel("invoice");
     setJobToken(null);
     setResult(null);
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
@@ -221,30 +237,296 @@ export function DocumentOcrPanel({
     };
   }, [companyId, attachmentId]);
 
+  type Advice = Partial<
+    Pick<
+      Extract<Result, { status: "completed" }>,
+      | "purchaseOrderMatches"
+      | "purchaseOrderMatchWarning"
+      | "accountSuggestions"
+      | "accountSuggestionWarning"
+      | "taxSuggestions"
+      | "taxSuggestionWarning"
+      | "duplicateMatches"
+      | "duplicateCounterpartyMatched"
+      | "duplicateExpenseClaimsChecked"
+      | "duplicateScanTruncated"
+      | "duplicateSuggestionWarning"
+      | "statementReconciliation"
+      | "statementReconciliationWarning"
+    >
+  >;
+  type Preview = { previewUrl: string; previewContentType: string };
+
+  /** Advisory, permission-gated lookups shared by local and Azure results. Never writes records. */
+  async function adviseOn(
+    companyId: string,
+    extraction: InvoiceExtraction,
+    statementLines: ExtractedStatementLine[],
+  ): Promise<Advice> {
+    let purchaseOrderMatches: PurchaseOrderMatch[] | undefined;
+    let purchaseOrderMatchWarning: string | undefined;
+    let accountSuggestions: AccountSuggestions | undefined;
+    let accountSuggestionWarning: string | undefined;
+    let taxSuggestions: TaxSuggestions | undefined;
+    let taxSuggestionWarning: string | undefined;
+    let duplicateMatches: DuplicateMatches | undefined;
+    let duplicateCounterpartyMatched: boolean | undefined;
+    let duplicateExpenseClaimsChecked: boolean | undefined;
+    let duplicateScanTruncated: boolean | undefined;
+    let duplicateSuggestionWarning: string | undefined;
+    let statementReconciliation: StatementReconciliation | undefined;
+    let statementReconciliationWarning: string | undefined;
+    const supplierName = extraction.supplier?.value;
+    const currency = extraction.currency?.value;
+    if (
+      can("purchases.view") &&
+      supplierName &&
+      currency &&
+      extraction.kind.value === "supplier_statement" &&
+      statementLines.length
+    ) {
+      try {
+        statementReconciliation = await statementReconciliationFn({
+          data: {
+            companyId: companyId,
+            supplierName,
+            currency,
+            lines: statementLines.flatMap((line) => {
+              const amount = line.debit?.value ?? line.credit?.value;
+              if (!amount) return [];
+              return [
+                {
+                  date: line.date.value,
+                  description: line.description.value,
+                  reference: line.reference?.value ?? null,
+                  totalMinor: amount.minor,
+                  currency: amount.currency,
+                },
+              ];
+            }),
+          },
+        });
+      } catch {
+        statementReconciliationWarning =
+          "Supplier statement matches could not be verified. Review the supplier ledger manually.";
+      }
+    }
+    if (can("purchases.view") && supplierName && currency) {
+      const lines = extraction.lineItems.flatMap((line) => {
+        const quantity = line.quantity?.value;
+        const price = line.unitPrice?.value;
+        if (!quantity || !price || price.currency !== currency) return [];
+        return [
+          {
+            description: line.description.value,
+            quantity,
+            unitPriceMinor: price.minor,
+            currency: price.currency,
+          },
+        ];
+      });
+      if (lines.length) {
+        try {
+          purchaseOrderMatches = await purchaseOrderMatchesFn({
+            data: {
+              companyId: companyId,
+              supplierName,
+              currency,
+              lines,
+            },
+          });
+        } catch {
+          // Matching is an advisory convenience. OCR and review remain usable if
+          // the user lacks access to an eligible PO or the PO service is unavailable.
+          purchaseOrderMatchWarning =
+            "Purchase-order suggestions could not be verified. Check Purchases manually.";
+        }
+      }
+    }
+    if (can("purchases.view") && can("accounting.view") && supplierName) {
+      try {
+        accountSuggestions = await accountSuggestionsFn({
+          data: {
+            companyId: companyId,
+            supplierName,
+            descriptions: extraction.lineItems.map((line) => line.description.value).slice(0, 50),
+          },
+        });
+      } catch {
+        accountSuggestionWarning =
+          "Ledger account suggestions could not be verified. Review the account manually.";
+      }
+    }
+    if (can("purchases.view") && can("accounting.view") && extraction.lineItems.length) {
+      try {
+        const documentDate = extraction.issueDate?.value ?? null;
+        taxSuggestions = await taxSuggestionsFn({
+          data: {
+            companyId: companyId,
+            documentDate,
+            lines: extraction.lineItems.map((line) => {
+              const rate = line.taxRate?.value;
+              return {
+                description: line.description.value,
+                rateBps:
+                  rate !== undefined && Number.isFinite(rate) && rate >= 0 && rate <= 100
+                    ? Math.round(rate * 100)
+                    : null,
+              };
+            }),
+          },
+        });
+      } catch {
+        taxSuggestionWarning =
+          "Tax code suggestions could not be verified. Confirm the tax code and treatment manually.";
+      }
+    }
+    const isSalesInvoice = extraction.kind.value === "sales_invoice";
+    const counterpartyName = isSalesInvoice
+      ? extraction.customer?.value
+      : extraction.supplier?.value;
+    const canCheckDuplicates =
+      (extraction.kind.value === "bill" && can("purchases.view")) ||
+      (isSalesInvoice && can("sales.view"));
+    if (canCheckDuplicates && counterpartyName) {
+      try {
+        const duplicateResult = await duplicateSuggestionsFn({
+          data: {
+            companyId: companyId,
+            counterpartyName,
+            counterpartyType: isSalesInvoice ? "customer" : "supplier",
+            reference: extraction.reference?.value ?? null,
+            date: extraction.issueDate?.value ?? null,
+            totalMinor: extraction.total?.value.minor ?? null,
+            currency: extraction.total?.value.currency ?? currency ?? null,
+          },
+        });
+        duplicateMatches = duplicateResult.matches;
+        duplicateCounterpartyMatched = duplicateResult.counterpartyMatched;
+        duplicateExpenseClaimsChecked = duplicateResult.expenseClaimsChecked;
+        duplicateScanTruncated = duplicateResult.scanTruncated;
+      } catch {
+        duplicateSuggestionWarning =
+          "Cross-workflow duplicate suggestions could not be verified. Check the related accounting records manually.";
+      }
+    }
+    const advice: Advice = {};
+    if (purchaseOrderMatches) advice.purchaseOrderMatches = purchaseOrderMatches;
+    if (purchaseOrderMatchWarning) advice.purchaseOrderMatchWarning = purchaseOrderMatchWarning;
+    if (accountSuggestions) advice.accountSuggestions = accountSuggestions;
+    if (accountSuggestionWarning) advice.accountSuggestionWarning = accountSuggestionWarning;
+    if (taxSuggestions) advice.taxSuggestions = taxSuggestions;
+    if (taxSuggestionWarning) advice.taxSuggestionWarning = taxSuggestionWarning;
+    if (duplicateMatches) advice.duplicateMatches = duplicateMatches;
+    if (duplicateCounterpartyMatched !== undefined)
+      advice.duplicateCounterpartyMatched = duplicateCounterpartyMatched;
+    if (duplicateExpenseClaimsChecked !== undefined)
+      advice.duplicateExpenseClaimsChecked = duplicateExpenseClaimsChecked;
+    if (duplicateScanTruncated !== undefined)
+      advice.duplicateScanTruncated = duplicateScanTruncated;
+    if (duplicateSuggestionWarning) advice.duplicateSuggestionWarning = duplicateSuggestionWarning;
+    if (statementReconciliation) advice.statementReconciliation = statementReconciliation;
+    if (statementReconciliationWarning)
+      advice.statementReconciliationWarning = statementReconciliationWarning;
+    return advice;
+  }
+
+  function previewOf(fileName: string, bytes: Uint8Array): Preview {
+    const extension = fileName.toLowerCase().split(".").pop();
+    const previewContentType =
+      extension === "pdf"
+        ? "application/pdf"
+        : extension === "jpg" || extension === "jpeg"
+          ? "image/jpeg"
+          : "image/png";
+    const arrayBuffer = bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength,
+    ) as ArrayBuffer;
+    return {
+      previewUrl: URL.createObjectURL(new Blob([arrayBuffer], { type: previewContentType })),
+      previewContentType,
+    };
+  }
+
   const available = useQuery({
     queryKey: ["document-ocr-availability", companyId],
     queryFn: () => availabilityFn({ data: { companyId } }),
     retry: false,
   });
   const start = useMutation({
-    mutationFn: (input: { companyId: string; attachmentId: string; consent: boolean }) =>
-      startFn({ data: input }),
+    mutationFn: (input: {
+      companyId: string;
+      attachmentId: string;
+      consent: boolean;
+      model: AzureModel;
+    }) => startFn({ data: input }),
     onSuccess: (value, input) => {
       if (liveScope.current !== `${input.companyId}:${input.attachmentId}`) return;
       setJobToken(value.jobToken);
-      setResult({ status: "pending" });
-      toast.success("Extraction requested. Select Check OCR result when ready.");
+      setResult(
+        value.retryAfterSeconds
+          ? { status: "pending", retryAfterSeconds: value.retryAfterSeconds }
+          : { status: "pending" },
+      );
+      toast.success("Sent to Azure. Select Check Azure result when ready.");
     },
-    onError: (error) => toast.error(friendlyAuthError(error)),
+    onError: (error, input) => {
+      if (liveScope.current !== `${input.companyId}:${input.attachmentId}`) return;
+      // Azure was chosen explicitly, so explain the failure; never switch to local OCR silently.
+      setResult({ status: "failed", message: friendlyAuthError(error) });
+      toast.error(friendlyAuthError(error));
+    },
   });
   const check = useMutation({
-    mutationFn: (input: { companyId: string; attachmentId: string; jobToken: string }) =>
-      checkFn({ data: input }),
-    onSuccess: (value, input) => {
-      if (liveScope.current !== `${input.companyId}:${input.attachmentId}`) return;
-      setResult(value.status === "completed" ? { ...value, source: "azure" } : value);
-      if (value.status === "pending") toast.info("OCR is still processing. Check again shortly.");
-      else if (value.status === "failed") toast.error(friendlyAuthError(value.message));
+    mutationFn: async (input: { companyId: string; attachmentId: string; jobToken: string }) => {
+      const value = await checkFn({ data: input });
+      if (value.status !== "completed") return { value };
+      // Azure results go through the same advisory checks and evidence preview as local capture.
+      const advice = await adviseOn(input.companyId, value.accountingExtraction, []);
+      let preview: Preview | undefined;
+      try {
+        const downloaded = await downloadFn({
+          data: { companyId: input.companyId, attachmentId: input.attachmentId },
+        });
+        preview = previewOf(
+          downloaded.fileName,
+          await readPrivateDocumentForLocalCapture(downloaded),
+        );
+      } catch {
+        // The preview is a convenience; the extracted suggestions remain usable without it.
+      }
+      return { value, advice, preview };
+    },
+    onSuccess: ({ value, advice, preview }, input) => {
+      if (liveScope.current !== `${input.companyId}:${input.attachmentId}`) {
+        if (preview) URL.revokeObjectURL(preview.previewUrl);
+        return;
+      }
+      if (value.status !== "completed") {
+        setResult(value);
+        if (value.status === "pending")
+          toast.info(
+            `Azure is still processing. Check again${value.retryAfterSeconds ? ` in about ${value.retryAfterSeconds} seconds` : " shortly"}.`,
+          );
+        else toast.error(friendlyAuthError(value.message));
+        return;
+      }
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+      previewUrl.current = preview?.previewUrl ?? null;
+      setResult({
+        status: "completed",
+        source: "azure",
+        model: value.model,
+        suggestions: value.suggestions,
+        confidence: value.confidence,
+        warnings: value.warnings,
+        accountingExtraction: value.accountingExtraction,
+        pageSizes: value.pageSizes,
+        ...(preview ?? {}),
+        ...(advice ?? {}),
+      });
+      toast.success("Azure extraction finished. Verify the suggestions before saving.");
     },
     onError: (error) => toast.error(friendlyAuthError(error)),
   });
@@ -261,184 +543,8 @@ export function DocumentOcrPanel({
         contentType: downloaded.kind === "inline" ? downloaded.contentType : null,
         acceptedSupplierNames,
       });
-      let purchaseOrderMatches: PurchaseOrderMatch[] | undefined;
-      let purchaseOrderMatchWarning: string | undefined;
-      let accountSuggestions: AccountSuggestions | undefined;
-      let accountSuggestionWarning: string | undefined;
-      let taxSuggestions: TaxSuggestions | undefined;
-      let taxSuggestionWarning: string | undefined;
-      let duplicateMatches: DuplicateMatches | undefined;
-      let duplicateCounterpartyMatched: boolean | undefined;
-      let duplicateExpenseClaimsChecked: boolean | undefined;
-      let duplicateScanTruncated: boolean | undefined;
-      let duplicateSuggestionWarning: string | undefined;
-      let statementReconciliation: StatementReconciliation | undefined;
-      let statementReconciliationWarning: string | undefined;
-      const supplierName = capture.extraction.supplier?.value;
-      const currency = capture.extraction.currency?.value;
-      if (
-        can("purchases.view") &&
-        supplierName &&
-        currency &&
-        capture.extraction.kind.value === "supplier_statement" &&
-        capture.statementLines.length
-      ) {
-        try {
-          statementReconciliation = await statementReconciliationFn({
-            data: {
-              companyId: input.companyId,
-              supplierName,
-              currency,
-              lines: capture.statementLines.flatMap((line) => {
-                const amount = line.debit?.value ?? line.credit?.value;
-                if (!amount) return [];
-                return [
-                  {
-                    date: line.date.value,
-                    description: line.description.value,
-                    reference: line.reference?.value ?? null,
-                    totalMinor: amount.minor,
-                    currency: amount.currency,
-                  },
-                ];
-              }),
-            },
-          });
-        } catch {
-          statementReconciliationWarning =
-            "Supplier statement matches could not be verified. Review the supplier ledger manually.";
-        }
-      }
-      if (can("purchases.view") && supplierName && currency) {
-        const lines = capture.extraction.lineItems.flatMap((line) => {
-          const quantity = line.quantity?.value;
-          const price = line.unitPrice?.value;
-          if (!quantity || !price || price.currency !== currency) return [];
-          return [
-            {
-              description: line.description.value,
-              quantity,
-              unitPriceMinor: price.minor,
-              currency: price.currency,
-            },
-          ];
-        });
-        if (lines.length) {
-          try {
-            purchaseOrderMatches = await purchaseOrderMatchesFn({
-              data: {
-                companyId: input.companyId,
-                supplierName,
-                currency,
-                lines,
-              },
-            });
-          } catch {
-            // Matching is an advisory convenience. OCR and review remain usable if
-            // the user lacks access to an eligible PO or the PO service is unavailable.
-            purchaseOrderMatchWarning =
-              "Purchase-order suggestions could not be verified. Check Purchases manually.";
-          }
-        }
-      }
-      if (can("purchases.view") && can("accounting.view") && supplierName) {
-        try {
-          accountSuggestions = await accountSuggestionsFn({
-            data: {
-              companyId: input.companyId,
-              supplierName,
-              descriptions: capture.extraction.lineItems
-                .map((line) => line.description.value)
-                .slice(0, 50),
-            },
-          });
-        } catch {
-          accountSuggestionWarning =
-            "Ledger account suggestions could not be verified. Review the account manually.";
-        }
-      }
-      if (can("purchases.view") && can("accounting.view") && capture.extraction.lineItems.length) {
-        try {
-          const documentDate = capture.extraction.issueDate?.value ?? null;
-          taxSuggestions = await taxSuggestionsFn({
-            data: {
-              companyId: input.companyId,
-              documentDate,
-              lines: capture.extraction.lineItems.map((line) => {
-                const rate = line.taxRate?.value;
-                return {
-                  description: line.description.value,
-                  rateBps:
-                    rate !== undefined && Number.isFinite(rate) && rate >= 0 && rate <= 100
-                      ? Math.round(rate * 100)
-                      : null,
-                };
-              }),
-            },
-          });
-        } catch {
-          taxSuggestionWarning =
-            "Tax code suggestions could not be verified. Confirm the tax code and treatment manually.";
-        }
-      }
-      const isSalesInvoice = capture.extraction.kind.value === "sales_invoice";
-      const counterpartyName = isSalesInvoice
-        ? capture.extraction.customer?.value
-        : capture.extraction.supplier?.value;
-      const canCheckDuplicates =
-        (capture.extraction.kind.value === "bill" && can("purchases.view")) ||
-        (isSalesInvoice && can("sales.view"));
-      if (canCheckDuplicates && counterpartyName) {
-        try {
-          const duplicateResult = await duplicateSuggestionsFn({
-            data: {
-              companyId: input.companyId,
-              counterpartyName,
-              counterpartyType: isSalesInvoice ? "customer" : "supplier",
-              reference: capture.extraction.reference?.value ?? null,
-              date: capture.extraction.issueDate?.value ?? null,
-              totalMinor: capture.extraction.total?.value.minor ?? null,
-              currency: capture.extraction.total?.value.currency ?? currency ?? null,
-            },
-          });
-          duplicateMatches = duplicateResult.matches;
-          duplicateCounterpartyMatched = duplicateResult.counterpartyMatched;
-          duplicateExpenseClaimsChecked = duplicateResult.expenseClaimsChecked;
-          duplicateScanTruncated = duplicateResult.scanTruncated;
-        } catch {
-          duplicateSuggestionWarning =
-            "Cross-workflow duplicate suggestions could not be verified. Check the related accounting records manually.";
-        }
-      }
-      const extension = downloaded.fileName.toLowerCase().split(".").pop();
-      const previewContentType =
-        extension === "pdf"
-          ? "application/pdf"
-          : extension === "jpg" || extension === "jpeg"
-            ? "image/jpeg"
-            : "image/png";
-      const arrayBuffer = bytes.buffer.slice(
-        bytes.byteOffset,
-        bytes.byteOffset + bytes.byteLength,
-      ) as ArrayBuffer;
-      return {
-        ...capture,
-        purchaseOrderMatches,
-        purchaseOrderMatchWarning,
-        accountSuggestions,
-        accountSuggestionWarning,
-        taxSuggestions,
-        taxSuggestionWarning,
-        duplicateMatches,
-        duplicateCounterpartyMatched,
-        duplicateExpenseClaimsChecked,
-        duplicateScanTruncated,
-        duplicateSuggestionWarning,
-        statementReconciliation,
-        statementReconciliationWarning,
-        previewUrl: URL.createObjectURL(new Blob([arrayBuffer], { type: previewContentType })),
-        previewContentType,
-      };
+      const advice = await adviseOn(input.companyId, capture.extraction, capture.statementLines);
+      return { ...capture, advice, ...previewOf(downloaded.fileName, bytes) };
     },
     onSuccess: (value, input) => {
       if (liveScope.current !== `${input.companyId}:${input.attachmentId}`) {
@@ -457,29 +563,7 @@ export function DocumentOcrPanel({
         previewUrl: value.previewUrl,
         previewContentType: value.previewContentType,
         pageSizes: value.pageSizes,
-        ...(value.purchaseOrderMatches ? { purchaseOrderMatches: value.purchaseOrderMatches } : {}),
-        ...(value.purchaseOrderMatchWarning
-          ? { purchaseOrderMatchWarning: value.purchaseOrderMatchWarning }
-          : {}),
-        ...(value.accountSuggestions ? { accountSuggestions: value.accountSuggestions } : {}),
-        ...(value.accountSuggestionWarning
-          ? { accountSuggestionWarning: value.accountSuggestionWarning }
-          : {}),
-        ...(value.taxSuggestions ? { taxSuggestions: value.taxSuggestions } : {}),
-        ...(value.taxSuggestionWarning ? { taxSuggestionWarning: value.taxSuggestionWarning } : {}),
-        ...(value.duplicateMatches ? { duplicateMatches: value.duplicateMatches } : {}),
-        ...(value.duplicateCounterpartyMatched !== undefined
-          ? { duplicateCounterpartyMatched: value.duplicateCounterpartyMatched }
-          : {}),
-        ...(value.duplicateExpenseClaimsChecked !== undefined
-          ? { duplicateExpenseClaimsChecked: value.duplicateExpenseClaimsChecked }
-          : {}),
-        ...(value.duplicateScanTruncated !== undefined
-          ? { duplicateScanTruncated: value.duplicateScanTruncated }
-          : {}),
-        ...(value.duplicateSuggestionWarning
-          ? { duplicateSuggestionWarning: value.duplicateSuggestionWarning }
-          : {}),
+        ...value.advice,
       });
       toast.success("Local extraction finished. Verify the suggestions before saving.");
     },
@@ -493,17 +577,29 @@ export function DocumentOcrPanel({
           <FileScan className="size-4" /> OCR and invoice field suggestions
         </h4>
         <p className="text-xs text-muted-foreground">
-          Private local capture runs in this browser using bundled OCR/PDF assets. The document is
-          not sent to an OCR provider. Optional Azure extraction is separate and requires consent.
+          Choose how to read this document. Results are suggestions only: nothing is saved or posted
+          until you review the form and save it.
         </p>
       </div>
+      {available.data?.configErrors.length ? (
+        <p role="alert" className="text-xs text-destructive">
+          OCR settings need attention: {available.data.configErrors.join(" ")} Local OCR is still
+          available.
+        </p>
+      ) : null}
       <div className="space-y-2 rounded-md border border-primary/20 bg-primary/5 p-3">
         <h5 className="flex items-center gap-2 text-sm font-semibold">
-          <ShieldCheck className="size-4" /> Private local capture
+          <ShieldCheck className="size-4" /> Local OCR (PaddleOCR on this device)
+          {available.data?.defaultProvider !== "azure" ? (
+            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium">
+              Default
+            </span>
+          ) : null}
         </h5>
         <p className="text-xs text-muted-foreground">
-          Reads digital PDF text and uses local English OCR for scanned PDF pages and JPEG/PNG
-          images. Up to 8 MB and 10 PDF pages. No document bytes are sent to an OCR provider.
+          Reads digital PDF text, and uses PaddleOCR with Tesseract cross-checking for scanned PDF
+          pages and JPEG/PNG images, in this browser. Up to 8 MB and 10 PDF pages. The document is
+          not sent to any OCR provider.
         </p>
         <Button
           size="sm"
@@ -516,11 +612,16 @@ export function DocumentOcrPanel({
           ) : (
             <FileScan className="mr-1 size-4" />
           )}
-          {localCapture.isPending ? "Processing on this device…" : "Run local capture"}
+          {localCapture.isPending ? "Processing on this device…" : "Run local OCR"}
         </Button>
       </div>
       <div className="space-y-3 rounded-md border p-3">
-        <h5 className="text-sm font-semibold">Optional Azure extraction</h5>
+        <h5 className="flex items-center gap-2 text-sm font-semibold">
+          <Cloud className="size-4" /> Azure Document Intelligence (cloud, optional)
+          {available.data?.defaultProvider === "azure" ? (
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium">Default</span>
+          ) : null}
+        </h5>
         {available.isPending ? (
           <p role="status" className="text-sm text-muted-foreground">
             Checking OCR configuration…
@@ -531,12 +632,41 @@ export function DocumentOcrPanel({
           <p role="status" className="text-sm text-muted-foreground">
             Checking OCR configuration…
           </p>
-        ) : !available.data?.configured ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Azure is not configured. Local capture remains available.
+        ) : !available.data.azure.enabled ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            Not enabled for this workspace. Local OCR is available and is used by default.
+          </p>
+        ) : !available.data.azure.configured ? (
+          <p role="alert" className="text-xs text-destructive">
+            Azure is enabled but not configured. Missing server settings:{" "}
+            {available.data.azure.missing.join(", ")}. Ask an administrator to add them, or use
+            local OCR.
           </p>
         ) : (
           <>
+            <p className="text-xs text-muted-foreground">
+              Sends this document (first {available.data.azure.pageLimit} pages, up to{" "}
+              {available.data.azure.fileLimitMB} MB) to Microsoft Azure for processing. Use it only
+              when you are allowed to share this document with Microsoft.
+            </p>
+            <label className="block text-xs font-medium">
+              Document type
+              <select
+                className="mt-1 block w-full rounded-md border bg-background px-2 py-1 text-sm"
+                value={azureModel}
+                disabled={start.isPending || Boolean(jobToken)}
+                onChange={(event) => setAzureModel(event.target.value as AzureModel)}
+              >
+                {(Object.keys(AZURE_MODEL_LABELS) as AzureModel[]).map((model) => (
+                  <option key={model} value={model}>
+                    {AZURE_MODEL_LABELS[model]}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block font-normal text-muted-foreground">
+                Bank statements are not sent to Azure; import them through Banking.
+              </span>
+            </label>
             <label className="flex items-start gap-2 text-sm">
               <input
                 type="checkbox"
@@ -545,22 +675,26 @@ export function DocumentOcrPanel({
                 onChange={(event) => setConfirmed(event.target.checked)}
                 className="mt-1"
               />
-              I understand this document will be sent securely to the configured Azure Document
-              Intelligence service for extraction.
+              I consent to sending this document to Microsoft Azure Document Intelligence for
+              extraction.
             </label>
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 type="button"
-                disabled={!confirmed || start.isPending || Boolean(jobToken)}
-                onClick={() => start.mutate({ companyId, attachmentId, consent: confirmed })}
+                disabled={
+                  !confirmed || start.isPending || Boolean(jobToken) || localCapture.isPending
+                }
+                onClick={() =>
+                  start.mutate({ companyId, attachmentId, consent: confirmed, model: azureModel })
+                }
               >
                 {start.isPending ? (
                   <Loader2 className="mr-1 size-4 animate-spin" />
                 ) : (
-                  <FileScan className="mr-1 size-4" />
+                  <Cloud className="mr-1 size-4" />
                 )}
-                Start Azure extraction
+                {start.isPending ? "Sending to Azure…" : "Start Azure extraction"}
               </Button>
               {jobToken ? (
                 <Button
@@ -578,7 +712,7 @@ export function DocumentOcrPanel({
                   Check Azure result
                 </Button>
               ) : null}
-              {jobToken ? (
+              {jobToken || result?.status === "failed" ? (
                 <Button
                   size="sm"
                   type="button"
@@ -590,7 +724,7 @@ export function DocumentOcrPanel({
                     setConfirmed(false);
                   }}
                 >
-                  Start new Azure extraction
+                  Start a new Azure extraction
                 </Button>
               ) : null}
             </div>
@@ -599,19 +733,36 @@ export function DocumentOcrPanel({
       </div>
       {result?.status === "pending" ? (
         <p role="status" className="text-xs text-muted-foreground">
-          Azure accepted the file. Check the result again once processing finishes.
+          Azure accepted the file ({AZURE_MODEL_LABELS[azureModel].toLowerCase()}). Check the result
+          {result.retryAfterSeconds
+            ? ` in about ${result.retryAfterSeconds} seconds`
+            : " once processing finishes"}
+          .
         </p>
       ) : result?.status === "failed" ? (
-        <p role="alert" className="text-xs text-destructive">
-          {friendlyAuthError(result.message)}
-        </p>
+        <div role="alert" className="space-y-2 text-xs text-destructive">
+          <p>{friendlyAuthError(result.message)}</p>
+          <Button
+            size="sm"
+            type="button"
+            variant="outline"
+            disabled={localCapture.isPending}
+            onClick={() => {
+              setJobToken(null);
+              setResult(null);
+              localCapture.mutate({ companyId, attachmentId });
+            }}
+          >
+            Use local OCR instead
+          </Button>
+        </div>
       ) : result?.status === "completed" ? (
         <div className="space-y-3">
           <p className="text-xs text-muted-foreground">
-            Processing:{" "}
+            Processed by:{" "}
             {result.source === "local"
-              ? "on this device (English OCR)"
-              : "Azure Document Intelligence"}
+              ? "local OCR on this device (PaddleOCR with Tesseract cross-check)"
+              : `Azure Document Intelligence (${AZURE_MODEL_IDS[result.model ?? "invoice"]})`}
             .
           </p>
           <div className="space-y-1 text-xs">
@@ -628,7 +779,7 @@ export function DocumentOcrPanel({
               );
             })}
           </div>
-          {result.source === "local" && result.previewUrl && result.previewContentType ? (
+          {result.previewUrl && result.previewContentType ? (
             <DocumentEvidenceMap
               fileUrl={result.previewUrl}
               contentType={result.previewContentType}

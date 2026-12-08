@@ -62,6 +62,61 @@ the Bills and Purchase Orders lists open their draft workflows; other modules, p
 bill creation, bulk capture/splitting, visual evidence mapping in this dialog, and context-aware
 two-/three-way matching at capture time remain follow-up work.
 
+## OCR providers and Azure Document Intelligence
+
+| Environment       | Default OCR                                   | Azure                         |
+| ----------------- | --------------------------------------------- | ----------------------------- |
+| Local development | Local capture (PaddleOCR + Tesseract, PDF.js) | Off unless explicitly enabled |
+| Vercel Preview    | Local capture                                 | Off unless explicitly enabled |
+| Vercel Production | Local capture                                 | Off unless explicitly enabled |
+
+`src/lib/documents/ocr-config.server.ts` is the single place that decides which methods a deployment
+offers. Local capture never depends on Azure settings. Azure is offered only when
+`DOCUMENT_OCR_AZURE_ENABLED=true` (or `DOCUMENT_OCR_PROVIDER=azure`, which also makes it the method
+shown first); credentials on the server are never enough on their own. Invalid values are reported in
+the panel and leave Azure off. Reading configuration and the availability check never call Azure.
+
+When a user explicitly chooses Azure (`src/lib/documents/ocr.functions.ts`):
+
+1. The company document MANAGE permission is checked first.
+2. Azure must be enabled and fully configured, otherwise the user gets a configuration error naming the
+   missing settings. StreakBooks never falls back to local OCR on its own; the user can retry or choose
+   local OCR.
+3. The user must tick a consent box for this document. Consent resets for every document.
+4. The attachment must be a private company document awaiting review, PDF/PNG/JPEG up to 8 MB.
+   Documents classified as statements are refused (bank statements use the Banking import).
+5. The document (first 3 pages) goes to the chosen model; the browser receives only a signed job token
+   bound to company, file, user, result and model, valid for 45 minutes.
+6. Start, completion and failure are audit-logged (`document.ocr.start|completed|failed`).
+
+| Document                  | Azure model (REST 2024-11-30, v4.0 GA)                                    |
+| ------------------------- | ------------------------------------------------------------------------- |
+| Purchase or sales invoice | `prebuilt-invoice`; the shared engine decides purchase vs sales           |
+| Receipt                   | `prebuilt-receipt`; no currency code means the total is left for the user |
+| Other scanned document    | `prebuilt-layout`; suggestions come from the shared engine                |
+| Bank statement            | Not sent to Azure                                                         |
+
+Azure layout lines become the provider-neutral `OcrResult`, so supplier/customer recognition,
+evidence, duplicate checks, purchase-order matching, account and tax suggestions run exactly as for
+local capture. Nothing is posted: results fill blank review fields only after the user applies them.
+
+Submission is never retried automatically (a repeated request could be billed twice). While polling,
+rate limits (429), Azure outages (5xx) and timeouts count as "still processing" and honour
+`Retry-After`; expired results (404) ask for a new extraction; rejected credentials (401/403) are
+reported as a configuration problem. Provider responses are capped at 4 MB.
+
+### Activating Azure later
+
+1. Create an Azure Document Intelligence resource and copy its endpoint and key.
+2. Add `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT` (`https://<name>.cognitiveservices.azure.com`).
+3. Add `AZURE_DOCUMENT_INTELLIGENCE_KEY`.
+4. Add `DOCUMENT_OCR_JOB_SIGNING_KEY`, a random secret of at least 32 characters
+   (for example `openssl rand -base64 48`).
+5. Keep `DOCUMENT_OCR_PROVIDER=paddle`.
+6. Set `DOCUMENT_OCR_AZURE_ENABLED=true`.
+7. Redeploy on Vercel after changing environment variables (Project → Settings → Environment
+   Variables, then redeploy Preview/Production). Never commit these values.
+
 ## Capability status
 
 | Capability                             | Local core                                                                                                                                                                                                           | Production status / evidence                                                                                                                                                                                                                                                                                                                                                                                      |

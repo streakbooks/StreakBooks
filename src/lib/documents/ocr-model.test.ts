@@ -6,6 +6,7 @@ import {
   minorUnits,
   parseAzureInvoiceSuggestions,
   parseAzureReceiptSuggestions,
+  suggestionForEvidenceField,
 } from "./ocr-model";
 
 describe("Files OCR suggestion mapping", () => {
@@ -96,6 +97,7 @@ describe("Files OCR suggestion mapping", () => {
       {
         documentType: "bill",
         reference: "BILL-17",
+        currencyCode: "USD",
         totalMinor: 12345,
       },
     );
@@ -106,6 +108,26 @@ describe("Files OCR suggestion mapping", () => {
       totalMinor: 12345,
       note: "Preserve me",
     });
+  });
+
+  it("keeps manually entered currency and amount paired when accepting suggestions", () => {
+    const blank = {
+      status: "needs_review" as const,
+      documentType: "unclassified" as const,
+      reference: null,
+      supplierName: null,
+      documentDate: null,
+      currencyCode: null,
+      totalMinor: null,
+      note: null,
+    };
+    expect(fillBlankReviewFields({ ...blank, currencyCode: "USD" }, { currencyCode: "JPY", totalMinor: 250 })).toMatchObject({ currencyCode: "USD", totalMinor: null });
+    expect(fillBlankReviewFields({ ...blank, totalMinor: 500 }, { currencyCode: "JPY" })).toMatchObject({ currencyCode: null, totalMinor: 500 });
+    expect(fillBlankReviewFields(blank, { totalMinor: 500 })).toMatchObject({ currencyCode: null, totalMinor: null });
+    expect(suggestionForEvidenceField("Total", { currencyCode: "JPY", totalMinor: 0 })).toEqual({ currencyCode: "JPY", totalMinor: 0 });
+    expect(suggestionForEvidenceField("Total", { totalMinor: 500 })).toBeNull();
+    expect(suggestionForEvidenceField("Line 1 tax", { currencyCode: "USD" })).toBeNull();
+    expect(suggestionForEvidenceField("Reference", { reference: "A1", totalMinor: 500 })).toEqual({ reference: "A1" });
   });
 
   it("does not accept truncated dates or currency codes", () => {

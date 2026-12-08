@@ -69,13 +69,15 @@ export function Fixture() {
           </button>
         ) : null}
         {url ? (
-          <PdfCanvasPreview
-            url={url}
-            renderKey="fixture"
-            title="Five page fixture"
-            className="h-[640px] w-full"
-            onDownload={() => setDownloads((value) => value + 1)}
-          />
+          <div style={{ height: 640 }}>
+            <PdfCanvasPreview
+              url={url}
+              renderKey="fixture"
+              title="Five page fixture"
+              className="h-full w-full"
+              onDownload={() => setDownloads((value) => value + 1)}
+            />
+          </div>
         ) : null}
         <p>Downloads: {downloads}</p>
         <p>Form submissions: {submissions}</p>

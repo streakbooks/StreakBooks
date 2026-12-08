@@ -88,7 +88,7 @@ export function DocumentReviewQueue({
   // Text typed in the amount box, kept until it is a valid amount (stored as minor units).
   const [amountDraft, setAmountDraft] = useState<string | null>(null);
   const [amountInvalid, setAmountInvalid] = useState(false);
-  const [inlineUrl, setInlineUrl] = useState<string | null>(null);
+  const [inlineUrl, setInlineUrl] = useState<{ scope: string; base64: string; url: string } | null>(null);
 
   const queue = useQuery({
     queryKey: ["document-review-queue", companyId, status, page],
@@ -125,10 +125,10 @@ export function DocumentReviewQueue({
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     const url = URL.createObjectURL(new Blob([bytes], { type: result.contentType }));
-    setInlineUrl(url);
+    setInlineUrl({ scope: `${companyId}:${selected?.attachment_id}`, base64: result.contentBase64, url });
     return () => URL.revokeObjectURL(url);
-  }, [preview.data]);
-  const previewUrl = preview.data?.kind === "url" ? preview.data.url : inlineUrl;
+  }, [preview.data, companyId, selected?.attachment_id]);
+  const previewUrl = preview.data?.kind === "url" ? preview.data.url : preview.data?.kind === "inline" && inlineUrl?.scope === `${companyId}:${selected?.attachment_id}` && inlineUrl.base64 === preview.data.contentBase64 ? inlineUrl.url : null;
 
   const save = useMutation({
     mutationFn: () => {

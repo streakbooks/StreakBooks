@@ -69,6 +69,7 @@ export function PdfCanvasPreview({
   title,
   className,
   onDownload,
+  onRefresh,
   downloadPending = false,
 }: {
   url: string;
@@ -78,6 +79,8 @@ export function PdfCanvasPreview({
   className?: string;
   /** Calls the host's authorized download endpoint, never the preview URL. */
   onDownload?: () => void;
+  /** Reauthorize and refresh an expired private preview URL before retrying. */
+  onRefresh?: () => Promise<unknown>;
   downloadPending?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -90,6 +93,7 @@ export function PdfCanvasPreview({
   urlRef.current = url;
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(1);
   const [pageInput, setPageInput] = useState("1");
@@ -213,12 +217,17 @@ export function PdfCanvasPreview({
         setNotFound(state === 1);
         if (matchesCount) setMatches(matchesCount);
       };
+      const onPageRendered = (event: { error?: unknown }) => {
+        if (!cancelled && event.error) setStatus("error");
+      };
+      eventBus.on("pagerendered", onPageRendered);
       eventBus.on("pagesinit", onInit);
       eventBus.on("pagechanging", onPage);
       eventBus.on("scalechanging", onScale);
       eventBus.on("updatefindmatchescount", onMatches);
       eventBus.on("updatefindcontrolstate", onFindState);
       cleanupViewer = () => {
+        eventBus.off("pagerendered", onPageRendered);
         eventBus.off("pagesinit", onInit);
         eventBus.off("pagechanging", onPage);
         eventBus.off("scalechanging", onScale);
@@ -402,6 +411,20 @@ export function PdfCanvasPreview({
     }
   };
 
+  const retry = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    setNotice("");
+    try {
+      await onRefresh?.();
+      setAttempt((value) => value + 1);
+    } catch {
+      setNotice("Could not refresh the private preview. Check your access and try again.");
+    } finally {
+      setRetrying(false);
+    }
+  };
+
   const batchStart = Math.floor((page - 1) / THUMBNAIL_BATCH) * THUMBNAIL_BATCH + 1;
   const thumbnailPages = Array.from(
     { length: Math.max(0, Math.min(THUMBNAIL_BATCH, total - batchStart + 1)) },
@@ -463,7 +486,7 @@ export function PdfCanvasPreview({
         {status === "error" ? (
           <div role="alert" className="p-2 text-sm">
             Preview is not available. Retry or use the host's download action.
-            <Button type="button" size="sm" variant="outline" onClick={() => setAttempt((value) => value + 1)}>Retry</Button>
+            <Button type="button" size="sm" variant="outline" disabled={retrying} onClick={() => void retry()}>{retrying ? "Refreshing…" : "Retry"}</Button>
           </div>
         ) : null}
         <div className="flex min-h-0 flex-1">

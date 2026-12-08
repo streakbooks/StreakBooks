@@ -199,10 +199,10 @@ export function PdfCanvasPreview({
         eventBus.off("updatefindcontrolstate", onFindState);
         // Older PDF.js declarations omit null although the runtime accepts it.
         viewer.setDocument(null as unknown as PDFDocumentProxy);
-        linkService.setDocument(null as unknown as PDFDocumentProxy);
+        linkService.setDocument(null as unknown as PDFDocumentProxy, null);
       };
       linkService.setViewer(viewer);
-      linkService.setDocument(document);
+      linkService.setDocument(document, null);
       viewer.setDocument(document);
     };
 
@@ -314,10 +314,10 @@ export function PdfCanvasPreview({
         <div className="flex flex-wrap items-center gap-1 border-b p-1" role="group" aria-label="PDF controls">
           <Button type="button" size="sm" variant="ghost" disabled={!ready} aria-pressed={thumbnails} onClick={() => setThumbnails(!thumbnails)}>Pages</Button>
           <Button type="button" size="sm" variant="ghost" disabled={!ready || page <= 1} aria-label="Previous page" onClick={() => goTo(page - 1)}>‹</Button>
-          <form className="flex items-center gap-1" onSubmit={(event) => { event.preventDefault(); goTo(Number(pageInput)); }}>
-            <input aria-label="Page number" inputMode="numeric" className="h-8 w-12 rounded border bg-background px-1 text-center text-xs" disabled={!ready} value={pageInput} onChange={(event) => setPageInput(event.target.value)} onBlur={() => setPageInput(String(page))} />
+          <div className="flex items-center gap-1">
+            <input aria-label="Page number" inputMode="numeric" className="h-8 w-12 rounded border bg-background px-1 text-center text-xs" disabled={!ready} value={pageInput} onChange={(event) => setPageInput(event.target.value)} onBlur={() => setPageInput(String(page))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); goTo(Number(pageInput)); } }} />
             <span className="text-xs">/ {total || "–"}</span>
-          </form>
+          </div>
           <Button type="button" size="sm" variant="ghost" disabled={!ready || page >= total} aria-label="Next page" onClick={() => goTo(page + 1)}>›</Button>
           <Button type="button" size="sm" variant="ghost" disabled={!ready || zoomPercent <= ZOOM_MIN * 100} aria-label="Zoom out" onClick={() => stepZoom(1 / 1.2)}>−</Button>
           <select className="h-8 rounded border bg-background px-1 text-xs" aria-label="PDF zoom" disabled={!ready} value={scale} onChange={(event) => changeScale(event.target.value)}>

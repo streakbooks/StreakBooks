@@ -58,4 +58,4 @@ VALUES
   ('20000000-0000-4000-8000-000000000012','10000000-0000-4000-8000-000000000011','3000','equity');
 INSERT INTO public.accounting_periods(company_id, start_date, end_date, status)
 VALUES ('10000000-0000-4000-8000-000000000011','2026-01-01','2027-12-31','open');
-INSERT INTO public.currency_decimals(code, decimals) VALUES ('INR', 2);
+INSERT INTO public.currency_decimals(code, decimal_places) VALUES ('INR', 2);

@@ -807,16 +807,21 @@ export const LAUNCHER_NAV_ITEMS = navItems.filter(
 );
 
 /** Permission-aware view models shared by the header, sidebar and launcher. */
+export type NavigationFeatures = { requisitionsEnabled?: boolean; inspectionEnabled?: boolean };
+
+export function destinationEnabled(path: string, options: NavigationFeatures): boolean {
+  return !/^\/purchases\/requisitions(?:\/|$)/.test(path) || options.requisitionsEnabled === true;
+}
+
 export function visiblePrimaryNavigation(
   can: (permission: Permission) => boolean,
-  options: { requisitionsEnabled?: boolean } = {},
+  options: NavigationFeatures = {},
 ): GlobalNavMenu[] {
   return GLOBAL_NAV_MENUS.flatMap((menu) => {
     if (menu.permission && !can(menu.permission)) return [];
     const entries = menu.entries.filter(
       (entry) =>
-        (!entry.permission || can(entry.permission)) &&
-        (entry.to !== "/purchases/requisitions" || options.requisitionsEnabled === true),
+        (!entry.permission || can(entry.permission)) && destinationEnabled(entry.to, options),
     );
     return entries.length > 0 ? [{ ...menu, entries }] : [];
   });

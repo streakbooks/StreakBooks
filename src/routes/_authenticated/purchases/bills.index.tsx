@@ -27,10 +27,12 @@ import {
   authoriseBill,
   exportBillsCsv,
   getBillsWorkspaceSummary,
+  listPendingBillVarianceExceptions,
   listBills,
   listRecurringBills,
   setRecurringBillActive,
   submitBillForApproval,
+  resolveBillVarianceException,
   type BillsWorkspaceTab,
 } from "@/lib/purchases/purchases.functions";
 import {
@@ -69,6 +71,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -306,6 +309,11 @@ function BillsWorkspace() {
   const [mobileView, setMobileView] = useState<MobileListView>("cards");
   const [showHelp, setShowHelp] = useState(false);
   const [prefs, setPrefs] = useState<BillsListWorkspacePrefs>(DEFAULT_BILLS_LIST_PREFS);
+  const [varianceInboxOpen, setVarianceInboxOpen] = useState(false);
+  const [pendingVariancePage, setPendingVariancePage] = useState(0);
+  const [varianceResolutionNotes, setVarianceResolutionNotes] = useState<Record<string, string>>(
+    {},
+  );
 
   const fetchBills = useServerFn(listBills);
   const fetchSummary = useServerFn(getBillsWorkspaceSummary);
@@ -317,6 +325,8 @@ function BillsWorkspace() {
   const { can } = useCan();
   const doSubmit = useServerFn(submitBillForApproval);
   const doSetRecurring = useServerFn(setRecurringBillActive);
+  const fetchPendingVariance = useServerFn(listPendingBillVarianceExceptions);
+  const resolveVariance = useServerFn(resolveBillVarianceException);
 
   useEffect(() => {
     setSearchDraft(q);
@@ -360,6 +370,36 @@ function BillsWorkspace() {
     queryKey: ["bills-workspace-summary", companyId],
     enabled: Boolean(companyId),
     queryFn: () => fetchSummary({ data: { companyId: companyId! } }),
+  });
+
+  const pendingVarianceQ = useQuery({
+    queryKey: ["pending-bill-variance-exceptions", companyId, pendingVariancePage],
+    enabled: Boolean(companyId),
+    queryFn: () =>
+      fetchPendingVariance({ data: { companyId: companyId!, offset: pendingVariancePage * 100 } }),
+  });
+
+  const resolveVarianceMutation = useMutation({
+    mutationFn: (input: { exceptionId: string; decision: "approve" | "reject" }) =>
+      resolveVariance({
+        data: {
+          companyId: companyId!,
+          exceptionId: input.exceptionId,
+          decision: input.decision,
+          resolutionNote: varianceResolutionNotes[input.exceptionId] ?? "",
+        },
+      }),
+    onSuccess: async (_result, input) => {
+      setVarianceResolutionNotes((current) => ({ ...current, [input.exceptionId]: "" }));
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["pending-bill-variance-exceptions", companyId] }),
+        qc.invalidateQueries({ queryKey: ["bill-variance-exceptions"] }),
+        qc.invalidateQueries({ queryKey: ["bill-po-match"] }),
+        qc.invalidateQueries({ queryKey: ["bills", companyId] }),
+      ]);
+      toast.success(input.decision === "approve" ? "Variance approved" : "Variance rejected");
+    },
+    onError: (error) => toast.error(friendlyAuthError(error)),
   });
 
   const billsQ = useQuery({
@@ -661,6 +701,26 @@ function BillsWorkspace() {
             </AlertDescription>
           </Alert>
         ) : null}
+
+        <QueryErrorState
+          queries={[pendingVarianceQ]}
+          title="Could not load the purchase variance inbox"
+        />
+        <Alert className="mb-4" aria-live="polite">
+          <AlertTitle>Purchase price variance queue</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {pendingVarianceQ.isError
+                ? "The pending exception queue is unavailable."
+                : pendingVarianceQ.isLoading
+                  ? "Loading pending exceptions…"
+                  : `${pendingVarianceQ.data?.exceptions.length ?? 0} pending exception${pendingVarianceQ.data?.exceptions.length === 1 ? "" : "s"} on page ${pendingVariancePage + 1}.`}
+            </span>
+            <Button size="sm" variant="outline" onClick={() => setVarianceInboxOpen(true)}>
+              Review exceptions
+            </Button>
+          </AlertDescription>
+        </Alert>
 
         {/* B. Workflow tabs */}
         <nav
@@ -1422,6 +1482,133 @@ function BillsWorkspace() {
             )}
           </>
         )}
+
+        <Sheet open={varianceInboxOpen} onOpenChange={setVarianceInboxOpen}>
+          <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+            <SheetHeader>
+              <SheetTitle>Purchase price variance inbox</SheetTitle>
+              <SheetDescription>
+                Pending exceptions keep their purchase bills out of matching until a separate
+                authorized reviewer records a decision.
+              </SheetDescription>
+            </SheetHeader>
+            {pendingVarianceQ.isLoading ? <LoadingState rows={2} /> : null}
+            {!pendingVarianceQ.isLoading &&
+            !pendingVarianceQ.isError &&
+            (pendingVarianceQ.data?.exceptions ?? []).length === 0 ? (
+              <EmptyState
+                title="No pending price exceptions"
+                description="All submitted supplier price variances have a decision."
+              />
+            ) : null}
+            <div className="mt-4 space-y-3">
+              {(pendingVarianceQ.data?.exceptions ?? []).map((exception) => {
+                const note = varianceResolutionNotes[exception.id] ?? "";
+                return (
+                  <article key={exception.id} className="rounded-lg border border-border p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold">Supplier price variance</p>
+                        <p className="text-xs text-muted-foreground">
+                          Submitted {new Date(exception.created_at).toLocaleString()}
+                        </p>
+                      </div>
+                      <Badge variant="secondary">Pending review</Badge>
+                    </div>
+                    <p className="mt-2 text-sm">{exception.reason}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Expected cumulative net{" "}
+                      {fromMinorUnits(
+                        BigInt(exception.expected_cumulative_net_minor),
+                        exception.currency_code,
+                      )}{" "}
+                      · invoiced{" "}
+                      {fromMinorUnits(
+                        BigInt(exception.actual_cumulative_net_minor),
+                        exception.currency_code,
+                      )}{" "}
+                      · tolerance{" "}
+                      {fromMinorUnits(BigInt(exception.tolerance_minor), exception.currency_code)}
+                    </p>
+                    <Link
+                      to="/purchases/bills/$billId"
+                      params={{ billId: exception.bill_id }}
+                      className="mt-2 inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      Open bill and matching details
+                    </Link>
+                    {can("purchases.authorise") ? (
+                      <div className="mt-3 space-y-2">
+                        <Label htmlFor={`variance-inbox-note-${exception.id}`}>Decision note</Label>
+                        <Textarea
+                          id={`variance-inbox-note-${exception.id}`}
+                          value={note}
+                          maxLength={1000}
+                          rows={2}
+                          onChange={(event) =>
+                            setVarianceResolutionNotes((current) => ({
+                              ...current,
+                              [exception.id]: event.target.value,
+                            }))
+                          }
+                        />
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            disabled={note.trim().length < 8 || resolveVarianceMutation.isPending}
+                            onClick={() =>
+                              resolveVarianceMutation.mutate({
+                                exceptionId: exception.id,
+                                decision: "approve",
+                              })
+                            }
+                          >
+                            Approve exception
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={note.trim().length < 8 || resolveVarianceMutation.isPending}
+                            onClick={() =>
+                              resolveVarianceMutation.mutate({
+                                exceptionId: exception.id,
+                                decision: "reject",
+                              })
+                            }
+                          >
+                            Reject exception
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={pendingVariancePage === 0}
+                onClick={() => setPendingVariancePage((page) => Math.max(0, page - 1))}
+              >
+                Previous 100
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                Page {pendingVariancePage + 1}
+                {pendingVarianceQ.data?.hasMore ? " · more results" : ""}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!pendingVarianceQ.data?.hasMore}
+                onClick={() => setPendingVariancePage((page) => page + 1)}
+              >
+                Next 100
+              </Button>
+            </div>
+          </SheetContent>
+        </Sheet>
 
         <Sheet open={Boolean(previewBill)} onOpenChange={(o) => !o && setPreviewId(null)}>
           <SheetContent className="w-full overflow-y-auto sm:max-w-lg">

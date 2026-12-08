@@ -49,4 +49,17 @@ describe("procurement profile presets", () => {
         .success,
     ).toBe(true);
   });
+
+  it("keeps PO invoice price matching exact by default and bounds tolerance values", () => {
+    expect(purchasesConfigSchema.parse({}).po_price_tolerance_minor).toBe(0);
+    expect(purchasesConfigSchema.parse({}).po_price_tolerance_bps).toBe(0);
+    expect(
+      purchasesConfigSchema.safeParse({
+        po_price_tolerance_minor: 500,
+        po_price_tolerance_bps: 250,
+      }).success,
+    ).toBe(true);
+    expect(purchasesConfigSchema.safeParse({ po_price_tolerance_minor: -1 }).success).toBe(false);
+    expect(purchasesConfigSchema.safeParse({ po_price_tolerance_bps: 10001 }).success).toBe(false);
+  });
 });

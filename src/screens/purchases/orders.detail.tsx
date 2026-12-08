@@ -15,6 +15,7 @@ import {
   managePurchaseOrder,
   receivePurchaseOrder,
   reversePurchaseReceipt,
+  recordPurchaseOrderSupplierConfirmation,
   inspectPurchaseOrderReceipt,
   reversePurchaseOrderReceiptInspection,
 } from "@/lib/purchases/po-controls.functions";
@@ -98,6 +99,7 @@ export function PurchaseOrderDetailScreen({
   const save = useServerFn(savePurchaseOrder);
   const receive = useServerFn(receivePurchaseOrder);
   const reverse = useServerFn(reversePurchaseReceipt);
+  const confirmSupplier = useServerFn(recordPurchaseOrderSupplierConfirmation);
   const inspect = useServerFn(inspectPurchaseOrderReceipt);
   const reverseInspection = useServerFn(reversePurchaseOrderReceiptInspection);
   const getConfig = useServerFn(getOrganisationConfig);
@@ -107,6 +109,11 @@ export function PurchaseOrderDetailScreen({
   const [comment, setComment] = useState("");
   const [metadataOpen, setMetadataOpen] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [supplierConfirmationOpen, setSupplierConfirmationOpen] = useState(false);
+  const [supplierAcknowledgedOn, setSupplierAcknowledgedOn] = useState(todayDate);
+  const [supplierReference, setSupplierReference] = useState("");
+  const [confirmedQuantities, setConfirmedQuantities] = useState<Record<string, string>>({});
+  const [promisedDates, setPromisedDates] = useState<Record<string, string>>({});
   const [inspectionReceiptId, setInspectionReceiptId] = useState<string | null>(null);
   const [inspectionAccepted, setInspectionAccepted] = useState<Record<string, string>>({});
   const [inspectionReversalId, setInspectionReversalId] = useState<string | null>(null);
@@ -121,6 +128,7 @@ export function PurchaseOrderDetailScreen({
   const [returnReason, setReturnReason] = useState("");
   const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
   const receiptRequest = useRef(crypto.randomUUID());
+  const supplierConfirmationRequest = useRef(crypto.randomUUID());
   const inspectionRequest = useRef(crypto.randomUUID());
   const inspectionReversalRequest = useRef(crypto.randomUUID());
   const duplicateRequest = useRef(crypto.randomUUID());
@@ -229,6 +237,34 @@ export function PurchaseOrderDetailScreen({
       setReference("");
       await refresh();
       toast.success("Goods receipt recorded");
+    },
+    onError: failure,
+  });
+  const supplierConfirmationMutation = useMutation({
+    mutationFn: () =>
+      confirmSupplier({
+        data: {
+          companyId,
+          orderId,
+          requestId: supplierConfirmationRequest.current,
+          acknowledgedOn: supplierAcknowledgedOn,
+          supplierReference,
+          lines: Object.entries(confirmedQuantities)
+            .filter(([, value]) => Number(value) > 0)
+            .map(([lineId, value]) => ({
+              lineId,
+              confirmedQuantity: Number(value),
+              deliveryDate: promisedDates[lineId] || null,
+            })),
+        },
+      }),
+    onSuccess: async () => {
+      setSupplierConfirmationOpen(false);
+      supplierConfirmationRequest.current = crypto.randomUUID();
+      setConfirmedQuantities({});
+      setPromisedDates({});
+      await refresh();
+      toast.success("Supplier confirmation recorded in order activity");
     },
     onError: failure,
   });
@@ -374,6 +410,7 @@ export function PurchaseOrderDetailScreen({
   const pending =
     actionMutation.isPending ||
     convertMutation.isPending ||
+    supplierConfirmationMutation.isPending ||
     receiveMutation.isPending ||
     reverseMutation.isPending ||
     inspectionMutation.isPending ||
@@ -410,10 +447,14 @@ export function PurchaseOrderDetailScreen({
     outstandingQuantity: outstanding,
     today: todayDate(),
   });
+  const twoReviews =
+    order.second_approval_threshold_minor != null &&
+    Number(order.total_minor) >= order.second_approval_threshold_minor;
   const canDecide =
     can("purchases.authorise") &&
     approval === "pending" &&
     order.submitted_by !== user.id &&
+    order.first_reviewer_id !== user.id &&
     order.created_by !== user.id;
   const receiptValid =
     receiptDate &&
@@ -665,6 +706,13 @@ export function PurchaseOrderDetailScreen({
               </Button>
             </>
           ) : null}
+          {twoReviews && approval === "pending" && (
+            <p role="status" className="w-full text-sm font-medium">
+              {order.first_reviewer_id
+                ? "1 of 2 approvals recorded. A different authorised reviewer must complete approval."
+                : "Two independent approvals required. Awaiting the first review."}
+            </p>
+          )}
           {canDecide ? (
             <>
               <Button size="sm" disabled={pending} onClick={() => openAction("approve")}>
@@ -712,6 +760,38 @@ export function PurchaseOrderDetailScreen({
               onClick={() => setMetadataOpen(true)}
             >
               Delivery &amp; terms
+            </Button>
+          ) : null}
+          {can("purchases.draft") &&
+          controlsAvailable &&
+          ["sent", "partially_received"].includes(order.status) ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={pending}
+              onClick={() => {
+                setSupplierAcknowledgedOn(order.acknowledged_on || todayDate());
+                setSupplierReference(order.supplier_reference || "");
+                setConfirmedQuantities(
+                  Object.fromEntries(
+                    lines.map((line) => [
+                      line.id,
+                      String(
+                        remainingToReceive({
+                          lineId: line.id,
+                          orderedQuantity: Number(line.quantity),
+                          quantityReceived: Number(line.quantity_received ?? 0),
+                        }),
+                      ),
+                    ]),
+                  ),
+                );
+                setPromisedDates({});
+                supplierConfirmationRequest.current = crypto.randomUUID();
+                setSupplierConfirmationOpen(true);
+              }}
+            >
+              Record supplier confirmation
             </Button>
           ) : null}
           {can("purchases.draft") && controlsAvailable && receivable && outstanding > 0 ? (
@@ -1062,7 +1142,28 @@ export function PurchaseOrderDetailScreen({
                 <ol className="divide-y rounded-lg border">
                   {activity.data.history.map((event) => (
                     <li key={event.id} className="flex flex-wrap justify-between gap-2 p-3 text-sm">
-                      <span>{event.action.replaceAll("_", " ").replaceAll(".", " ")}</span>
+                      <span>
+                        {event.action === "supplier_confirmation"
+                          ? `Supplier confirmation · ${String(event.details["supplier_reference"] || "No supplier reference")} · acknowledged ${String(event.details["acknowledged_on"] || "date not recorded")}`
+                          : event.action.replaceAll("_", " ").replaceAll(".", " ")}
+                        {event.action === "supplier_confirmation" &&
+                        Array.isArray(event.details["lines"]) ? (
+                          <span className="mt-1 block text-xs text-muted-foreground">
+                            {event.details["lines"]
+                              .map((line) => {
+                                if (!line || typeof line !== "object" || Array.isArray(line))
+                                  return "";
+                                const detail = line as Record<string, unknown>;
+                                const orderLine = lines.find(
+                                  (item) => item.id === detail["lineId"],
+                                );
+                                return `${orderLine?.description || "Order line"}: ${String(detail["confirmedQuantity"])} confirmed${detail["deliveryDate"] ? ` · due ${String(detail["deliveryDate"])}` : ""}`;
+                              })
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        ) : null}
+                      </span>
                       <time dateTime={event.created_at} className="text-muted-foreground">
                         {fmt.dateTime(event.created_at)}
                       </time>
@@ -1233,6 +1334,125 @@ export function PurchaseOrderDetailScreen({
             </Button>
             <Button disabled={pending || !receiptValid} onClick={() => receiveMutation.mutate()}>
               {receiveMutation.isPending ? "Recording…" : "Record receipt"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={supplierConfirmationOpen}
+        onOpenChange={(open) => {
+          if (!supplierConfirmationMutation.isPending) setSupplierConfirmationOpen(open);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Record supplier confirmation</DialogTitle>
+            <DialogDescription>
+              Capture the supplier response received outside StreakBooks. This creates an audit
+              record and updates the order delivery summary; it does not contact the supplier.
+            </DialogDescription>
+          </DialogHeader>
+          <fieldset disabled={supplierConfirmationMutation.isPending} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="supplier-acknowledged-on">Acknowledged on</Label>
+                <Input
+                  id="supplier-acknowledged-on"
+                  type="date"
+                  max={todayDate()}
+                  value={supplierAcknowledgedOn}
+                  onChange={(event) => setSupplierAcknowledgedOn(event.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="supplier-ack-reference">Supplier confirmation reference</Label>
+                <Input
+                  id="supplier-ack-reference"
+                  maxLength={200}
+                  value={supplierReference}
+                  onChange={(event) => setSupplierReference(event.target.value)}
+                  placeholder="Optional"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-sm font-medium">Confirmed quantities and delivery dates</h3>
+              <div className="overflow-x-auto rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Order item</TableHead>
+                      <TableHead>Outstanding</TableHead>
+                      <TableHead>Confirmed</TableHead>
+                      <TableHead>Promised delivery</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lines.map((line) => {
+                      const outstanding = remainingToReceive({
+                        lineId: line.id,
+                        orderedQuantity: Number(line.quantity),
+                        quantityReceived: Number(line.quantity_received ?? 0),
+                      });
+                      return (
+                        <TableRow key={line.id}>
+                          <TableCell className="min-w-48">{line.description}</TableCell>
+                          <TableCell>{formatQuantity(outstanding)}</TableCell>
+                          <TableCell className="min-w-32">
+                            <Input
+                              aria-label={`${line.description} confirmed quantity`}
+                              inputMode="decimal"
+                              value={confirmedQuantities[line.id] ?? ""}
+                              placeholder="0"
+                              disabled={outstanding === 0}
+                              onChange={(event) =>
+                                setConfirmedQuantities((current) => ({
+                                  ...current,
+                                  [line.id]: event.target.value,
+                                }))
+                              }
+                            />
+                          </TableCell>
+                          <TableCell className="min-w-44">
+                            <Input
+                              aria-label={`${line.description} promised delivery date`}
+                              type="date"
+                              min={todayDate()}
+                              value={promisedDates[line.id] ?? ""}
+                              disabled={outstanding === 0}
+                              onChange={(event) =>
+                                setPromisedDates((current) => ({
+                                  ...current,
+                                  [line.id]: event.target.value,
+                                }))
+                              }
+                            />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          </fieldset>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={supplierConfirmationMutation.isPending}
+              onClick={() => setSupplierConfirmationOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={
+                pending ||
+                !supplierAcknowledgedOn ||
+                !Object.values(confirmedQuantities).some((value) => Number(value) > 0)
+              }
+              onClick={() => supplierConfirmationMutation.mutate()}
+            >
+              {supplierConfirmationMutation.isPending ? "Recording…" : "Record confirmation"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -16,6 +16,8 @@ const state: PurchaseOrderDetail = {
   created_by: "maker",
   submitted_by: mode === "pending" ? "maker" : null,
   submitted_at: null,
+  second_approval_threshold_minor: location.search.includes("dual=1") ? 0 : null,
+  first_reviewer_id: null,
   approved_by: null,
   approved_at: null,
   approval_comment: null,
@@ -60,7 +62,11 @@ export const managePurchaseOrder = async ({
     state.approval_state = "pending";
     state.submitted_by = "maker";
   }
-  if (data.action === "approve") state.approval_state = "approved";
+  if (data.action === "approve") {
+    if (state.second_approval_threshold_minor === 0 && !state.first_reviewer_id)
+      state.first_reviewer_id = "reviewer";
+    else state.approval_state = "approved";
+  }
   if (data.action === "send") state.status = "sent";
   if (data.action === "metadata")
     Object.assign(state, {
@@ -109,6 +115,47 @@ export const receivePurchaseOrder = async ({
     inspection: null,
   });
   return { id: state.id, status: state.status, receiptId: "receipt", updated: 1 };
+};
+export const recordPurchaseOrderSupplierConfirmation = async ({
+  data,
+}: {
+  data: {
+    acknowledgedOn: string;
+    supplierReference: string;
+    lines: Array<{ lineId: string; confirmedQuantity: number; deliveryDate: string | null }>;
+  };
+}) => {
+  state.acknowledged_on = data.acknowledgedOn;
+  state.supplier_reference = data.supplierReference || state.supplier_reference;
+  state.expected_delivery_date =
+    data.lines
+      .map((line) => line.deliveryDate)
+      .filter((date): date is string => Boolean(date))
+      .sort()
+      .at(-1) ?? state.expected_delivery_date;
+  state.version++;
+  activity.history.unshift({
+    id: crypto.randomUUID(),
+    action: "supplier_confirmation",
+    actor_user_id: "maker",
+    details: {
+      acknowledged_on: data.acknowledgedOn,
+      supplier_reference: data.supplierReference,
+      lines: data.lines.map((line) => ({
+        lineId: line.lineId,
+        confirmedQuantity: line.confirmedQuantity,
+        deliveryDate: line.deliveryDate,
+      })),
+    },
+    created_at: new Date().toISOString(),
+  });
+  return {
+    id: state.id,
+    orderId: state.id,
+    status: state.status,
+    version: state.version,
+    replayed: false,
+  };
 };
 export const reversePurchaseReceipt = async () => {
   state.purchase_order_lines[0].quantity_received = 0;
@@ -162,3 +209,42 @@ export const savePurchaseOrder = async () => ({
   orderNumber: "PO-0043",
   version: 1,
 });
+export const listPurchaseOrders = async ({ data }: { data: { status: string } }) => {
+  const inspectionEnabled = location.search.includes("fourway=on");
+  const rows =
+    data.status === "billable" && inspectionEnabled
+      ? []
+      : [
+          {
+            id: "order",
+            order_number: "PO-Queue",
+            currency_code: "GBP",
+            order_date: "2026-11-18",
+            status: "partially_received",
+            total_minor: 100,
+            contacts: { name: "Queue supplier" },
+            outstanding_lines: 1,
+            inspection_lines: inspectionEnabled ? 1 : 0,
+            billable_quantity: inspectionEnabled ? 0 : 1,
+          },
+        ];
+  return { rows, total: rows.length, page: 1, pageSize: 25, inspectionEnabled };
+};
+export const listPayments = async ({ data }: { data: { q: string; page: number } }) => {
+  const rows =
+    data.q === "missing"
+      ? []
+      : [
+          {
+            id: "p1",
+            payment_date: "2026-12-01",
+            currency_code: "JPY",
+            reference: "Tokyo-01",
+            amount_minor: 1250,
+            unallocated_minor: 100,
+            contacts: { name: "Supplier A" },
+            status: "paid",
+          },
+        ];
+  return { rows, total: rows.length };
+};

@@ -11,6 +11,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { postJournal } from "@/lib/accounting/posting-engine";
+import { seedSupplierPayment } from "./seed-supplier-payment";
 import { requireAccountByCode } from "@/lib/purchases/accounts";
 import {
   DEMO_AS_OF,
@@ -566,8 +567,8 @@ export async function seedDemoCompanyData(
     subtotal: 400_000,
     tax: 80_000,
     total: 480_000,
-    paid: 480_000,
-    status: "paid",
+    paid: 0,
+    status: "authorised",
     accountId: expenseId,
     description: "Office supplies Q2",
   });
@@ -675,42 +676,6 @@ export async function seedDemoCompanyData(
       created_by: userId,
     } as never);
     if (!error) documents += 1;
-  }
-
-  // Supplier payment
-  if (!(await existsBy(supabase, "supplier_payments", companyId, "reference", "SPAY-2001"))) {
-    const { data: bill } = await supabase
-      .from("purchase_bills" as never)
-      .select("id" as never)
-      .eq("company_id" as never, companyId as never)
-      .eq("bill_number" as never, "BILL-2001" as never)
-      .maybeSingle();
-    const { data: pay, error } = await supabase
-      .from("supplier_payments" as never)
-      .insert({
-        company_id: companyId,
-        contact_id: office,
-        payment_date: "2025-07-05",
-        bank_account_id: bankGl,
-        currency_code: DEMO_CURRENCY,
-        amount_minor: 480_000,
-        reference: "SPAY-2001",
-        memo: "Demo payment BILL-2001",
-        status: "authorised",
-        unallocated_minor: 0,
-        created_by: userId,
-      } as never)
-      .select("id")
-      .single();
-    if (!error && pay && bill) {
-      await supabase.from("supplier_payment_allocations" as never).insert({
-        company_id: companyId,
-        payment_id: (pay as { id: string }).id,
-        bill_id: (bill as { id: string }).id,
-        amount_minor: 480_000,
-      } as never);
-      documents += 1;
-    }
   }
 
   // Purchase credit note
@@ -857,6 +822,13 @@ export async function seedDemoCompanyData(
   let journalsPosted = 0;
   const journalByKey = new Map<string, string>();
   for (const spec of DEMO_JOURNAL_SPECS) {
+    if (spec.key === "demo:pay-2001") {
+      if (await seedSupplierPayment(supabase, companyId, office, bankGl)) {
+        documents += 1;
+        journalsPosted += 1;
+      }
+      continue;
+    }
     const lines = spec.lines.map((l) => {
       const account_id = byCode.get(l.code);
       if (!account_id) throw new Error(`Missing account ${l.code}`);
@@ -1175,16 +1147,6 @@ async function linkDemoDocumentsToJournals(
       .update({ posted_journal_id: purchaseCreditJid } as never)
       .eq("company_id" as never, companyId as never)
       .eq("credit_number" as never, "PCN-1" as never)
-      .is("posted_journal_id" as never, null as never);
-  }
-
-  const supplierPaymentJid = journalByKey.get("demo:pay-2001");
-  if (supplierPaymentJid) {
-    await supabase
-      .from("supplier_payments" as never)
-      .update({ posted_journal_id: supplierPaymentJid } as never)
-      .eq("company_id" as never, companyId as never)
-      .eq("reference" as never, "SPAY-2001" as never)
       .is("posted_journal_id" as never, null as never);
   }
 

@@ -9,7 +9,8 @@ import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { ListSkeleton, EmptyState } from "@/components/common/states";
 import { ListWorkspace } from "@/components/workspace/ListWorkspace";
 import { ListToolbar } from "@/components/common/ListTools";
-import { useListSearch } from "@/hooks/use-list-search";
+import { useState } from "react";
+import { useDebounced } from "@/hooks/use-debounced";
 import { fromMinorUnits } from "@/lib/accounting/money";
 import { Button } from "@/components/ui/button";
 import { TableCard } from "@/components/common/table-card";
@@ -23,38 +24,45 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-type PaymentRow = {
-  id: string;
-  payment_date: string;
-  status: string;
-  amount_minor: number;
-  unallocated_minor: number;
-  contacts: { name: string } | null;
+const queues = {
+  all: "All payments",
+  unallocated: "Unallocated",
+  paid: "Paid",
+  void: "Void",
+  draft: "Draft",
 };
 
 export const Route = createFileRoute("/_authenticated/purchases/payments/")({
   head: () => ({ meta: [{ title: "Supplier payments — StreakBooks" }] }),
   component: PaymentsList,
+  validateSearch: (input: Record<string, unknown>): { queue?: string } => {
+    const queue = input["queue"];
+    return typeof queue === "string" && Object.hasOwn(queues, queue) ? { queue } : {};
+  },
 });
 
 function PaymentsList() {
+  const { company } = useActiveCompany();
+  const { queue = "all" } = Route.useSearch();
+  return <PaymentsWorkspace key={company?.id + ":" + queue} queue={queue} />;
+}
+function PaymentsWorkspace({ queue }: { queue: string }) {
   const { company } = useActiveCompany();
   const fmt = useFormat();
   const canPay = useCanDo("purchases.payment");
   const fetchPayments = useServerFn(listPayments);
   const companyId = company?.id;
-  const currency = company?.base_currency ?? "GBP";
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const q = useDebounced(search, 250);
   const query = useQuery({
-    queryKey: ["payments", companyId],
+    queryKey: ["payments", companyId, queue, q, page],
     enabled: Boolean(companyId),
-    queryFn: () => fetchPayments({ data: { companyId: companyId! } }),
+    queryFn: () => fetchPayments({ data: { companyId: companyId!, queue, q, page } }),
   });
 
-  const rows = (query.data ?? []) as PaymentRow[];
-  const list = useListSearch(
-    rows,
-    (p) => `${p.payment_date} ${p.contacts?.name ?? ""} ${p.status}`,
-  );
+  const rows = query.data?.rows ?? [];
+  const total = query.data?.total ?? 0;
 
   if (!companyId) return <EmptyState title="No organisation" description="Select a company." />;
 
@@ -79,13 +87,63 @@ function PaymentsList() {
         ) : undefined
       }
     >
+      <nav aria-label="Payment filters" className="mb-3 flex flex-wrap gap-1">
+        {Object.entries(queues).map(([value, label]) => (
+          <Button key={value} size="sm" variant={queue === value ? "secondary" : "ghost"} asChild>
+            <Link
+              to="/purchases/payments"
+              search={value === "all" ? {} : { queue: value }}
+              aria-current={queue === value ? "page" : undefined}
+            >
+              {label}
+            </Link>
+          </Button>
+        ))}
+      </nav>
+      <ListToolbar
+        query={search}
+        onQuery={(value) => {
+          setSearch(value);
+          setPage(1);
+        }}
+        shown={rows.length}
+        total={total}
+        placeholder="Search supplier, reference, date or currency"
+        exportCsv={
+          query.isSuccess && search === q && rows.length
+            ? {
+                company: company?.name ?? "",
+                title: "Supplier payments — current page",
+                currency: "Per row",
+                headers: [
+                  "Date",
+                  "Supplier",
+                  "Reference",
+                  "Status",
+                  "Currency",
+                  "Amount",
+                  "Unallocated",
+                ],
+                rows: rows.map((r) => [
+                  r.payment_date,
+                  r.contacts?.name ?? "",
+                  r.reference ?? "",
+                  r.status,
+                  r.currency_code,
+                  fromMinorUnits(BigInt(r.amount_minor), r.currency_code),
+                  fromMinorUnits(BigInt(r.unallocated_minor), r.currency_code),
+                ]),
+              }
+            : undefined
+        }
+      />
       {query.isPending ? (
         <ListSkeleton />
       ) : query.isError ? (
         <QueryErrorState queries={[query]} title="Could not load payments" />
       ) : !query.isSuccess ? (
         <ListSkeleton />
-      ) : (query.data ?? []).length === 0 ? (
+      ) : total === 0 && !search && queue === "all" ? (
         <EmptyState
           title="No payments"
           description={
@@ -95,26 +153,27 @@ function PaymentsList() {
         />
       ) : (
         <>
-          <ListToolbar
-            query={list.query}
-            onQuery={list.setQuery}
-            shown={list.filtered.length}
-            total={rows.length}
-            placeholder="Search payments"
-            exportCsv={{
-              company: company?.name ?? "",
-              title: "Supplier payments",
-              currency,
-              headers: ["Date", "Supplier", "Status", "Amount", "Unallocated"],
-              rows: list.filtered.map((r) => [
-                r.payment_date,
-                r.contacts?.name ?? "",
-                r.status,
-                fromMinorUnits(BigInt(r.amount_minor), currency),
-                fromMinorUnits(BigInt(r.unallocated_minor), currency),
-              ]),
-            }}
-          />
+          <div className="mb-3 flex items-center gap-2 text-sm">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page === 1}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous
+            </Button>
+            <span role="status">
+              Page {page} · {total} payments
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page * 25 >= total}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </Button>
+          </div>
           <TableCard>
             <Table>
               <TableHeader>
@@ -122,12 +181,18 @@ function PaymentsList() {
                   <TableHead>Date</TableHead>
                   <TableHead>Supplier</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Currency</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                   <TableHead className="text-right">Unallocated</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {list.filtered.map((p) => (
+                {!rows.length && (
+                  <TableRow>
+                    <TableCell colSpan={6}>No payments match these filters.</TableCell>
+                  </TableRow>
+                )}
+                {rows.map((p) => (
                   <TableRow key={p.id}>
                     <TableCell>
                       <Link
@@ -145,6 +210,9 @@ function PaymentsList() {
                         className="block w-full rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                       >
                         {p.contacts?.name ?? "—"}
+                        {p.reference && (
+                          <span className="block text-xs text-muted-foreground">{p.reference}</span>
+                        )}
                       </Link>
                     </TableCell>
                     <TableCell>
@@ -156,13 +224,14 @@ function PaymentsList() {
                         <StatusBadge status={p.status} />
                       </Link>
                     </TableCell>
+                    <TableCell>{p.currency_code}</TableCell>
                     <TableCell className="money">
                       <Link
                         to="/purchases/payments/$paymentId"
                         params={{ paymentId: p.id }}
                         className="block w-full rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                       >
-                        {fmt.money(p.amount_minor, currency)}
+                        {fmt.money(p.amount_minor, p.currency_code)}
                       </Link>
                     </TableCell>
                     <TableCell className="money">
@@ -171,7 +240,7 @@ function PaymentsList() {
                         params={{ paymentId: p.id }}
                         className="block w-full rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                       >
-                        {fmt.money(p.unallocated_minor, currency)}
+                        {fmt.money(p.unallocated_minor, p.currency_code)}
                       </Link>
                     </TableCell>
                   </TableRow>

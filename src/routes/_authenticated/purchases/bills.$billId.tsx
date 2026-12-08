@@ -17,12 +17,15 @@ import {
   getBill,
   getBillNeighbors,
   getBillPurchaseOrderMatch,
+  listBillVarianceExceptions,
   listBillActivity,
   listBillNotes,
   listSuppliers,
   rejectBillApproval,
   saveBillDraft,
   updatePurchaseOrderBillDetails,
+  updatePurchaseOrderBillLinePrice,
+  resolveBillVarianceException,
   submitBillForApproval,
   SUPPLIER_CREDIT_LIMIT_ACK_REQUIRED,
   voidBill,
@@ -211,6 +214,9 @@ function BillDocumentWorkspace() {
   const { can } = useCan();
   const saveDraft = useServerFn(saveBillDraft);
   const savePoDetails = useServerFn(updatePurchaseOrderBillDetails);
+  const savePoLinePrice = useServerFn(updatePurchaseOrderBillLinePrice);
+  const fetchVarianceExceptions = useServerFn(listBillVarianceExceptions);
+  const resolveVarianceException = useServerFn(resolveBillVarianceException);
   const doAuthorise = useServerFn(authoriseBill);
   const fetchPoMatch = useServerFn(getBillPurchaseOrderMatch);
   const doVoid = useServerFn(voidBill);
@@ -242,6 +248,11 @@ function BillDocumentWorkspace() {
   const [paymentTermsDays, setPaymentTermsDays] = useState<number | null>(null);
   const [taxCalculation, setTaxCalculation] = useState<TaxCalculationMode>("exclusive");
   const [fxRate, setFxRate] = useState("");
+  const [poInvoiceUnitPrices, setPoInvoiceUnitPrices] = useState<Record<string, string>>({});
+  const [poInvoiceVarianceReasons, setPoInvoiceVarianceReasons] = useState<Record<string, string>>(
+    {},
+  );
+  const [varianceResolutionNote, setVarianceResolutionNote] = useState("");
   const [acknowledgeDuplicate, setAcknowledgeDuplicate] = useState(false);
   const [ackCreditLimit, setAckCreditLimit] = useState(false);
   const [address, setAddress] = useState<BillEditorAddress>({
@@ -268,6 +279,11 @@ function BillDocumentWorkspace() {
 
   const bill = query.data as BillPayload | undefined;
   const canEdit = bill?.status === "draft" || bill?.status === "awaiting_approval";
+  const varianceExceptionsQ = useQuery({
+    queryKey: ["bill-variance-exceptions", companyId, billId],
+    enabled: Boolean(companyId && bill?.purchase_order_id),
+    queryFn: () => fetchVarianceExceptions({ data: { companyId: companyId!, billId } }),
+  });
 
   const neighborsQ = useQuery({
     queryKey: ["bill-neighbors", companyId, billId],
@@ -377,6 +393,14 @@ function BillDocumentWorkspace() {
     setAcknowledgeDuplicate(editor.acknowledgeDuplicate);
     setAddress(editor.address);
     setLines(editor.lines);
+    setPoInvoiceUnitPrices(
+      Object.fromEntries(
+        bill.purchase_bill_lines.map((line) => [
+          line.id,
+          fromMinorUnits(BigInt(line.unit_price_minor ?? 0), bill.currency_code || baseCurrency),
+        ]),
+      ),
+    );
     baselineRef.current = billEditorSnapshot(editor);
     setHydrated(true);
   }, [bill, hydrated, baseCurrency]);
@@ -388,6 +412,9 @@ function BillDocumentWorkspace() {
     await queryClient.invalidateQueries({ queryKey: ["bill-notes", companyId, billId] });
     await queryClient.invalidateQueries({ queryKey: ["bill-activity", companyId, billId] });
     await queryClient.invalidateQueries({ queryKey: ["bill-po-match", companyId, billId] });
+    await queryClient.invalidateQueries({
+      queryKey: ["bill-variance-exceptions", companyId, billId],
+    });
   };
 
   const editorState: BillEditorState = {
@@ -453,6 +480,65 @@ function BillDocumentWorkspace() {
       const msg = friendlyAuthError(e);
       setFormError(msg);
       toast.error(msg);
+    },
+  });
+
+  const poLinePriceMutation = useMutation({
+    mutationFn: (input: { lineId: string; unitPrice: string; discountMinor: number }) => {
+      if (!companyId || !bill || !bill.purchase_order_id) throw new Error("Linked bill required");
+      const unitPriceMinor = Number(toMinorUnits(input.unitPrice, currency));
+      if (!Number.isSafeInteger(unitPriceMinor) || unitPriceMinor < 0) {
+        throw new Error("Enter a valid non-negative invoice unit price");
+      }
+      return savePoLinePrice({
+        data: {
+          companyId,
+          billId,
+          lineId: input.lineId,
+          unitPriceMinor,
+          discountMinor: input.discountMinor,
+          expectedUpdatedAt: bill.updated_at,
+          exceptionReason: poInvoiceVarianceReasons[input.lineId] ?? "",
+        },
+      });
+    },
+    onSuccess: async () => {
+      setPoInvoiceVarianceReasons({});
+      await invalidate();
+      toast.success("Supplier invoice price saved; matching exceptions are shown below");
+    },
+    onError: (error) => {
+      const message = friendlyAuthError(error);
+      setFormError(message);
+      toast.error(message);
+    },
+  });
+
+  const varianceResolutionMutation = useMutation({
+    mutationFn: (input: { exceptionId: string; decision: "approve" | "reject" }) => {
+      if (!companyId) throw new Error("No organisation");
+      return resolveVarianceException({
+        data: {
+          companyId,
+          exceptionId: input.exceptionId,
+          decision: input.decision,
+          resolutionNote: varianceResolutionNote,
+        },
+      });
+    },
+    onSuccess: async (_result, input) => {
+      setVarianceResolutionNote("");
+      await invalidate();
+      toast.success(
+        input.decision === "approve"
+          ? "Variance exception approved"
+          : "Variance exception rejected",
+      );
+    },
+    onError: (error) => {
+      const message = friendlyAuthError(error);
+      setFormError(message);
+      toast.error(message);
     },
   });
 
@@ -1103,8 +1189,9 @@ function BillDocumentWorkspace() {
           <section className="space-y-4 rounded-lg border border-border bg-background p-4">
             <h2 className="text-sm font-semibold">Supplier invoice details</h2>
             <p className="text-sm text-muted-foreground">
-              Quantities and amounts are allocated from the purchase order. Delete this unposted
-              bill and regenerate it from the order to revise the allocation.
+              Received quantities and PO coding stay fixed. Enter the supplier&apos;s invoiced unit
+              price; the saved company tolerance is checked on the server and the bill totals are
+              recalculated atomically. Zero tolerance requires an exact match.
             </p>
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-2">
@@ -1413,26 +1500,105 @@ function BillDocumentWorkspace() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {bill.purchase_bill_lines.map((l) => (
-                  <TableRow key={l.id}>
-                    <TableCell>
-                      <div>{l.description}</div>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{l.quantity}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {fromMinorUnits(BigInt(l.unit_price_minor ?? 0), currency)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {fromMinorUnits(BigInt(l.discount_minor ?? 0), currency)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {fromMinorUnits(BigInt(l.net_minor), currency)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {fromMinorUnits(BigInt(l.tax_minor), currency)}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {bill.purchase_bill_lines.map((l) => {
+                  const draftUnitPrice =
+                    poInvoiceUnitPrices[l.id] ??
+                    fromMinorUnits(BigInt(l.unit_price_minor ?? 0), currency);
+                  let priceChanged = false;
+                  if (poInvoiceUnitPrices[l.id] !== undefined) {
+                    try {
+                      priceChanged =
+                        BigInt(toMinorUnits(draftUnitPrice, currency)) !==
+                        BigInt(l.unit_price_minor ?? 0);
+                    } catch {
+                      priceChanged = true;
+                    }
+                  }
+                  return (
+                    <TableRow key={l.id}>
+                      <TableCell>
+                        <div>{l.description}</div>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{l.quantity}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {bill.purchase_order_id && canEdit ? (
+                          <div className="flex min-w-36 flex-col items-end gap-1">
+                            <Input
+                              aria-label={`Supplier invoice unit price for ${l.description}`}
+                              inputMode="decimal"
+                              value={draftUnitPrice}
+                              disabled={
+                                bill.status !== "draft" ||
+                                !can("purchases.draft") ||
+                                poLinePriceMutation.isPending
+                              }
+                              onChange={(event) =>
+                                setPoInvoiceUnitPrices((current) => ({
+                                  ...current,
+                                  [l.id]: event.target.value,
+                                }))
+                              }
+                            />
+                            {priceChanged ? (
+                              <>
+                                <div className="w-full text-left">
+                                  <Label htmlFor={`po-variance-reason-${l.id}`} className="text-xs">
+                                    Reason if outside policy
+                                  </Label>
+                                  <Textarea
+                                    id={`po-variance-reason-${l.id}`}
+                                    aria-label={`Invoice price variance reason for ${l.description}`}
+                                    value={poInvoiceVarianceReasons[l.id] ?? ""}
+                                    maxLength={1000}
+                                    rows={2}
+                                    onChange={(event) =>
+                                      setPoInvoiceVarianceReasons((current) => ({
+                                        ...current,
+                                        [l.id]: event.target.value,
+                                      }))
+                                    }
+                                  />
+                                </div>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={
+                                    bill.status !== "draft" ||
+                                    !can("purchases.draft") ||
+                                    poLinePriceMutation.isPending
+                                  }
+                                  onClick={() =>
+                                    poLinePriceMutation.mutate({
+                                      lineId: l.id,
+                                      unitPrice: draftUnitPrice,
+                                      discountMinor: l.discount_minor,
+                                    })
+                                  }
+                                >
+                                  {poLinePriceMutation.isPending ? (
+                                    <Loader2 className="size-3 animate-spin" />
+                                  ) : null}
+                                  Save price
+                                </Button>
+                              </>
+                            ) : null}
+                          </div>
+                        ) : (
+                          fromMinorUnits(BigInt(l.unit_price_minor ?? 0), currency)
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {fromMinorUnits(BigInt(l.discount_minor ?? 0), currency)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {fromMinorUnits(BigInt(l.net_minor), currency)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {fromMinorUnits(BigInt(l.tax_minor), currency)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
             <div className="mt-4 flex justify-end">
@@ -1466,6 +1632,116 @@ function BillDocumentWorkspace() {
             ) : null}
           </section>
         )}
+
+        {bill.purchase_order_id ? (
+          <section
+            className="rounded-lg border border-border bg-background p-4"
+            aria-labelledby="bill-variance-heading"
+          >
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 id="bill-variance-heading" className="text-sm font-semibold">
+                  Purchase price variance exceptions
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Out-of-policy invoice prices require a separate reviewer and a recorded
+                  resolution.
+                </p>
+              </div>
+              <span className="text-xs text-muted-foreground" aria-live="polite">
+                {varianceExceptionsQ.data?.filter((exception) => exception.status === "pending")
+                  .length ?? 0}{" "}
+                pending
+              </span>
+            </div>
+            {varianceExceptionsQ.isLoading ? (
+              <p className="text-sm text-muted-foreground">Loading variance history…</p>
+            ) : null}
+            {varianceExceptionsQ.error ? (
+              <QueryErrorState
+                title="Variance history unavailable"
+                queries={[varianceExceptionsQ]}
+              />
+            ) : null}
+            {(varianceExceptionsQ.data ?? []).length === 0 && !varianceExceptionsQ.isLoading ? (
+              <p className="text-sm text-muted-foreground">
+                No price variance exceptions for this bill.
+              </p>
+            ) : null}
+            <div className="space-y-3">
+              {(varianceExceptionsQ.data ?? []).map((exception) => (
+                <article key={exception.id} className="rounded-md border border-border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium">
+                      {exception.status.replaceAll("_", " ").toUpperCase()}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatHistoryTimestamp(exception.created_at, company?.timezone || "UTC")}
+                    </p>
+                  </div>
+                  <p className="mt-1 text-sm">{exception.reason}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Expected cumulative net{" "}
+                    {fromMinorUnits(BigInt(exception.expected_cumulative_net_minor), currency)} ·
+                    invoice cumulative net{" "}
+                    {fromMinorUnits(BigInt(exception.actual_cumulative_net_minor), currency)} ·
+                    policy limit {fromMinorUnits(BigInt(exception.tolerance_minor), currency)}
+                  </p>
+                  {exception.resolution_note ? (
+                    <p className="mt-2 text-sm">Reviewer note: {exception.resolution_note}</p>
+                  ) : null}
+                  {exception.status === "pending" &&
+                  bill.status === "draft" &&
+                  can("purchases.authorise") ? (
+                    <div className="mt-3 space-y-2">
+                      <Label htmlFor={`variance-resolution-${exception.id}`}>Resolution note</Label>
+                      <Textarea
+                        id={`variance-resolution-${exception.id}`}
+                        value={varianceResolutionNote}
+                        maxLength={1000}
+                        rows={2}
+                        onChange={(event) => setVarianceResolutionNote(event.target.value)}
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          disabled={
+                            varianceResolutionNote.trim().length < 8 ||
+                            varianceResolutionMutation.isPending
+                          }
+                          onClick={() =>
+                            varianceResolutionMutation.mutate({
+                              exceptionId: exception.id,
+                              decision: "approve",
+                            })
+                          }
+                        >
+                          Approve exception
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={
+                            varianceResolutionNote.trim().length < 8 ||
+                            varianceResolutionMutation.isPending
+                          }
+                          onClick={() =>
+                            varianceResolutionMutation.mutate({
+                              exceptionId: exception.id,
+                              decision: "reject",
+                            })
+                          }
+                        >
+                          Reject exception
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <div id="make-payment" className={can("purchases.payment") ? undefined : "hidden"}>
           <BillMakePaymentPanel

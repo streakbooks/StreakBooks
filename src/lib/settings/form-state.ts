@@ -23,7 +23,10 @@ export function areSettingsDocumentsEqual(a: SettingsDocument, b: SettingsDocume
 
 /** A nullable number still needs a text editor; its empty value means no threshold. */
 export function isNullableNumericSetting(category: SettingsCategory, key: string): boolean {
-  return category === "purchases" && key === "approval_threshold_minor";
+  return (
+    category === "purchases" &&
+    ["approval_threshold_minor", "po_second_approval_minor"].includes(key)
+  );
 }
 
 type ValidSettingsDraft = {

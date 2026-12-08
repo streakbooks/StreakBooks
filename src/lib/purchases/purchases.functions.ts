@@ -1127,6 +1127,157 @@ export const updatePurchaseOrderBillDetails = createServerFn({ method: "POST" })
     );
   });
 
+/** Capture the supplier's actual unit price without changing the received quantity or PO identity. */
+export const updatePurchaseOrderBillLinePrice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: {
+      companyId: string;
+      billId: string;
+      lineId: string;
+      unitPriceMinor: number;
+      discountMinor: number;
+      expectedUpdatedAt: string;
+      exceptionReason?: string;
+    }) => {
+      if (!Number.isSafeInteger(input.unitPriceMinor) || input.unitPriceMinor < 0)
+        throw new Error("Enter a valid non-negative invoice unit price");
+      if (!Number.isSafeInteger(input.discountMinor) || input.discountMinor < 0)
+        throw new Error("Enter a valid non-negative invoice discount");
+      if (!input.expectedUpdatedAt || !Number.isFinite(Date.parse(input.expectedUpdatedAt)))
+        throw new Error("Reload the bill before saving");
+      return {
+        companyId: assertUuid(input.companyId),
+        billId: assertUuid(input.billId, "bill"),
+        lineId: assertUuid(input.lineId, "bill line"),
+        unitPriceMinor: input.unitPriceMinor,
+        discountMinor: input.discountMinor,
+        expectedUpdatedAt: input.expectedUpdatedAt,
+        exceptionReason: input.exceptionReason?.trim() || null,
+      };
+    },
+  )
+  .handler(async ({ data, context }) => {
+    await assertCompanyPermission(context.supabase, data.companyId, "purchases.draft");
+    return workflowRpc<{
+      billId: string;
+      lineId: string;
+      updatedAt: string;
+      netMinor: number;
+      taxMinor: number;
+      subtotalMinor: number;
+      taxTotalMinor: number;
+      exceptionId: string | null;
+      exceptionStatus: "pending" | null;
+    }>(context.supabase, "update_purchase_order_bill_line_price_atomic", {
+      _company: data.companyId,
+      _bill: data.billId,
+      _line: data.lineId,
+      _unit_price_minor: data.unitPriceMinor,
+      _discount_minor: data.discountMinor,
+      _expected_updated_at: data.expectedUpdatedAt,
+      _exception_reason: data.exceptionReason,
+    });
+  });
+
+export type BillVarianceException = {
+  id: string;
+  bill_id: string;
+  bill_line_id: string;
+  purchase_order_line_id: string;
+  currency_code: string;
+  expected_line_net_minor: number;
+  actual_line_net_minor: number;
+  expected_cumulative_net_minor: number;
+  actual_cumulative_net_minor: number;
+  tolerance_minor: number;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "superseded";
+  resolution_note: string | null;
+  created_by: string;
+  resolved_by: string | null;
+  created_at: string;
+  resolved_at: string | null;
+};
+
+export const listBillVarianceExceptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { companyId: string; billId: string }) => ({
+    companyId: assertUuid(input.companyId),
+    billId: assertUuid(input.billId, "bill"),
+  }))
+  .handler(async ({ data, context }) => {
+    await assertCompanyPermission(context.supabase, data.companyId, "purchases.view");
+    const { data: exceptions, error } = await context.supabase
+      .from("purchase_bill_variance_exceptions" as never)
+      .select(
+        "id, bill_id, bill_line_id, purchase_order_line_id, currency_code, expected_line_net_minor, actual_line_net_minor, expected_cumulative_net_minor, actual_cumulative_net_minor, tolerance_minor, reason, status, resolution_note, created_by, resolved_by, created_at, resolved_at" as never,
+      )
+      .eq("company_id" as never, data.companyId as never)
+      .eq("bill_id" as never, data.billId as never)
+      .order("created_at" as never, { ascending: false });
+    if (error) throw new Error(error.message);
+    return (exceptions ?? []) as unknown as BillVarianceException[];
+  });
+
+export const listPendingBillVarianceExceptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { companyId: string; offset?: number }) => {
+    const offset = input.offset ?? 0;
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000)
+      throw new Error("Invalid variance inbox page");
+    return { companyId: assertUuid(input.companyId), offset };
+  })
+  .handler(async ({ data, context }) => {
+    await assertCompanyPermission(context.supabase, data.companyId, "purchases.view");
+    const { data: exceptions, error } = await context.supabase
+      .from("purchase_bill_variance_exceptions" as never)
+      .select(
+        "id, bill_id, bill_line_id, purchase_order_line_id, currency_code, expected_line_net_minor, actual_line_net_minor, expected_cumulative_net_minor, actual_cumulative_net_minor, tolerance_minor, reason, status, resolution_note, created_by, resolved_by, created_at, resolved_at" as never,
+      )
+      .eq("company_id" as never, data.companyId as never)
+      .eq("status" as never, "pending" as never)
+      .order("created_at" as never, { ascending: true })
+      .range(data.offset as never, (data.offset + 100) as never);
+    if (error) throw new Error(error.message);
+    const rows = (exceptions ?? []) as unknown as BillVarianceException[];
+    return { exceptions: rows.slice(0, 100), hasMore: rows.length > 100 };
+  });
+
+export const resolveBillVarianceException = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: {
+      companyId: string;
+      exceptionId: string;
+      decision: "approve" | "reject";
+      resolutionNote: string;
+    }) => {
+      const resolutionNote = input.resolutionNote.trim();
+      if (resolutionNote.length < 8 || resolutionNote.length > 1000)
+        throw new Error("Enter a resolution note between 8 and 1000 characters");
+      return {
+        companyId: assertUuid(input.companyId),
+        exceptionId: assertUuid(input.exceptionId, "exception"),
+        decision: input.decision,
+        resolutionNote,
+      };
+    },
+  )
+  .handler(async ({ data, context }) => {
+    await assertCompanyPermission(context.supabase, data.companyId, "purchases.authorise");
+    return workflowRpc<{ id: string; billId: string; status: string; resolvedAt: string }>(
+      context.supabase,
+      "resolve_purchase_bill_variance_exception_atomic",
+      {
+        _company: data.companyId,
+        _exception: data.exceptionId,
+        _decision: data.decision,
+        _resolution_note: data.resolutionNote,
+      },
+    );
+  });
+
 export const getBill = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((input: { companyId: string; billId: string }) => ({
@@ -2563,19 +2714,32 @@ export const voidPurchaseExpense = createServerFn({ method: "POST" })
 
 export const listPayments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator(companyIdOf)
+  .validator((input: { companyId: string; q?: string; queue?: string; page?: number }) => ({
+    companyId: assertUuid(input.companyId),
+    q: (input.q ?? "").trim().slice(0, 100),
+    queue: input.queue ?? "all",
+    page: input.page ?? 1,
+  }))
   .handler(async ({ data, context }) => {
     await assertCompanyPermission(context.supabase, data.companyId, "purchases.view");
-    const { data: rows, error } = await context.supabase
-      .from("supplier_payments" as never)
-      .select(
-        "id, payment_date, amount_minor, unallocated_minor, status, reference, currency_code, contact_id, contacts(name)" as never,
-      )
-      .eq("company_id" as never, data.companyId as never)
-      .order("payment_date" as never, { ascending: false } as never)
-      .limit(100);
-    if (error) throw new Error(error.message);
-    return rows ?? [];
+    return workflowRpc<{
+      total: number;
+      rows: Array<{
+        id: string;
+        payment_date: string;
+        currency_code: string;
+        amount_minor: number;
+        unallocated_minor: number;
+        reference: string | null;
+        status: string;
+        contacts: { name: string | null };
+      }>;
+    }>(context.supabase, "browse_supplier_payments", {
+      _company: data.companyId,
+      _search: data.q,
+      _queue: data.queue,
+      _page: data.page,
+    });
   });
 
 export const getSupplierPayment = createServerFn({ method: "GET" })
@@ -4049,107 +4213,39 @@ export const allocateSupplierPayment = createServerFn({ method: "POST" })
     (input: {
       companyId: string;
       paymentId: string;
+      expectedMinor: number;
       allocations: Array<{ billId: string; amountMinor: number }>;
     }) => ({
       companyId: assertUuid(input.companyId),
+      expectedMinor: input.expectedMinor,
       paymentId: assertUuid(input.paymentId, "payment"),
       allocations: (input.allocations ?? []).map((a) => ({
         billId: assertUuid(a.billId, "bill"),
-        amountMinor: Math.round(Number(a.amountMinor)),
+        amountMinor: a.amountMinor,
       })),
     }),
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context;
     await assertCompanyPermission(supabase, data.companyId, "purchases.payment");
-    if (!data.allocations.length) throw new Error("At least one allocation is required");
-    const { data: pay, error } = await supabase
-      .from("supplier_payments" as never)
-      .select("id, status, contact_id, currency_code, unallocated_minor" as never)
-      .eq("id" as never, data.paymentId as never)
-      .eq("company_id" as never, data.companyId as never)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!pay) throw new Error("Payment not found");
-    const payment = pay as unknown as {
-      status: string;
-      contact_id: string;
-      currency_code: string;
-      unallocated_minor: number;
-    };
-    if (payment.status !== "paid") throw new Error("Only posted payments can be allocated");
-    const requested = data.allocations.reduce((s, a) => s + a.amountMinor, 0);
-    if (requested > Number(payment.unallocated_minor)) {
-      throw new Error("Allocations exceed the unallocated amount on this payment");
-    }
-    const bills = await loadBillsForAllocation(
+    if (!Number.isSafeInteger(data.expectedMinor) || data.expectedMinor <= 0)
+      throw new Error("Reload the payment balance");
+    if (
+      !data.allocations.length ||
+      data.allocations.length > 100 ||
+      data.allocations.some((a) => !Number.isSafeInteger(a.amountMinor) || a.amountMinor <= 0)
+    )
+      throw new Error("Use positive whole minor units for 1–100 bills");
+    return workflowRpc<{ allocatedMinor: number; remainingMinor: number }>(
       supabase,
-      data.companyId,
-      data.allocations.map((a) => a.billId),
+      "allocate_supplier_payment_atomic",
+      {
+        _company: data.companyId,
+        _payment: data.paymentId,
+        _expected: data.expectedMinor,
+        _items: data.allocations,
+      },
     );
-    assertAllocationsAllowed(bills, data.allocations, {
-      contactId: payment.contact_id,
-      currencyCode: payment.currency_code,
-      kind: "payment",
-    });
-
-    const done: Array<{ billId: string; prev: BillSettlement; allocationId: string }> = [];
-    try {
-      for (const alloc of data.allocations) {
-        const { data: row, error: aErr } = await supabase
-          .from("supplier_payment_allocations" as never)
-          .insert({
-            company_id: data.companyId,
-            payment_id: data.paymentId,
-            bill_id: alloc.billId,
-            amount_minor: alloc.amountMinor,
-          } as never)
-          .select("id")
-          .single();
-        if (aErr) throw new Error(aErr.message);
-        const prev = await adjustBillSettlement(
-          supabase,
-          data.companyId,
-          alloc.billId,
-          { paid: alloc.amountMinor },
-          nextBillStatus,
-        );
-        done.push({ billId: alloc.billId, prev, allocationId: (row as { id: string }).id });
-      }
-      const { data: updated, error: upErr } = await supabase
-        .from("supplier_payments" as never)
-        .update({
-          unallocated_minor: Number(payment.unallocated_minor) - requested,
-          updated_at: new Date().toISOString(),
-        } as never)
-        .eq("company_id" as never, data.companyId as never)
-        .eq("id" as never, data.paymentId as never)
-        .eq("unallocated_minor" as never, Number(payment.unallocated_minor) as never)
-        .select("id");
-      if (upErr) throw new Error(upErr.message);
-      if (!updated || (updated as unknown[]).length === 0) {
-        throw new Error("The payment changed while saving. Reload and try again.");
-      }
-    } catch (allocError) {
-      for (const item of done.reverse()) {
-        await restoreBillSettlement(supabase, data.companyId, item.billId, item.prev);
-        await supabase
-          .from("supplier_payment_allocations" as never)
-          .delete()
-          .eq("company_id" as never, data.companyId as never)
-          .eq("id" as never, item.allocationId as never);
-      }
-      throw allocError;
-    }
-    await recordBillAudit(supabase, data.companyId, "supplier_payment.allocate", null, {
-      payment_id: data.paymentId,
-      allocated_minor: requested,
-      bill_ids: data.allocations.map((a) => a.billId),
-    });
-    return {
-      allocatedMinor: requested,
-      remainingMinor: Number(payment.unallocated_minor) - requested,
-    };
   });
 
 // ---- Purchase orders (no posting) ----
@@ -4179,8 +4275,11 @@ export const listPurchaseOrders = createServerFn({ method: "GET" })
         expected_delivery_date: string | null;
         acknowledged_on: string | null;
         billable_quantity: number;
+        outstanding_lines: number;
+        inspection_lines: number;
         contacts: { name: string } | null;
       }>;
+      inspectionEnabled: boolean;
       total: number;
       page: number;
       pageSize: number;

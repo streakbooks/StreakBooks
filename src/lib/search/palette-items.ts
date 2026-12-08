@@ -1,5 +1,14 @@
+import { CREATE_ACTIONS } from "@/lib/create-new/registry";
+import { visibleOrderQueues } from "@/lib/purchases/order-queues";
+import { createNavTarget } from "@/lib/create-new/menu";
+import type { Permission } from "@/lib/permissions";
 import { REPORT_CATALOG } from "@/lib/reports/catalog";
-import { navItems } from "@/lib/nav";
+import {
+  destinationEnabled,
+  visiblePrimaryNavigation,
+  visibleLauncherNavigation,
+  type NavigationFeatures,
+} from "@/lib/nav";
 
 export type PaletteAction = {
   id: string;
@@ -7,193 +16,123 @@ export type PaletteAction = {
   label: string;
   keywords: string;
   href: string;
+  permission?: Permission;
   search?: Record<string, string>;
 };
 
-const CREATE: PaletteAction[] = [
-  {
-    id: "new-invoice",
-    group: "Create",
-    label: "New invoice",
-    keywords: "sales customer",
-    href: "/sales/invoices/new",
-  },
-  {
-    id: "new-bill",
-    group: "Create",
-    label: "New bill",
-    keywords: "purchase supplier",
-    href: "/purchases/bills/new",
-  },
-  {
-    id: "new-expense",
-    group: "Create",
-    label: "Spend money",
-    keywords: "spend receipt company paid direct expense banking",
-    href: "/banking/spend-money",
-  },
-  {
-    id: "new-receive-money",
-    group: "Create",
-    label: "Receive money",
-    keywords: "receive money other income banking",
-    href: "/banking/receive-money",
-  },
-  {
-    id: "new-expense-claim",
-    group: "Create",
-    label: "New expense claim",
-    keywords: "employee claim reimbursement mileage expense management",
-    href: "/expense-management/my-expenses",
-    search: { create: "true" },
-  },
-  {
-    id: "new-quote",
-    group: "Create",
-    label: "New quote",
-    keywords: "sales customer estimate",
-    href: "/sales/quotes/new",
-  },
-  {
-    id: "new-sales-order",
-    group: "Create",
-    label: "New sales order",
-    keywords: "customer order confirmation draft invoice",
-    href: "/sales/orders/new",
-  },
-  {
-    id: "new-sales-credit-note",
-    group: "Create",
-    label: "New sales credit note",
-    keywords: "customer refund credit",
-    href: "/sales/credit-notes/new",
-  },
-  {
-    id: "new-recurring-invoice",
-    group: "Create",
-    label: "New recurring invoice",
-    keywords: "recurring sales schedule template",
-    href: "/sales/recurring/new",
-  },
-  {
-    id: "new-recurring-bill",
-    group: "Create",
-    label: "New recurring bill",
-    keywords: "recurring purchase schedule template",
-    href: "/purchases/recurring/new",
-  },
-  {
-    id: "new-customer",
-    group: "Create",
-    label: "New customer",
-    keywords: "contact customer",
-    href: "/contacts/new",
-    search: { kind: "customer" },
-  },
-  {
-    id: "new-supplier",
-    group: "Create",
-    label: "New supplier",
-    keywords: "contact supplier vendor",
-    href: "/contacts/new",
-    search: { kind: "supplier" },
-  },
-  {
-    id: "new-product",
-    group: "Create",
-    label: "New product / service",
-    keywords: "catalogue item sku service",
-    href: "/products-services",
-    search: { create: "true" },
-  },
-  {
-    id: "new-fixed-asset",
-    group: "Create",
-    label: "New fixed asset",
-    keywords: "register asset capitalise depreciation",
-    href: "/fixed-assets",
-    search: { create: "true" },
-  },
-  {
-    id: "new-receive-payment",
-    group: "Create",
-    label: "Receive customer payment",
-    keywords: "customer payment received ar receipt allocate invoice",
-    href: "/sales/receipts/new",
-  },
-  {
-    id: "new-sales-receipt",
-    group: "Create",
-    label: "New sales receipt",
-    keywords: "cash sale sales receipt money document",
-    href: "/banking/money-documents/new",
-    search: { kind: "sales_receipt" },
-  },
-  {
-    id: "new-purchase-order",
-    group: "Create",
-    label: "New purchase order",
-    keywords: "supplier order",
-    href: "/purchases/orders/new",
-  },
-  {
-    id: "new-purchase-requisition",
-    group: "Create",
-    label: "New purchase requisition",
-    keywords: "purchase request approval requisition",
-    href: "/purchases/requisitions",
-    search: { create: "true" },
-  },
-  {
-    id: "new-supplier-payment",
-    group: "Create",
-    label: "New supplier payment",
-    keywords: "pay bill payment",
-    href: "/purchases/payments/new",
-  },
-  {
-    id: "new-manual-journal",
-    group: "Create",
-    label: "New manual journal",
-    keywords: "journal post accounting",
-    href: "/accounting/journals/new",
-    search: { mode: "post" },
-  },
-  {
-    id: "new-bank-transfer",
-    group: "Create",
-    label: "New bank transfer",
-    keywords: "transfer between accounts banking",
-    href: "/banking/transfers/new",
-  },
-];
+const CREATE: PaletteAction[] = CREATE_ACTIONS.flatMap((action) => {
+  if (action.availability !== "ready" || !action.route) return [];
+  const target = createNavTarget(action);
+  if (target.kind !== "route") return [];
+  return [
+    {
+      id:
+        action.id === "reimbursement"
+          ? "new-expense-claim"
+          : `new-${action.id.replaceAll("_", "-")}`,
+      group: "Create" as const,
+      label: `New ${action.label}`,
+      keywords: [action.group, ...action.aliases].join(" "),
+      href: target.to,
+      permission: action.permission,
+      ...(target.search
+        ? {
+            search: Object.fromEntries(
+              Object.entries(target.search).map(([k, v]) => [k, String(v)]),
+            ),
+          }
+        : {}),
+    },
+  ];
+});
 
-export function buildPaletteActions(): PaletteAction[] {
+function buildNavigationActions(
+  can: (permission: Permission) => boolean,
+  options: NavigationFeatures,
+): PaletteAction[] {
+  const byPath = new Map<string, PaletteAction>();
+  for (const menu of visiblePrimaryNavigation(can, options)) {
+    for (const entry of menu.entries) {
+      const permission = entry.permission ?? menu.permission;
+      if (!byPath.has(entry.to))
+        byPath.set(entry.to, {
+          id: `nav-${entry.to}`,
+          group: "Go to",
+          label: entry.label === "Overview" ? `${menu.label} overview` : entry.label,
+          keywords: `${menu.label} ${entry.label}`,
+          href: entry.to,
+          ...(permission ? { permission } : {}),
+        });
+    }
+  }
+  for (const item of visibleLauncherNavigation(can)) {
+    if (!byPath.has(item.to))
+      byPath.set(item.to, {
+        id: `nav-${item.to}`,
+        group: "Go to",
+        label: item.label,
+        keywords: `${item.description} ${item.label}`,
+        href: item.to,
+        ...(item.permission ? { permission: item.permission } : {}),
+      });
+  }
+  // Useful deep links without a dedicated primary-menu row.
+  byPath.set("/sales/orders", {
+    id: "nav-sales-orders",
+    group: "Go to",
+    label: "Sales orders",
+    keywords: "customer order confirmation draft invoice sales",
+    href: "/sales/orders",
+    permission: "sales.view",
+  });
+  byPath.set("/accounting?tab=deferrals", {
+    id: "nav-deferrals",
+    group: "Go to",
+    label: "Prepayments & deferred income",
+    keywords: "recognition prepaid expense deferred revenue schedule accounting",
+    href: "/accounting",
+    permission: "accounting.view",
+    search: { tab: "deferrals" },
+  });
+  const payments = byPath.get("/purchases/payments");
+  if (payments) {
+    byPath.set(payments.href + "?queue=unallocated", {
+      ...payments,
+      id: "payments-unallocated",
+      label: "Unallocated supplier payments",
+      keywords: "purchases unapplied balances supplier advances overpayments",
+      search: { queue: "unallocated" },
+    });
+  }
+  const orders = byPath.get("/purchases/orders");
+  if (orders) {
+    byPath.set(orders.href + "?queue=pending", {
+      ...orders,
+      id: "orders-pending",
+      label: "Purchase orders awaiting approval",
+      keywords: "purchases pending reviews approvals",
+      search: { queue: "pending" },
+    });
+    for (const [queue, label] of visibleOrderQueues(options.inspectionEnabled)) {
+      byPath.set(`${orders.href}?queue=${queue}`, {
+        ...orders,
+        id: `orders-${queue}`,
+        label,
+        search: { queue },
+        keywords: `Purchases purchase orders receiving ${label}`,
+      });
+    }
+  }
+  return [...byPath.values()];
+}
+
+export function buildPaletteActions(
+  can: (permission: Permission) => boolean,
+  options: NavigationFeatures = {},
+): PaletteAction[] {
   return [
     ...CREATE,
-    {
-      id: "nav-sales-orders",
-      group: "Go to",
-      label: "Sales orders",
-      keywords: "customer order confirmation draft invoice",
-      href: "/sales/orders",
-    },
-    {
-      id: "nav-deferrals",
-      group: "Go to",
-      label: "Prepayments & deferred income",
-      keywords: "recognition prepaid expense deferred revenue schedule",
-      href: "/accounting",
-      search: { tab: "deferrals" },
-    },
-    ...navItems.map<PaletteAction>((n) => ({
-      id: `nav-${n.to}`,
-      group: "Go to",
-      label: n.label,
-      keywords: n.description,
-      href: n.to,
-      ...(n.to === "/settings" ? { search: { section: "overview" } } : {}),
-    })),
+    ...buildNavigationActions(can, options),
     ...REPORT_CATALOG.filter((r) => r.status === "ready" && r.runner !== "link").map<PaletteAction>(
       (r) => ({
         id: `report-${r.id}`,
@@ -201,9 +140,13 @@ export function buildPaletteActions(): PaletteAction[] {
         label: r.title,
         keywords: r.tags.join(" "),
         href: `/reports/${r.id}`,
+        permission: "reports.view",
       }),
     ),
-  ];
+  ].filter(
+    (action) =>
+      (!action.permission || can(action.permission)) && destinationEnabled(action.href, options),
+  );
 }
 
 /** Case-insensitive match on label and keywords; all words must appear. Empty query returns nothing. */

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Search, SlidersHorizontal } from "lucide-react";
 import { useActiveCompany } from "@/hooks/use-active-company";
+import { useCan } from "@/hooks/use-can";
 import { getOrganisationConfig } from "@/lib/settings/settings-centre.functions";
 import { useFormat } from "@/hooks/use-format";
 import {
@@ -46,6 +47,7 @@ const ENTITY_LABEL: Record<GlobalSearchHit["entity"], string> = {
  */
 export function GlobalSearch({ className }: { className?: string }) {
   const { company } = useActiveCompany();
+  const { can } = useCan();
   const fmt = useFormat();
   const companyId = company?.id;
   const navigate = useNavigate();
@@ -103,14 +105,18 @@ export function GlobalSearch({ className }: { className?: string }) {
     enabled: Boolean(companyId),
   });
 
-  const allActions = useMemo(() => buildPaletteActions(), []);
+  const requisitionsEnabled =
+    purchasesConfig.isSuccess && purchasesConfig.data.document["requisitions_enabled"] === true;
+  const inspectionEnabled =
+    purchasesConfig.isSuccess && purchasesConfig.data.document["four_way_matching"] === true;
+  const allActions = useMemo(
+    () => buildPaletteActions(can, { requisitionsEnabled, inspectionEnabled }),
+    [can, requisitionsEnabled, inspectionEnabled],
+  );
   const actions = useMemo(() => {
     if (category !== "all" || q.trim() === "") return [];
-    const requisitionsEnabled = purchasesConfig.data?.document["requisitions_enabled"] === true;
-    return filterPaletteActions(allActions, q).filter(
-      (action) => action.id !== "new-purchase-requisition" || requisitionsEnabled,
-    );
-  }, [allActions, q, category, purchasesConfig.data]);
+    return filterPaletteActions(allActions, q);
+  }, [allActions, q, category]);
   const [isMac, setIsMac] = useState(false);
   useEffect(() => {
     setIsMac(/mac|iphone|ipad/i.test(navigator.platform));

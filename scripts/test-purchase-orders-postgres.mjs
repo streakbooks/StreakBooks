@@ -322,7 +322,131 @@ try {
   console.log(sql(read("tests/integration/purchase-agreements.sql")).trim());
   console.log(sql(read("tests/integration/procurement-controls.sql")).trim());
   console.log(sql(read("tests/integration/procurement-four-way-matching.sql")).trim());
+  migration("_supplier_order_confirmations.sql");
+  console.log(sql(read("tests/integration/purchase-order-supplier-confirmations.sql")).trim());
+  migration("_purchase_order_bill_variance_controls.sql");
+  console.log(sql(read("tests/integration/purchase-order-bill-variance.sql")).trim());
+  migration("_purchase_receiving_queues.sql");
+  console.log(sql(read("tests/integration/purchase-receiving-queues.sql")).trim());
+  migration("_purchase_order_second_approval.sql");
+  console.log(sql(read("tests/integration/purchase-order-second-approval.sql")).trim());
+  sql(read("tests/fixtures/workflows/payment-browse.sql"));
+  migration("_supplier_payment_browse.sql");
+  sql(read("tests/integration/payment-browse.sql"));
+  migration("_supplier_payment_allocation_atomic.sql");
+  migration("_supplier_payment_write_boundary.sql");
+  sql(read("tests/integration/payment-write-boundary.sql"));
+  sql(read("tests/integration/payment-allocation.sql"));
+  const confirmationRace = read("tests/integration/purchase-orders-supplier-confirmation-race.sql");
+  const runConcurrent = (source) =>
+    useDocker
+      ? promisify(execFile)("docker", [...prefix, ...dockerSqlArgs, "-c", source], {
+          env,
+          maxBuffer: 1024 * 1024,
+        })
+      : promisify(execFile)(
+          path.join(localPostgresBin, "psql.exe"),
+          [...localPsqlArgs, "-c", source],
+          {
+            env: localEnv,
+            maxBuffer: 1024 * 1024,
+          },
+        );
+  const allocationRace = read("tests/integration/payment-allocation-race.sql");
+  await Promise.all(Array.from({ length: 3 }, () => runConcurrent(allocationRace)));
+  sql(`SELECT public.po_test_assert((SELECT unallocated_minor=30 FROM public.supplier_payments WHERE reference='old_10%')
+    AND (SELECT amount_paid_minor=20 AND status='partly_paid' FROM public.purchase_bills WHERE id='80000000-0000-4000-8000-000000000003')
+    AND (SELECT count(*)=2 FROM public.supplier_payment_allocations),'concurrent retries consume one payment balance once');`);
+  sql(read("tests/fixtures/workflows/payment-posting.sql"));
+  sql(
+    fn(
+      "supabase/migrations/20261024110200_sales_ar_receipt_credit_rpcs.sql",
+      "public.sales_is_deposit_account",
+    ),
+  );
+  for (const helper of ["ops_ap_control_account", "ops_minor_to_base", "ops_fx_account"]) {
+    sql(fn("supabase/migrations/20261025300100_ops_money_documents_rpcs.sql", "public." + helper));
+  }
+  const paymentsFile = "supabase/migrations/20261025300200_ops_purchases_payments_fx.sql";
+  sql(fn(paymentsFile, "public.ops_record_supplier_payment"));
+  sql(
+    "REVOKE ALL ON FUNCTION public.ops_record_supplier_payment(uuid,uuid,jsonb,date,uuid,text) FROM PUBLIC,anon,authenticated",
+  );
+  sql(fn(paymentsFile, "public.record_supplier_payment"));
+  sql(read("tests/integration/payment-posting.sql"));
+  sql(read("tests/integration/payment-fx-reconciliation.sql"));
+  sql(read("tests/fixtures/workflows/payment-advance.sql"));
+  const fxFile = "supabase/migrations/20261025110000_fx_realised_unrealised.sql";
+  const fxSource = read(fxFile);
+  sql(
+    fxSource.slice(
+      fxSource.indexOf("CREATE TABLE IF NOT EXISTS public.fx_journal_tags"),
+      fxSource.indexOf("CREATE OR REPLACE FUNCTION public.fx_realise_allocation"),
+    ),
+  );
+  for (const name of ["fx_to_base_minor", "ledger_control_account", "ensure_fx_account"])
+    sql(fn("supabase/migrations/20261025090000_ac_foundation.sql", "public." + name));
+  for (const name of [
+    "fx_realise_allocation",
+    "fx_reverse_realised",
+    "trg_fx_alloc_delete",
+    "trg_fx_purchase_alloc_delete",
+  ])
+    sql(fn(fxFile, "public." + name));
+  sql(read("supabase/migrations/20261025310000_fx_inline_guard.sql"));
+  sql(
+    fxSource.slice(
+      fxSource.indexOf("CREATE TRIGGER fx_purchase_payment_update"),
+      fxSource.indexOf("FOR EACH ROW EXECUTE FUNCTION public.trg_fx_purchase_alloc_delete();") +
+        "FOR EACH ROW EXECUTE FUNCTION public.trg_fx_purchase_alloc_delete();".length,
+    ),
+  );
+  const dates = read(
+    "supabase/migrations/20261104081033_cash_source_links_and_report_snapshots.sql",
+  );
+  sql(
+    dates.slice(
+      dates.indexOf("CREATE FUNCTION private.date_supplier_cash_allocation"),
+      dates.indexOf("COMMENT ON COLUMN public.supplier_payment_allocations"),
+    ),
+  );
+  sql(
+    fn(
+      "supabase/migrations/20261117205000_supplier_payment_void_date.sql",
+      "public.reverse_supplier_payment",
+    ),
+  );
+  migration("_supplier_advance_fx_dates.sql");
+  sql(read("tests/integration/payment-advance.sql"));
+  sql(read("supabase/rollback/20261207150000_supplier_advance_fx_dates.sql"));
+  sql(read("supabase/rollback/20261207084500_supplier_payment_write_boundary.sql"));
+  sql(read("supabase/rollback/20261207083000_supplier_payment_allocation_atomic.sql"));
+  sql(read("supabase/rollback/20261207082500_supplier_payment_browse.sql"));
+  const approvalRace = read("tests/integration/purchase-order-second-approval-race.sql");
+  await Promise.all(Array.from({ length: 3 }, () => runConcurrent(approvalRace)));
+  sql(`DO $$ DECLARE po uuid:=(SELECT value FROM public.po_test_context WHERE key='dual_race'); BEGIN
+    PERFORM public.po_test_assert(EXISTS(SELECT FROM public.purchase_orders WHERE id=po AND version=7 AND approval_state='pending' AND first_reviewer_id='00000000-0000-4000-8000-000000000003' AND approved_by IS NULL),'concurrent retries record exactly one first decision');
+    PERFORM public.po_test_assert((SELECT count(*) FROM public.audit_events WHERE entity_id=po AND action='purchase_order.first_review')=2,'one first review audited per submission');
+  END $$;`);
+  await Promise.all(Array.from({ length: 3 }, () => runConcurrent(confirmationRace)));
+  console.log(
+    sql(read("tests/integration/purchase-orders-supplier-confirmation-race-check.sql")).trim(),
+  );
   console.log(sql(read("tests/integration/purchase-orders-reset.sql")).trim());
+  sql(read("supabase/rollback/20261207001500_purchase_order_second_approval.sql"));
+  sql(read("supabase/rollback/20261207000500_purchase_receiving_queues.sql"));
+  sql(read("supabase/rollback/20261206161044_supplier_order_confirmations.sql"));
+  sql(`DO $$ BEGIN
+    PERFORM public.po_test_assert(to_regprocedure('public.record_purchase_order_supplier_confirmation(uuid,uuid,uuid,date,text,jsonb)') IS NULL,'supplier confirmation rollback removes public RPC');
+    PERFORM public.po_test_assert(to_regprocedure('private.record_purchase_order_supplier_confirmation(uuid,uuid,uuid,date,text,jsonb)') IS NULL,'supplier confirmation rollback removes privileged implementation');
+  END $$;`);
+  sql(read("supabase/rollback/20261206164419_purchase_order_bill_variance_controls.sql"));
+  sql(`DO $$ BEGIN
+    PERFORM public.po_test_assert(to_regprocedure('public.update_purchase_order_bill_line_price_atomic(uuid,uuid,uuid,bigint,bigint,timestamptz,text)') IS NULL,'bill price amendment rollback removes public RPC');
+    PERFORM public.po_test_assert(to_regclass('public.purchase_bill_variance_exceptions') IS NULL,'variance exception rollback removes its table');
+    PERFORM public.po_test_assert(position('Purchase-order bill lines are fixed' in pg_get_functiondef('private.guard_po_bill_line()'::regprocedure))>0,'bill price amendment rollback restores exact source-line guard');
+    PERFORM public.po_test_assert(position('Cumulative billed quantities or amounts exceed received order allocation.' in pg_get_functiondef('private.validate_purchase_order_bill(uuid,uuid)'::regprocedure))>0,'bill price amendment rollback restores exact match validator');
+  END $$;`);
   sql(read("supabase/rollback/20261205025556_procurement_four_way_matching.sql"));
   sql(`DO $$ DECLARE converter text := pg_get_functiondef('private.convert_purchase_order_atomic(uuid,uuid)'::regprocedure); activity text := pg_get_functiondef('public.get_purchase_order_activity(uuid,uuid)'::regprocedure); BEGIN
     PERFORM public.po_test_assert(NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='purchase_order_lines' AND column_name IN ('quantity_inspected','quantity_accepted')),'four-way rollback removes inspection counters');
@@ -330,7 +454,7 @@ try {
     PERFORM public.po_test_assert(position('purchase_order_receipt_inspections' in activity)=0,'four-way rollback restores activity contract');
   END $$;`);
   console.log(
-    `Purchase order integration suite passed: ${sql("SELECT count(*) FROM public.po_test_results;").trim()} SQL assertions, including ${scenarios.length} races of three real concurrent transactions, followed by the four-way rollback check. Isolated fixtures only; no live/staging database or external delivery was tested.`,
+    `Purchase order integration suite passed: ${sql("SELECT count(*) FROM public.po_test_results;").trim()} SQL assertions, including ${scenarios.length + 3} races of three real concurrent transactions, followed by purchase migration rollback checks. Isolated fixtures only; no live/staging database or external delivery was tested.`,
   );
 } catch (error) {
   const output = error?.stderr?.toString() || error?.stdout?.toString();

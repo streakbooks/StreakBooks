@@ -36,6 +36,7 @@ import {
 } from "@/lib/create-new/registry";
 import { actionIsRunnable, createNavTarget, searchCreateActions } from "@/lib/create-new/menu";
 import { permissionsForRole } from "@/lib/permissions";
+import { destinationEnabled } from "@/lib/nav";
 import {
   readCreatePrefs,
   rememberAction,
@@ -134,13 +135,14 @@ export function CreateNewMenu({ userId }: { userId: string }) {
     };
   }, [menuOpen]);
 
+  const requisitionsEnabled =
+    purchasesConfig.isSuccess && purchasesConfig.data.document["requisitions_enabled"] === true;
   const results = useMemo(() => {
-    const requisitionsEnabled = purchasesConfig.data?.document["requisitions_enabled"] === true;
-    const found = searchCreateActions(query, role).filter(
-      (action) => action.id !== "purchase_requisition" || requisitionsEnabled,
+    const found = searchCreateActions(query, role).filter((action) =>
+      destinationEnabled(action.route ?? "", { requisitionsEnabled }),
     );
     return [...found].sort((a, b) => MENU_ORDER.indexOf(a.id) - MENU_ORDER.indexOf(b.id));
-  }, [query, role, purchasesConfig.data]);
+  }, [query, role, requisitionsEnabled]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -158,6 +160,7 @@ export function CreateNewMenu({ userId }: { userId: string }) {
   }
 
   function openAction(action: CreateAction) {
+    if (!destinationEnabled(action.route ?? "", { requisitionsEnabled })) return;
     if (!actionIsRunnable(action, role, company?.permissions)) return;
     rememberSelection(action);
 
@@ -216,10 +219,10 @@ export function CreateNewMenu({ userId }: { userId: string }) {
 
   const flyover = flyoverId ? createActionById(flyoverId) : undefined;
   const favouriteActions = prefs.favourites
-    .map((id) => createActionById(id))
+    .map((id) => results.find((action) => action.id === id))
     .filter((action): action is CreateAction => Boolean(action));
   const recentActions = prefs.recent
-    .map((id) => createActionById(id))
+    .map((id) => results.find((action) => action.id === id))
     .filter((action): action is CreateAction => Boolean(action));
 
   return (

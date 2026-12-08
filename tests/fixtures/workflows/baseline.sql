@@ -64,7 +64,7 @@ CREATE TABLE public.sales_invoices(id uuid PRIMARY KEY DEFAULT gen_random_uuid()
 CREATE TABLE public.sales_invoice_lines(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,invoice_id uuid NOT NULL REFERENCES public.sales_invoices(id),line_order integer,description text,account_id uuid,quantity numeric(18,6),unit_price_minor bigint,discount_minor bigint,tax_rate_bps integer,net_minor bigint,tax_minor bigint,gross_minor bigint);
 CREATE TYPE public.period_status AS ENUM('open','locked','closed');
 CREATE TYPE public.journal_source_type AS ENUM('manual','other','reversal');
-CREATE TABLE public.currency_decimals(code char(3) PRIMARY KEY,decimals integer);
+CREATE TABLE public.currency_decimals(code char(3) PRIMARY KEY,decimal_places smallint NOT NULL CHECK(decimal_places BETWEEN 0 AND 4));
 INSERT INTO public.currency_decimals VALUES('GBP',2);
 CREATE TABLE public.accounting_periods(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,start_date date,end_date date,status public.period_status);
 CREATE TABLE public.organisation_lock_policy(company_id uuid PRIMARY KEY,conversion_date date,lock_date_everyone date,lock_date_except_advisors date);

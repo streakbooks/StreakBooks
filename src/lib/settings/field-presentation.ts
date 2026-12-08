@@ -119,6 +119,11 @@ const FIELDS: Record<string, SettingsFieldPresentation> = {
     description: "Enable the document inbox preference; email delivery requires setup.",
     partialReason: "Bills inbox ingestion and delivery are not implemented yet.",
   },
+  "purchases.po_second_approval_minor": {
+    label: "Second purchase order approval (minor units)",
+    description:
+      "At or above this tax-inclusive total, two independent reviewers must approve. Applies in each order’s own currency at submission. Enter 0 for every order or leave blank for one reviewer.",
+  },
   "purchases.approval_threshold_minor": {
     label: "Bill approval threshold (minor units)",
     description: "Leave blank for no threshold. Values use cents, pence or paise.",
@@ -139,6 +144,16 @@ const FIELDS: Record<string, SettingsFieldPresentation> = {
     label: "Require quality inspection before billing",
     description:
       "Require accepted inspection quantities in addition to order, receipt and bill matching.",
+  },
+  "purchases.po_price_tolerance_minor": {
+    label: "Purchase invoice amount tolerance (minor units)",
+    description:
+      "Maximum absolute line variance in the bill currency, such as cents or paise. Zero disables the amount limit; if both limits are set, both must pass.",
+  },
+  "purchases.po_price_tolerance_bps": {
+    label: "Purchase invoice price tolerance (basis points)",
+    description:
+      "Maximum line variance as a percentage of the expected amount (100 basis points = 1%). Zero disables the percentage limit; if both limits are set, both must pass.",
   },
   "purchases.contractor_1099_tracking": {
     label: "Track contractor 1099 details",

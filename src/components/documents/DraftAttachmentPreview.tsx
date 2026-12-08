@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { PdfCanvasPreview } from "@/components/documents/PdfCanvasPreview";
 
-import { draftPreviewType, type DraftPreviewFile } from "@/lib/documents/draft-preview";
+import {
+  decodeDraftPreview,
+  draftPreviewType,
+  type DraftPreviewFile,
+} from "@/lib/documents/draft-preview";
 
 /** Browser-local evidence: no upload, document ID, server mutation or accounting write. */
 export function DraftAttachmentPreview({ file }: { file: DraftPreviewFile }) {
@@ -12,12 +16,7 @@ export function DraftAttachmentPreview({ file }: { file: DraftPreviewFile }) {
     if (!mime) return;
     let url: string | undefined;
     try {
-      const raw = atob(file.contentBase64);
-      if (raw.length !== file.sizeBytes || raw.length > 20 * 1024 * 1024) {
-        throw new Error("Invalid attachment size");
-      }
-      const bytes = new Uint8Array(raw.length);
-      for (let index = 0; index < raw.length; index++) bytes[index] = raw.charCodeAt(index);
+      const bytes = decodeDraftPreview(file, mime);
       url = URL.createObjectURL(new Blob([bytes], { type: mime }));
       setPreview({ file, url });
       setFailed(null);

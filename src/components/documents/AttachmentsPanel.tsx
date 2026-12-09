@@ -23,6 +23,7 @@ import {
 import { downloadBase64, uploadCompanyDocument } from "@/lib/documents/upload-client";
 import { openSignedDownload } from "@/lib/documents/ui";
 import { friendlyAuthError } from "@/lib/auth-helpers";
+import { PrivateAttachmentPreview } from "@/components/documents/PrivateAttachmentPreview";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -56,6 +57,9 @@ export function AttachmentsPanel({
   const fetchDownload = useServerFn(getAttachmentDownload);
   const remove = useServerFn(deleteAttachment);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [previewSelection, setPreviewSelection] = useState<{ scope: string; id: string } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
 
@@ -138,6 +142,11 @@ export function AttachmentsPanel({
   };
 
   const rows = listQ.data ?? [];
+  const scope = `${companyId}:${entityType}:${entityId}`;
+  const selected =
+    previewSelection?.scope === scope
+      ? rows.find((row) => row.id === previewSelection.id)
+      : undefined;
   return (
     <Card className="mt-6 max-w-4xl print:hidden" data-testid="attachments-panel">
       <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
@@ -206,6 +215,18 @@ export function AttachmentsPanel({
                 </span>
                 <span className="flex gap-1">
                   <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    aria-expanded={selected?.id === r.id}
+                    aria-label={`Preview ${r.file_name}`}
+                    onClick={() =>
+                      setPreviewSelection(selected?.id === r.id ? null : { scope, id: r.id })
+                    }
+                  >
+                    {selected?.id === r.id ? "Hide preview" : "Preview"}
+                  </Button>
+                  <Button
                     size="sm"
                     variant="ghost"
                     aria-label={`Download ${r.file_name}`}
@@ -229,6 +250,16 @@ export function AttachmentsPanel({
             ))}
           </ul>
         )}
+        {selected && listQ.isSuccess ? (
+          <PrivateAttachmentPreview
+            key={`${scope}:${selected.id}`}
+            companyId={companyId}
+            attachmentId={selected.id}
+            fileName={selected.file_name}
+            onDownload={() => downloadM.mutate(selected.id)}
+            downloadPending={downloadM.isPending}
+          />
+        ) : null}
       </CardContent>
 
       <AlertDialog open={Boolean(pendingDelete)} onOpenChange={(o) => !o && setPendingDelete(null)}>

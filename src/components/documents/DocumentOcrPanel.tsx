@@ -25,7 +25,7 @@ import {
   readPrivateDocumentForLocalCapture,
   runLocalDocumentCapture,
 } from "@/lib/documents/idp/local-capture";
-import type { OcrSuggestions } from "@/lib/documents/ocr-model";
+import { suggestionForEvidenceField, type OcrSuggestions } from "@/lib/documents/ocr-model";
 import { formatExtractedValue } from "@/lib/documents/idp/display";
 import { retryNetworkFailures } from "@/lib/network-retry";
 import type { ExtractedStatementLine, InvoiceExtraction } from "@/lib/documents/idp/types";
@@ -820,6 +820,8 @@ export function DocumentOcrPanel({
               fileUrl={result.previewUrl}
               contentType={result.previewContentType}
               extraction={result.accountingExtraction}
+              suggestionForField={(label) => suggestionForEvidenceField(label, result.suggestions)}
+              onApplyField={onApply}
               {...(result.pageSizes ? { pageSizes: result.pageSizes } : {})}
             />
           ) : null}

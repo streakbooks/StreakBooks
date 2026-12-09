@@ -221,6 +221,33 @@ export function parseAzureReceiptSuggestions(input: unknown): {
   return { suggestions, confidence, warnings };
 }
 
+/** Map a clicked evidence label only to an already normalized review suggestion.
+ * Never use raw OCR text to change money, status, ledger accounts or posted transactions.
+ */
+export function suggestionForEvidenceField(
+  label: string,
+  suggestions: OcrSuggestions,
+): OcrSuggestions | null {
+  switch (label) {
+    case "Document type":
+      return suggestions.documentType ? { documentType: suggestions.documentType } : null;
+    case "Supplier":
+      return suggestions.supplierName ? { supplierName: suggestions.supplierName } : null;
+    case "Reference":
+      return suggestions.reference ? { reference: suggestions.reference } : null;
+    case "Issue date":
+      return suggestions.documentDate ? { documentDate: suggestions.documentDate } : null;
+    case "Currency":
+      return suggestions.currencyCode ? { currencyCode: suggestions.currencyCode } : null;
+    case "Total":
+      return suggestions.currencyCode && suggestions.totalMinor != null
+        ? { currencyCode: suggestions.currencyCode, totalMinor: suggestions.totalMinor }
+        : null;
+    default:
+      return null;
+  }
+}
+
 /**
  * OCR suggestions never replace manually entered details or change lifecycle status.
  * Save review remains an explicit, version-checked human action.
@@ -229,6 +256,13 @@ export function fillBlankReviewFields(
   previous: ReviewFields,
   suggestions: OcrSuggestions,
 ): ReviewFields {
+  // Currency and minor units form one value. Never reinterpret a manual total
+  // in a newly suggested currency or fill a total under a conflicting currency.
+  const currency =
+    previous.currencyCode ||
+    (previous.totalMinor == null ? suggestions.currencyCode : null) ||
+    null;
+  const canFillTotal = Boolean(currency && suggestions.currencyCode === currency);
   return {
     ...previous,
     documentType:
@@ -238,7 +272,7 @@ export function fillBlankReviewFields(
     supplierName: previous.supplierName || suggestions.supplierName || null,
     reference: previous.reference || suggestions.reference || null,
     documentDate: previous.documentDate || suggestions.documentDate || null,
-    currencyCode: previous.currencyCode || suggestions.currencyCode || null,
-    totalMinor: previous.totalMinor ?? suggestions.totalMinor ?? null,
+    currencyCode: currency,
+    totalMinor: previous.totalMinor ?? (canFillTotal ? suggestions.totalMinor : null) ?? null,
   };
 }

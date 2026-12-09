@@ -55,6 +55,7 @@ import { friendlyAuthError } from "@/lib/auth-helpers";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { LoadingState, EmptyState } from "@/components/common/states";
 import { RecordWorkspace } from "@/components/workspace/RecordWorkspace";
+import { RecordAttachmentPreview } from "@/components/documents/PrivateAttachmentPreview";
 import { WorkspaceInsights } from "@/components/workspace/WorkspaceInsights";
 import { RecordDiscussButton } from "@/components/messaging/RecordDiscussButton";
 import { EntityCombobox } from "@/components/common/EntityCombobox";
@@ -234,6 +235,7 @@ function BillDocumentWorkspace() {
   const [noteDraft, setNoteDraft] = useState("");
   const [approvalComment, setApprovalComment] = useState("");
   const [filesOpen, setFilesOpen] = useState(Boolean(search.files));
+  const [previewScope, setPreviewScope] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [voidOpen, setVoidOpen] = useState(false);
 
@@ -801,6 +803,10 @@ function BillDocumentWorkspace() {
     }
   };
 
+  const attachmentScope = `${companyId}:${billId}`;
+  const showDocumentPreview =
+    previewScope === attachmentScope && (bill.attachments?.length ?? 0) > 0;
+
   return (
     <RecordWorkspace
       title={`${bill.contacts?.name ?? "Supplier"}${bill.display_reference ? ` · ${bill.display_reference}` : ""}`}
@@ -812,6 +818,16 @@ function BillDocumentWorkspace() {
             }`
       }
       meta={<StatusBadge status={bill.status} />}
+      documentPreview={
+        showDocumentPreview ? (
+          <RecordAttachmentPreview
+            key={attachmentScope}
+            companyId={companyId}
+            attachments={bill.attachments}
+          />
+        ) : null
+      }
+      onCloseDocumentPreview={() => setPreviewScope(null)}
       insights={
         <div className="space-y-4">
           <WorkspaceInsights
@@ -969,6 +985,17 @@ function BillDocumentWorkspace() {
               onClick={() => copyMutation.mutate()}
             >
               Copy bill
+            </Button>
+          ) : null}
+          {(bill.attachments?.length ?? 0) > 0 ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-pressed={showDocumentPreview}
+              onClick={() => setPreviewScope(showDocumentPreview ? null : attachmentScope)}
+            >
+              {showDocumentPreview ? "Hide document" : "View document"}
             </Button>
           ) : null}
           <BillAttachmentsButton

@@ -35,6 +35,8 @@ type Props = {
   fullScreen?: boolean;
   /** Sticky save / authorise bar — remains visible while scrolling line entry. */
   stickyActions?: ReactNode;
+  documentPreview?: ReactNode;
+  onCloseDocumentPreview?: () => void;
   children: ReactNode;
   className?: string | undefined;
 };
@@ -59,10 +61,13 @@ export function BillWorkspaceLayout({
   header,
   fullScreen = false,
   stickyActions,
+  documentPreview,
+  onCloseDocumentPreview,
   children,
   className,
 }: Props) {
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
+  const [previewWidth, setPreviewWidth] = useState(42);
   const wide = useMediaQuery("(min-width: 1280px)");
   useEffect(() => {
     if (wide) setMobileSummaryOpen(false);
@@ -90,7 +95,7 @@ export function BillWorkspaceLayout({
           </div>
         ) : null}
       </div>
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
         <div
           role="region"
           aria-label="Bill entry"
@@ -99,7 +104,33 @@ export function BillWorkspaceLayout({
         >
           {children}
         </div>
-        {wide ? (
+        {documentPreview ? (
+          <aside
+            aria-label="Draft document preview"
+            className="min-w-0 shrink-0 self-start border bg-card p-2 print:hidden xl:sticky xl:top-4"
+            style={wide ? { width: `${previewWidth}%` } : { width: "100%" }}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">Document preview</h2>
+              <Button type="button" size="sm" variant="ghost" onClick={onCloseDocumentPreview}>
+                Hide preview
+              </Button>
+            </div>
+            <label className="mb-2 hidden items-center gap-2 text-xs xl:flex">
+              Preview width
+              <input
+                type="range"
+                min={30}
+                max={60}
+                value={previewWidth}
+                onChange={(event) => setPreviewWidth(Number(event.target.value))}
+                className="min-w-0 flex-1"
+              />
+              <span>{previewWidth}%</span>
+            </label>
+            {documentPreview}
+          </aside>
+        ) : wide ? (
           <SupplierIntelligenceSidebar
             companyId={companyId}
             contactId={contactId}

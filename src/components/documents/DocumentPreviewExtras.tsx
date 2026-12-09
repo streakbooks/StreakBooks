@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, FileText, Loader2, Paperclip } from "lucide-react";
@@ -6,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { friendlyAuthError } from "@/lib/auth-helpers";
 import { QueryErrorState } from "@/components/common/QueryErrorState";
 import { listAttachments, getAttachmentDownload } from "@/lib/documents/attachments.functions";
+import { PrivateAttachmentPreview } from "@/components/documents/PrivateAttachmentPreview";
 import { formatFileSize } from "@/lib/documents/attachments";
 import { downloadBase64 } from "@/lib/documents/upload-client";
 import { openSignedDownload } from "@/lib/documents/ui";
@@ -93,6 +95,8 @@ export function DocumentPreviewExtras({
         }));
   const detailQ = kind === "sales_invoice" ? invoiceQ : billQ;
   const attachments = attachmentsQ.data ?? [];
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const selectedAttachment = attachments.find((attachment) => attachment.id === previewId);
 
   return (
     <div className="space-y-5 border-t pt-5" aria-label="Document detail preview">
@@ -178,6 +182,18 @@ export function DocumentPreviewExtras({
                   type="button"
                   variant="outline"
                   size="sm"
+                  aria-expanded={selectedAttachment?.id === attachment.id}
+                  aria-label={"Preview " + attachment.file_name}
+                  onClick={() =>
+                    setPreviewId((current) => (current === attachment.id ? null : attachment.id))
+                  }
+                >
+                  {selectedAttachment?.id === attachment.id ? "Hide" : "Preview"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   disabled={download.isPending}
                   onClick={() => download.mutate(attachment.id)}
                   aria-label={"Download " + attachment.file_name}
@@ -192,6 +208,16 @@ export function DocumentPreviewExtras({
             ))}
           </ul>
         )}
+        {selectedAttachment && attachmentsQ.isSuccess ? (
+          <PrivateAttachmentPreview
+            key={companyId + ":" + selectedAttachment.id}
+            companyId={companyId}
+            attachmentId={selectedAttachment.id}
+            fileName={selectedAttachment.file_name}
+            onDownload={() => download.mutate(selectedAttachment.id)}
+            downloadPending={download.isPending}
+          />
+        ) : null}
       </section>
     </div>
   );

@@ -6,6 +6,27 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import type { Plugin } from "vite";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+function pdfViewerIconUrls(): Plugin {
+  return {
+    name: "streakbooks-pdf-viewer-icon-urls",
+    enforce: "pre",
+    transform(css, id) {
+      const file = id.split("?")[0]!;
+      if (!file.replaceAll("\\", "/").endsWith("/pdfjs-dist/web/pdf_viewer.css")) return;
+
+      // PDF.js stores relative icon URLs in custom properties. Lightning CSS
+      // cannot resolve those after bundling, so make only these package URLs self-contained.
+      return css.replace(/url\(["']?images\/([\w-]+\.svg)["']?\)/g, (_, icon: string) => {
+        const asset = join(dirname(file), "images", icon);
+        this.addWatchFile(asset);
+        return `url("data:image/svg+xml;base64,${readFileSync(asset).toString("base64")}")`;
+      });
+    },
+  };
+}
 
 function releaseRevision(): Plugin {
   return {
@@ -34,6 +55,6 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
-    plugins: [releaseRevision()],
+    plugins: [pdfViewerIconUrls(), releaseRevision()],
   },
 });

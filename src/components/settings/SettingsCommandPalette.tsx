@@ -12,6 +12,10 @@ import { searchSettings } from "@/lib/settings/registry";
 import { searchSettingsFields } from "@/lib/settings/search";
 import { navItems } from "@/lib/nav";
 
+// Selected options already use the theme's paired accent foreground and background.
+const resultDetailClass =
+  "text-xs text-muted-foreground group-data-[selected=true]/settings-option:text-inherit";
+
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -91,7 +95,7 @@ export function SettingsCommandPalette({
                 onSelect={() => {
                   selectFromKeyboard(() => onSelectSection(category.id));
                 }}
-                className="py-2"
+                className="group/settings-option py-2"
               >
                 <Link
                   to="/settings"
@@ -100,7 +104,7 @@ export function SettingsCommandPalette({
                   className="flex w-full flex-col items-start gap-1"
                 >
                   <span className="font-medium">{category.label}</span>
-                  <span className="text-xs text-muted-foreground">{category.description}</span>
+                  <span className={resultDetailClass}>{category.description}</span>
                 </Link>
               </CommandItem>
             ))}
@@ -112,6 +116,7 @@ export function SettingsCommandPalette({
               <CommandItem
                 asChild
                 key={field.key}
+                className="group/settings-option"
                 value={`${field.label} ${field.key} ${field.consumer}`}
                 onSelect={() => {
                   selectFromKeyboard(() => void navigate({ to: field.to as never }));
@@ -124,10 +129,10 @@ export function SettingsCommandPalette({
                 >
                   <span>
                     <span className="block font-medium">{field.label}</span>
-                    <span className="text-xs text-muted-foreground">{field.section ?? "Tax"}</span>
+                    <span className={resultDetailClass}>{field.section ?? "Tax"}</span>
                   </span>
                   {field.status === "partial" ? (
-                    <span className="text-xs text-muted-foreground">Partial</span>
+                    <span className={resultDetailClass}>Partial</span>
                   ) : null}
                 </Link>
               </CommandItem>

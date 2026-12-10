@@ -1,7 +1,8 @@
 # StreakBooks — Migration status
 
-> **Snapshot 2026-11-30 (09:20 UTC)**, verified against GitHub `main` @ `7af0d77` and the hosted
-> `supabase_migrations.schema_migrations` of `qugoaaizclvkzesptovm` (read-only query).
+> Historical snapshot 2026-11-30 (09:20 UTC), verified against GitHub `main` @ `7af0d77`. A
+> read-only follow-up on 2026-12-03 found 430 applied versions through `20261203120000`; see
+> Current state below. A local, unmerged security candidate is version `20261203130000`.
 > Update this file in every PR that adds, renumbers or applies a migration.
 
 ## Three separate statuses
@@ -18,12 +19,18 @@ A merge to `main` applies new migrations to production automatically (Supabase G
 
 |                                     | Count     | Latest                                 |
 | ----------------------------------- | --------- | -------------------------------------- |
-| Committed on `main`                 | 418       | `20261130180000_industries_foundation` |
-| Applied in production               | 418       | `20261130180000` (verified after #142) |
+| Committed on `main`                 | 430       | `20261203120000_education_admissions_foundation` |
+| Applied in production               | 430       | `20261203120000` (read-only ledger check, 2026-12-03) |
 | In Git but not in production        | 0         | —                                      |
 | In production but not in Git        | 0         | —                                      |
 | Duplicate versions                  | 0         | —                                      |
-| Replay from empty (CI, Postgres 17) | 418 / 418 | about 12 s                             |
+| Replay from empty (CI, Postgres 17) | Not verified for latest main | Docker unavailable locally; latest GitHub Actions jobs did not start due to the organization payment limit. |
+
+### Local candidate (not committed, merged, or applied)
+
+`20261203130000_security_definer_execute_hardening.sql` follows the latest applied version. Its
+target-specific pre-state snapshot and disposable rollback evidence are recorded in
+[`docs/security/evidence/2026-12-03-security-definer-prestate.md`](../security/evidence/2026-12-03-security-definer-prestate.md).
 
 Production is on the Supabase **Free** plan: no automatic backups, no point-in-time recovery, no branching. Backup evidence for each hosted migration is a read-only snapshot of every object it touches plus a rollback proven on a disposable replay (see `RELEASE_LOG.md`).
 
